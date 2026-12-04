@@ -52,7 +52,7 @@ body {
   font-family: inherit;
 }
 
-#artplayer .art-bottom {
+#artplayer .art-video-player:not(.art-mini-progress-bar, .art-lock) .art-bottom {
   background-image: linear-gradient(to top, var(--panel) 0 65%, transparent);
 }
 

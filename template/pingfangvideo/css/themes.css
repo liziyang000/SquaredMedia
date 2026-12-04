@@ -2423,3 +2423,512 @@ html[data-theme="pixel-frog"] .login-register::after {
     transform: none;
   }
 }
+
+/* Immersive Dark */
+html[data-theme="immersive-dark"] {
+  --bg: #161823;
+  --panel: #252632;
+  --panel-soft: #2e303d;
+  --text: #fff;
+  --muted: rgba(255, 255, 255, 0.6);
+  --line: rgba(255, 255, 255, 0.14);
+  --line-accent-soft: rgba(255, 255, 255, 0.16);
+  --line-accent: rgba(255, 255, 255, 0.26);
+  --line-accent-strong: rgba(255, 255, 255, 0.52);
+  --accent: #fe2c55;
+  --accent-2: var(--text);
+  --gold: #face15;
+  --surface-elevated: var(--panel);
+  --selected-bg: rgba(255, 255, 255, 0.085);
+  --selected-bg-strong: rgba(255, 255, 255, 0.14);
+  --selected-compact-shadow: none;
+  --selected-shadow: none;
+  --focus-field-shadow: 0 0 0 1px var(--text);
+  --focus-ring: 0 0 0 2px var(--text);
+  --shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
+  --radius: 12px;
+  --radius-sm: 4px;
+  --cinema-canvas: var(--bg);
+  --cinema-glass: var(--panel);
+  --cinema-glass-soft: var(--panel);
+  --cinema-card-surface: var(--panel);
+  --cinema-glass-shadow: none;
+  --cinema-glass-border: var(--line);
+  --cinema-glass-border-left: var(--line);
+  --cinema-glass-border-right: var(--line);
+}
+
+html[data-theme="immersive-dark"] body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+html[data-theme="immersive-dark"] body::before,
+html[data-theme="immersive-dark"] .hero::before,
+html[data-theme="immersive-dark"] .hero-carousel::before,
+html[data-theme="immersive-dark"] .hero-carousel::after,
+html[data-theme="immersive-dark"] .hero-rank::before,
+html[data-theme="immersive-dark"] .hero-carousel .banner-bg::before,
+html[data-theme="immersive-dark"] .brand-emblem::after,
+html[data-theme="immersive-dark"] .brand-wordmark small,
+html[data-theme="immersive-dark"] .shelf-title small {
+  display: none;
+}
+
+html[data-theme="immersive-dark"] .site-header {
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(22, 24, 35, 0.94);
+  padding-block: 0;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+html[data-theme="immersive-dark"] .header-inner {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-theme="immersive-dark"] .brand-emblem {
+  border-color: var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] :is(.site-nav a, .history-link, .banner-copy small, .rank-meta, .home-shelf-body small, .vod-card .card-meta span) {
+  color: var(--muted);
+}
+
+html[data-theme="immersive-dark"] :is(.site-nav a:hover, .site-nav a[aria-current="page"], .home-shelf-tabs button:hover, .home-shelf-tabs button.is-active) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] .home-shelf-tabs button {
+  position: relative;
+}
+
+html[data-theme="immersive-dark"] :is(.site-nav a, .home-shelf-tabs button.is-active)::after {
+  position: absolute;
+  inset: auto auto 4px calc(50% - 10px);
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: none;
+  content: "";
+}
+
+html[data-theme="immersive-dark"] :is(.header-search, .mobile-drawer, .hero-rank, .player-toolbar) {
+  border-color: var(--line);
+  background: var(--panel);
+}
+
+html[data-theme="immersive-dark"] :is(.header-search, .hero-rank, .player-toolbar) {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] :is(.header-search, .mobile-drawer-search, .channel-search) button {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+html[data-theme="immersive-dark"] :is(.brand-wordmark strong, .banner-copy strong, .page-title h1, .player-head h1, .detail-main h1, .home-shelf-head h2) {
+  font-family: inherit;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+
+html[data-theme="immersive-dark"] .hero-grid {
+  gap: 12px;
+  padding-block: 12px;
+}
+
+html[data-theme="immersive-dark"] :is(.hero-carousel, .hero-slide) {
+  min-height: 460px;
+}
+
+html[data-theme="immersive-dark"] .hero-carousel {
+  border-color: var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] .hero-slide {
+  --banner-bg: linear-gradient(135deg, #303141, var(--bg) 68%);
+  align-items: end;
+  padding: 28px clamp(20px, 4vw, 52px) 82px;
+}
+
+html[data-theme="immersive-dark"] .banner-bg {
+  background-image: var(--banner-bg);
+  filter: none;
+  transform: none;
+}
+
+html[data-theme="immersive-dark"] .banner-bg::after {
+  background: linear-gradient(180deg, transparent 22%, rgba(12, 13, 20, 0.92)),
+    linear-gradient(90deg, rgba(12, 13, 20, 0.68), transparent 78%);
+}
+
+html[data-theme="immersive-dark"] .banner-priority-image {
+  filter: none;
+}
+
+html[data-theme="immersive-dark"] .banner-content {
+  max-width: 560px;
+}
+
+html[data-theme="immersive-dark"] .banner-copy strong {
+  font-size: clamp(34px, 4.2vw, 62px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="immersive-dark"] :is(.hero-carousel .eyebrow, .banner-meta i, .quality-badge, .score-badge) {
+  border-color: var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(22, 24, 35, 0.82);
+  color: var(--text);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] .primary-btn {
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] :is(.banner-actions, .detail-actions) .ghost-btn {
+  border-radius: 8px;
+  background: rgba(22, 24, 35, 0.7);
+  color: var(--text);
+}
+
+html[data-theme="immersive-dark"] .banner-dot.is-active::after {
+  background: var(--text);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] .home-shelf-tabs {
+  border-color: transparent;
+  background: transparent;
+}
+
+html[data-theme="immersive-dark"] :is(.rank-item, .genre-chip) {
+  border-color: var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-theme="immersive-dark"] :is(.rank-item, .genre-chip):is(:hover, :focus-visible) {
+  border-color: var(--line-strong);
+  background: var(--surface-strong);
+}
+
+html[data-theme="immersive-dark"] :is(.rank-heading small, .genre-chip-featured span) {
+  color: var(--gold);
+}
+
+html[data-theme="immersive-dark"] .rank-heading h2 {
+  color: var(--text);
+}
+
+html[data-theme="immersive-dark"] :is(.rank-list, .home-shelf-tabs, .home-continue-rail) {
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+html[data-theme="immersive-dark"] :is(.rank-list, .home-shelf-tabs, .home-continue-rail)::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+}
+
+html[data-theme="immersive-dark"] .rank-index {
+  border-radius: var(--radius-sm);
+}
+
+html[data-theme="immersive-dark"] .rank-item:first-of-type .rank-thumb .rank-index {
+  border-color: transparent;
+  background: var(--gold);
+  color: var(--bg);
+}
+
+html[data-theme="immersive-dark"] :is(.home-shelf-card .home-shelf-poster, .vod-card .poster, .detail-poster, .player-shell) {
+  border-color: var(--line);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] :is(.home-shelf-card, .vod-card):is(:hover, :focus-visible) :is(.home-shelf-poster, .poster) {
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] :is(.detail-hero, .player-page)::after {
+  background: linear-gradient(180deg, transparent, var(--bg));
+}
+
+html[data-theme="immersive-dark"] :is(.filter-panel, .episode-box, .detail-panel, .category-filter-dialog) {
+  border-color: var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] :is(.filter-panel a.is-active, .episode-grid a.is-active, .page-state) {
+  border-color: var(--line-accent);
+  background: var(--selected-bg-strong);
+}
+
+html[data-theme="immersive-dark"] :is(a, button):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1181px) {
+  html[data-theme="immersive-dark"] .hero-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 22vw, 318px);
+  }
+
+  html[data-theme="immersive-dark"] .rank-list {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  html[data-theme="immersive-dark"] .rank-item {
+    min-height: 68px;
+    grid-template-columns: 42px minmax(0, 1fr);
+    padding: 6px;
+  }
+
+  html[data-theme="immersive-dark"] .rank-thumb {
+    width: 42px;
+    height: 54px;
+    border-radius: 6px;
+  }
+}
+
+@media (min-width: 1181px) and (min-height: 521px) {
+  html[data-theme="immersive-dark"] .header-inner {
+    min-height: 64px;
+    padding-block: 4px;
+  }
+}
+
+@media (max-width: 760px) {
+  html[data-theme="immersive-dark"] :is(.hero-carousel, .hero-slide) {
+    min-height: clamp(380px, 52svh, 440px);
+  }
+
+  html[data-theme="immersive-dark"] .hero-slide {
+    padding-inline: 18px;
+  }
+
+  html[data-theme="immersive-dark"] .banner-bg::after {
+    background: linear-gradient(180deg, transparent 12%, rgba(12, 13, 20, 0.42) 45%, rgba(12, 13, 20, 0.98));
+  }
+
+  html[data-theme="immersive-dark"] .player-episodes.is-episode-drawer-ready {
+    border-color: var(--line);
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--bg);
+  }
+
+  html[data-theme="immersive-dark"] .player-episodes .episode-drawer-head {
+    background: var(--bg);
+  }
+}
+
+/* Immersive Dark icons */
+html[data-theme="immersive-dark"] {
+  --immersive-search-icon: url("../images/immersive-dark/icon-search.svg");
+  --immersive-close-icon: url("../images/immersive-dark/icon-close.svg");
+  --immersive-play-icon: url("../images/immersive-dark/icon-play.svg");
+  --immersive-episodes-icon: url("../images/immersive-dark/icon-episodes.svg");
+  --immersive-chevron-icon: url("../images/immersive-dark/icon-chevron.svg");
+}
+
+html[data-theme="immersive-dark"] .brand-emblem {
+  --immersive-icon: url("../images/immersive-dark/icon-brand.svg");
+  --immersive-icon-size: 26px;
+}
+
+html[data-theme="immersive-dark"] .theme-switcher-trigger {
+  --immersive-icon: url("../images/immersive-dark/icon-theme.svg");
+}
+
+html[data-theme="immersive-dark"] :is(.header-search button, .mobile-drawer-search button, .channel-search button, .mobile-search-toggle) {
+  --immersive-icon: var(--immersive-search-icon);
+}
+
+html[data-theme="immersive-dark"] .nav-toggle {
+  --immersive-icon: url("../images/immersive-dark/icon-menu.svg");
+  color: var(--text);
+}
+
+html[data-theme="immersive-dark"] :is(.nav-toggle.is-open, .mobile-drawer-close, .filter-drawer-head button, .category-filter-dialog-head button, [data-episode-drawer-close]) {
+  --immersive-icon: var(--immersive-close-icon);
+}
+
+html[data-theme="immersive-dark"] :is(.mobile-drawer-close, .filter-drawer-head button, .category-filter-dialog-head button, [data-episode-drawer-close]) {
+  font-size: 0;
+}
+
+html[data-theme="immersive-dark"] :is(.mobile-search-toggle svg, .nav-toggle span, .banner-autoplay-toggle > span) {
+  display: none;
+}
+
+html[data-theme="immersive-dark"] .banner-autoplay-toggle {
+  --immersive-icon: url("../images/immersive-dark/icon-pause.svg");
+}
+
+html[data-theme="immersive-dark"] :is(.banner-autoplay-toggle.is-paused, .banner-actions .primary-btn, .detail-grid .detail-actions .primary-btn, .player-episodes a[aria-current="page"]) {
+  --immersive-icon: var(--immersive-play-icon);
+}
+
+html[data-theme="immersive-dark"] .banner-actions .ghost-btn {
+  --immersive-icon: url("../images/immersive-dark/icon-info.svg");
+}
+
+html[data-theme="immersive-dark"] .favorite-btn {
+  --immersive-icon: url("../images/immersive-dark/icon-bookmark.svg");
+}
+
+html[data-theme="immersive-dark"] .favorite-btn.is-favorited {
+  --immersive-icon: url("../images/immersive-dark/icon-bookmark-filled.svg");
+  --immersive-icon-color: var(--accent);
+}
+
+html[data-theme="immersive-dark"] .filter-mobile-trigger {
+  --immersive-icon: url("../images/immersive-dark/icon-filter.svg");
+}
+
+html[data-theme="immersive-dark"] :is(.detail-actions a[href="#detailEpisodes"], .player-toolbar-actions [data-episode-drawer-toggle]) {
+  --immersive-icon: var(--immersive-episodes-icon);
+}
+
+html[data-theme="immersive-dark"] :is(.player-head > .ghost-btn, .player-step-link[rel], .episode-switch-link) {
+  --immersive-icon: var(--immersive-chevron-icon);
+  --immersive-icon-size: 16px;
+}
+
+html[data-theme="immersive-dark"] :is(.player-head > .ghost-btn, .player-step-link[rel="prev"]) {
+  --immersive-icon-rotation: 180deg;
+}
+
+html[data-theme="immersive-dark"] .player-episodes .episode-grid a[aria-current="page"] {
+  --immersive-icon-size: 14px;
+}
+
+html[data-theme="immersive-dark"] .genre-chip[data-channel] {
+  --immersive-icon-size: 24px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+html[data-theme="immersive-dark"] .genre-chip[data-channel="TOP"] {
+  --immersive-icon: url("../images/immersive-dark/icon-hot.svg");
+  --immersive-icon-color: var(--gold);
+}
+
+html[data-theme="immersive-dark"] .genre-chip[data-channel="FILM"] {
+  --immersive-icon: url("../images/immersive-dark/icon-film.svg");
+}
+
+html[data-theme="immersive-dark"] .genre-chip[data-channel="SERIES"] {
+  --immersive-icon: url("../images/immersive-dark/icon-series.svg");
+}
+
+html[data-theme="immersive-dark"] .genre-chip[data-channel="SHOW"] {
+  --immersive-icon: url("../images/immersive-dark/icon-show.svg");
+}
+
+html[data-theme="immersive-dark"] .genre-chip[data-channel="ANIME"] {
+  --immersive-icon: url("../images/immersive-dark/icon-anime.svg");
+}
+
+html[data-theme="immersive-dark"] .genre-chip[data-channel="NEW"] {
+  --immersive-icon: url("../images/immersive-dark/icon-updates.svg");
+}
+
+html[data-theme="immersive-dark"] :is(
+  .brand-emblem, .theme-switcher-trigger, .header-search button, .mobile-drawer-search button, .channel-search button,
+  .mobile-search-toggle, .nav-toggle, .mobile-drawer-close, .filter-drawer-head button, .category-filter-dialog-head button,
+  [data-episode-drawer-close], .banner-autoplay-toggle, .banner-actions :is(.primary-btn, .ghost-btn),
+  .detail-grid .detail-actions .primary-btn, .detail-actions a[href="#detailEpisodes"], .favorite-btn, .filter-mobile-trigger,
+  .player-toolbar-actions [data-episode-drawer-toggle], .player-episodes .episode-grid a[aria-current="page"],
+  .player-head > .ghost-btn, .player-step-link[rel="prev"], .genre-chip[data-channel]
+)::before,
+html[data-theme="immersive-dark"] :is(.player-step-link[rel="next"], .episode-switch-link)::after {
+  display: inline-block;
+  width: var(--immersive-icon-size, 18px);
+  height: var(--immersive-icon-size, 18px);
+  flex: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--immersive-icon-color, currentColor);
+  box-shadow: none;
+  clip-path: none;
+  content: "";
+  filter: none;
+  forced-color-adjust: none;
+  -webkit-mask: var(--immersive-icon) center / contain no-repeat;
+  mask: var(--immersive-icon) center / contain no-repeat;
+  transform: rotate(var(--immersive-icon-rotation, 0deg));
+}
+
+html[data-theme="immersive-dark"] :is(.theme-switcher-trigger, .header-search button, .mobile-drawer-search button, .channel-search button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+html[data-theme="immersive-dark"] :is(.banner-actions .ghost-btn, .detail-grid .detail-actions .primary-btn, .detail-actions a[href="#detailEpisodes"], .favorite-btn, .player-toolbar-actions .ghost-btn, .player-head > .ghost-btn, .player-episodes .episode-grid a[aria-current="page"]) {
+  gap: 6px;
+}
+
+html[data-theme="immersive-dark"] :is(.nav-toggle, .mobile-search-toggle, .mobile-drawer-close, .filter-drawer-head button, .category-filter-dialog-head button, [data-episode-drawer-close]) {
+  --immersive-icon-size: 22px;
+  position: relative;
+}
+
+html[data-theme="immersive-dark"] :is(.nav-toggle, .mobile-search-toggle, .mobile-drawer-close, .filter-drawer-head button, .category-filter-dialog-head button, [data-episode-drawer-close])::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+@media (max-width: 760px) {
+  html[data-theme="immersive-dark"] .genre-chip[data-channel] {
+    --immersive-icon-size: 18px;
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 4px;
+    padding-inline: 8px;
+  }
+
+  html[data-theme="immersive-dark"] .genre-chip::before {
+    grid-row: 1;
+  }
+
+  html[data-theme="immersive-dark"] .genre-chip small {
+    grid-column: 1 / -1;
+  }
+
+  html[data-theme="immersive-dark"] .player-toolbar-actions [data-episode-drawer-toggle] {
+    line-height: 1.3;
+    white-space: normal;
+  }
+}

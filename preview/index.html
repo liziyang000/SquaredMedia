@@ -17,7 +17,7 @@
   (function(){
     try {
       var theme = window.localStorage.getItem("pingfang_theme");
-      var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash";
+      var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash" || theme === "immersive-dark";
       var foundationTheme = theme === "blue-pink-purple" || theme === "poster-magazine";
       var activate = function(selector) {
         var stylesheet = document.querySelector(selector);
@@ -63,6 +63,10 @@
         <button class="theme-option is-active" type="button" data-theme-option="default" aria-pressed="true">
           <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
           <span>液态影院</span>
+        </button>
+        <button class="theme-option" type="button" data-theme-option="immersive-dark" aria-pressed="false">
+          <span class="theme-option-swatch theme-option-swatch-immersive" aria-hidden="true"></span>
+          <span>沉浸黑</span>
         </button>
         <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
           <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>
@@ -121,6 +125,10 @@
       <button class="theme-option is-active" type="button" data-theme-option="default" aria-pressed="true">
         <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
         <span>液态影院</span>
+      </button>
+      <button class="theme-option" type="button" data-theme-option="immersive-dark" aria-pressed="false">
+        <span class="theme-option-swatch theme-option-swatch-immersive" aria-hidden="true"></span>
+        <span>沉浸黑</span>
       </button>
       <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
         <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>

@@ -595,6 +595,7 @@
       function syncSiteTheme() {
         var styles = siteWindow.getComputedStyle(siteRoot);
         var root = global.document.documentElement;
+        root.toggleAttribute("data-immersive-icons", siteRoot.dataset.theme === "immersive-dark");
         ["--bg", "--panel", "--panel-soft", "--text", "--muted", "--line", "--accent", "--surface-strong", "--radius", "--radius-sm", "--shadow"].forEach(
           function (property) {
             root.style.setProperty(property, styles.getPropertyValue(property));

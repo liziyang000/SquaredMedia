@@ -682,6 +682,8 @@ for (const [referrer, hostname, protocol, port, redirect] of [
 
 const sitePalette = { "--accent": "#f472b6", "--panel": "#17142d", "--text": "#fbf7ff" };
 const playerPalette = new Map();
+const playerAttributes = new Set();
+const siteRoot = { dataset: { theme: "blue-pink-purple" } };
 const pageEvents = new Map();
 const siteEvents = new Map();
 const themeObservers = [];
@@ -698,7 +700,7 @@ const themedRuntime = createRuntime({
         assert.fail("An accessible site root must stop redirects after origin normalization");
       }
     });
-    context.parent.document.documentElement = {};
+    context.parent.document.documentElement = siteRoot;
     context.top = {};
     Object.defineProperty(context.top, "document", {
       get() {
@@ -711,7 +713,13 @@ const themedRuntime = createRuntime({
       getPropertyValue: (property) => sitePalette[property] || "",
       colorScheme: siteColorScheme
     });
-    context.document.documentElement = { style: { setProperty: (property, value) => playerPalette.set(property, value) } };
+    context.document.documentElement = {
+      style: { setProperty: (property, value) => playerPalette.set(property, value) },
+      toggleAttribute(name, enabled) {
+        if (enabled) playerAttributes.add(name);
+        else playerAttributes.delete(name);
+      }
+    };
     context.addEventListener = (name, handler) => pageEvents.set(name, handler);
     context.MutationObserver = class {
       constructor(callback) {
@@ -732,6 +740,7 @@ const themedRuntime = createRuntime({
 assert.equal(themedRuntime.FakeArtplayer.options.theme, "var(--accent)");
 assert.equal(playerPalette.get("--accent"), "#f472b6");
 assert.equal(playerPalette.get("--panel"), "#17142d");
+assert.equal(playerAttributes.has("data-immersive-icons"), false);
 assert.equal(themeObservers[0].root, themedRuntime.context.parent.document.documentElement);
 assert.deepEqual(Array.from(themeObservers[0].options.attributeFilter), ["data-theme"]);
 sitePalette["--accent"] = "#38bdf8";
@@ -739,9 +748,14 @@ siteEvents.get("load")({ target: { tagName: "IMG" } });
 assert.equal(playerPalette.get("--accent"), "#f472b6", "Image loads should not recompute player colors");
 siteEvents.get("load")({ target: { tagName: "LINK", rel: "stylesheet" } });
 assert.equal(playerPalette.get("--accent"), "#38bdf8", "Theme CSS arriving after player startup should refresh its palette");
+siteRoot.dataset.theme = "immersive-dark";
+themeObservers[0].callback();
+assert.equal(playerAttributes.has("data-immersive-icons"), true);
 Object.assign(sitePalette, { "--accent": "#ad463c", "--panel": "#faf9f5", "--text": "#252c29" });
+siteRoot.dataset.theme = "ink-wash";
 siteColorScheme = "light";
 themeObservers[0].callback();
+assert.equal(playerAttributes.has("data-immersive-icons"), false);
 assert.equal(playerPalette.get("--accent"), "#ad463c");
 assert.equal(playerPalette.get("--text"), "#252c29");
 assert.equal(themedRuntime.context.document.documentElement.style.colorScheme, "light");

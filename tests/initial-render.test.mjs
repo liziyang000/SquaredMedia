@@ -6,6 +6,30 @@ import { Script } from "node:vm";
 const theme = "template/pingfangvideo/";
 const include = readFileSync(theme + "html/public/include.html", "utf8");
 const foot = readFileSync(theme + "html/public/foot.html", "utf8");
+
+for (const markup of [include, readFileSync("preview/index.html", "utf8"), readFileSync("server/lib/render.php", "utf8")]) {
+  const restoreTheme = [...markup.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(([, script]) => script)
+    .find((script) => script.includes('getItem("pingfang_theme")'));
+  assert.ok(restoreTheme);
+  const rootAttributes = new Map();
+  const stylesheetAttributes = new Map([["data-href", "themes.css"]]);
+  new Script(restoreTheme).runInNewContext({
+    window: { localStorage: { getItem: () => "immersive-dark" }, location: { search: "" } },
+    document: {
+      documentElement: { setAttribute: (name, value) => rootAttributes.set(name, value) },
+      querySelector: (selector) => selector === "[data-theme-stylesheet]" ? {
+        setAttribute: (name, value) => stylesheetAttributes.set(name, value),
+        getAttribute: (name) => stylesheetAttributes.get(name)
+      } : null
+    },
+    URLSearchParams
+  });
+  assert.equal(rootAttributes.get("data-theme"), "immersive-dark");
+  assert.equal(stylesheetAttributes.get("rel"), "stylesheet");
+  assert.equal(stylesheetAttributes.get("href"), "themes.css");
+}
+
 const scriptMode = (source, synchronous) => source.replace(
   /\{if condition="!isset\(\$pingfang_sync_core_scripts\)"\}([\s\S]*?)\{\/if\}/g,
   synchronous ? "" : "$1"

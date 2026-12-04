@@ -58,7 +58,7 @@ function render_layout(array $data, string $title, string $content, bool $loadGa
   (function(){
     try {
       var theme = window.localStorage.getItem("pingfang_theme");
-      var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash";
+      var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash" || theme === "immersive-dark";
       var foundationTheme = theme === "blue-pink-purple" || theme === "poster-magazine";
       var activate = function(selector) {
         var stylesheet = document.querySelector(selector);

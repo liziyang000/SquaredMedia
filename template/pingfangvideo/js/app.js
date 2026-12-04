@@ -21,7 +21,8 @@
     "dunhuang-caisson": true,
     "digital-particles": true,
     "pixel-frog": true,
-    "ink-wash": true
+    "ink-wash": true,
+    "immersive-dark": true
   };
   var themeSwitcherDocumentReady = false;
   var themeTransitionTimer = null;

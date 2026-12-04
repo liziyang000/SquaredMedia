@@ -8,7 +8,7 @@
     <div class="player-head">
       <div>
         <span class="eyebrow">正在播放</span>
-        <h1>{$obj.vod_name} - {$obj['vod_play_list'][$param['sid']]['urls'][$param['nid']]['name']}</h1>
+        <h1>{$obj.vod_name|htmlspecialchars} <span class="player-episode-name">{$obj['vod_play_list'][$param['sid']]['urls'][$param['nid']]['name']|htmlspecialchars}</span></h1>
       </div>
       <a class="ghost-btn" href="{:mac_url_vod_detail($obj)}">返回详情</a>
     </div>

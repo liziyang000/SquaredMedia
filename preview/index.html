@@ -1266,7 +1266,7 @@ function renderPlay(id, episodeNo) {
         <div class="player-head">
           <div>
             <span class="eyebrow">正在播放</span>
-            <h1>${escapeHtml(video.title)} - ${escapeHtml(episode.name)}</h1>
+            <h1>${escapeHtml(video.title)} <span class="player-episode-name">${escapeHtml(episode.name)}</span></h1>
           </div>
           <a class="ghost-btn" href="${url("detail", { id: video.id })}">返回详情</a>
         </div>

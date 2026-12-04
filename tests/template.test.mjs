@@ -1171,7 +1171,7 @@ assert.match(play, /aria-current="page"/);
 assert.doesNotMatch(play, /data-player-fullscreen/);
 assert.doesNotMatch(play, /横屏全屏/);
 assert.match(play, /\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\]\[\$param\['nid'\]\]\['name'\]/);
-assert.match(play, /<h1>\{\$obj\.vod_name\} - \{\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\]\[\$param\['nid'\]\]\['name'\]\}<\/h1>/);
+assert.match(play, /<h1>\{\$obj\.vod_name\|htmlspecialchars\} <span class="player-episode-name">\{\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\]\[\$param\['nid'\]\]\['name'\]\|htmlspecialchars\}<\/span><\/h1>/);
 assert.match(play, /<span>\{\$obj\.vod_name\} \/ \{\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\]\[\$param\['nid'\]\]\['name'\]\}<\/span>/);
 assert.doesNotMatch(play, /<h1>\{\$obj\.vod_name\}<\/h1>/);
 
@@ -4497,7 +4497,7 @@ const themeOptions = ["blue-pink-purple", "poster-magazine"].map((theme) => {
   option.closest = () => null;
   return option;
 });
-const themeDocument = Object.assign(motionNode(), { documentElement: motionNode() });
+const themeDocument = Object.assign(motionNode(), { documentElement: motionNode(), body: motionNode() });
 themeDocument.querySelectorAll = (selector) => selector === "[data-theme-option]" ? themeOptions : [];
 const themeStyles = new Map(themeOptions.map((option) => [option.getAttribute("data-theme-option"), motionDeferred()]));
 const nativeThemeTransitions = [];
@@ -4517,7 +4517,7 @@ const persistedTheme = new Map();
 let themeReducedMotion = false;
 const themeRuntime = {
   document: themeDocument,
-  window: { ...motionTimers(), requestAnimationFrame: (callback) => callback(), localStorage: { setItem: (key, value) => persistedTheme.set(key, value), removeItem: (key) => persistedTheme.delete(key) } },
+  window: { ...motionTimers(), scrollY: 0, requestAnimationFrame: (callback) => callback(), localStorage: { setItem: (key, value) => persistedTheme.set(key, value), removeItem: (key) => persistedTheme.delete(key) } },
   themeSelectionSequence: 0, themeApplySequence: 0, activeThemeTransition: null, themeTransitionTimer: null, themeSwitcherDocumentReady: false, themeStorageKey: "pingfang_theme",
   normalizeTheme: (theme) => theme || "",
   themeFromOption: (option) => option.getAttribute("data-theme-option"),
@@ -4557,6 +4557,23 @@ assert.equal(nativeThemeTransitions.length, 2, "reduced motion must not start a 
 assert.equal(themeDocument.documentElement.getAttribute("data-theme"), "poster-magazine");
 assert.equal(themeDocument.documentElement.classList.contains("theme-transitioning"), false);
 themeReducedMotion = false;
+themeRuntime.window.scrollY = 150;
+themeOptions[0].dispatch("click");
+await settleMotionTasks();
+assert.equal(nativeThemeTransitions.length, 2, "scrolling must keep the live content below the sticky header while switching themes");
+assert.equal(themeDocument.documentElement.getAttribute("data-theme"), "blue-pink-purple");
+assert.equal(themeDocument.documentElement.classList.contains("theme-transitioning"), true);
+themeRuntime.window.finish();
+
+themeRuntime.window.scrollY = 0;
+themeDocument.body.classList.add("mobile-nav-open");
+themeOptions[1].dispatch("click");
+await settleMotionTasks();
+assert.equal(nativeThemeTransitions.length, 2, "an open mobile drawer must stay above the live content while switching themes");
+assert.equal(themeDocument.documentElement.getAttribute("data-theme"), "poster-magazine");
+themeRuntime.window.finish();
+themeDocument.body.classList.remove("mobile-nav-open");
+
 delete themeDocument.startViewTransition;
 themeOptions[0].dispatch("click");
 await settleMotionTasks();

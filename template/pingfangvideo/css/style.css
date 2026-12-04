@@ -2128,6 +2128,27 @@ html:not([data-theme]) .hero-slide[data-banner-layout="poster"] .banner-content 
   font-size: clamp(30px, 4vw, 52px);
 }
 
+.player-episode-name {
+  display: inline-block;
+  max-width: calc(100% - 0.5em);
+  margin-inline-start: 0.5em;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-strong);
+  color: var(--muted);
+  font-size: clamp(12px, 0.5em, 17px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: normal;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.player-episode-name:empty {
+  display: none;
+}
+
 .player-shell {
   overflow: hidden;
   border: 1px solid rgba(222, 228, 255, 0.16);

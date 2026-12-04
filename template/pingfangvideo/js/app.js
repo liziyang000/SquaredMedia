@@ -643,7 +643,8 @@
       return;
     }
 
-    if (typeof document.startViewTransition === "function") {
+    // Keep the live stacking order when content can sit under navigation.
+    if (window.scrollY === 0 && !document.body.classList.contains("mobile-nav-open") && typeof document.startViewTransition === "function") {
       try {
         var transition = document.startViewTransition(updateTheme);
         activeThemeTransition = transition;

@@ -2362,6 +2362,10 @@ assert.match(loginHorizonRule, /bottom: 108px/);
 assert.match(loginControlRule, /rgba\(82, 101, 116, 0\.5\)/);
 assert.match(loginSubmitRule, /#6464fa/);
 assert.match(style, /\.login-captcha-image,[\s\S]*#d8dae6/);
+assert.match(extractCssRule(style, ".login-captcha-image img"), /object-fit: contain/);
+const immersiveLoginArtRule = extractCssRule(optionalThemeStyle, 'html[data-theme="immersive-dark"] .login-page::before');
+const immersiveLoginArt = immersiveLoginArtRule.match(/url\("(\.\.\/images\/immersive-dark\/[^"\n]+\.webp)"\)/)?.[1];
+assert.ok(immersiveLoginArt && existsSync(path.resolve(themeRoot, "css", immersiveLoginArt)), "Immersive login artwork should be shipped with the theme");
 assert.doesNotMatch(style, /\.(?:skip-link|user-compat-note)\b/);
 assert.match(style, /@property --login-edge-angle/);
 assert.match(style, /@keyframes login-edge-flow/);
@@ -5025,7 +5029,7 @@ for (const [surface, markup, bootstrapSource] of [
   assert.equal((markup.match(/data-theme-option="ink-wash"/g) || []).length, 2, `${surface} must offer ink wash on desktop and mobile`);
   const bootstrap = bootstrapSource.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
   assert.ok(bootstrap, `${surface} must include theme initialization`);
-  for (const storedTheme of ["ink-wash", "pixel-frog", "blue-pink-purple", null, "unknown-theme"]) {
+  for (const storedTheme of ["ink-wash", "pixel-frog", "blue-pink-purple", "immersive-dark", null, "unknown-theme"]) {
     let appliedTheme = null;
     const activatedStyles = [];
     new Script(bootstrap).runInNewContext({
@@ -5045,7 +5049,7 @@ for (const [surface, markup, bootstrapSource] of [
     assert.equal(appliedTheme, storedTheme === "unknown-theme" ? null : storedTheme, `${surface} should restore ${storedTheme}`);
     assert.deepEqual(activatedStyles, storedTheme === "ink-wash" ? ["[data-ink-theme-stylesheet]"] :
       storedTheme === "blue-pink-purple" ? ["[data-theme-foundation-stylesheet]", "[data-theme-stylesheet]"] :
-      storedTheme === "pixel-frog" ? ["[data-theme-stylesheet]"] : [], `${surface} should load only the selected theme styles`);
+      storedTheme === "pixel-frog" || storedTheme === "immersive-dark" ? ["[data-theme-stylesheet]"] : [], `${surface} should load only the selected theme styles`);
   }
   assert.doesNotThrow(() => new Script(bootstrap).runInNewContext({
     window: { localStorage: { getItem: () => { throw new Error("Storage unavailable"); } } },

@@ -3173,7 +3173,7 @@ html:not([data-theme]) .hero-slide[data-banner-layout="poster"] .banner-content 
   width: 100%;
   height: 54px;
   cursor: pointer;
-  object-fit: fill;
+  object-fit: contain;
 }
 
 .login-captcha-preview {

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 
 const routes = [
   ["route=home", ["hero-carousel", "data-home-gsap-src", "data-carousel-autoplay-toggle", "data-home-empty-state", "data-home-continue", "本年最新上线", "NEW THIS YEAR", "width=\"300\" height=\"450\"", "tabindex=\"0\""]],
+  ["route=login", ["login-page", "data-login-glass", "data-password-toggle", "data-verify-refresh", "login-submit"]],
   ["route=videos", ["影片库", "vod-grid"]],
   ["route=comics", ["漫画入口维护中", "module-fallback"]],
   ["route=articles", ["文章入口维护中", "module-fallback"]],

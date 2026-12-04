@@ -2449,6 +2449,7 @@ html[data-theme="immersive-dark"] {
   --radius: 12px;
   --radius-sm: 4px;
   --cinema-canvas: var(--bg);
+  --login-canvas: var(--bg);
   --cinema-glass: var(--panel);
   --cinema-glass-soft: var(--panel);
   --cinema-card-surface: var(--panel);
@@ -2605,6 +2606,174 @@ html[data-theme="immersive-dark"] .primary-btn {
   background: var(--accent);
   color: var(--bg);
   box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] .login-page {
+  width: min(1080px, calc(100% - 48px));
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.08fr) minmax(326px, 1fr);
+  place-items: stretch;
+  margin: clamp(24px, 5svh, 48px) auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  padding: 0;
+}
+
+html[data-theme="immersive-dark"] .login-page::before {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  background: var(--bg) url("../images/immersive-dark/projector-booth-ef332f10f597.webp") center 56% / cover no-repeat;
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  opacity: 1;
+  transform: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  animation: none;
+}
+
+html[data-theme="immersive-dark"] .login-page::after,
+html[data-theme="immersive-dark"] .login-panel::before,
+html[data-theme="immersive-dark"] .login-panel::after,
+html[data-theme="immersive-dark"] .login-register::before,
+html[data-theme="immersive-dark"] .login-register::after,
+html[data-theme="immersive-dark"] :is(.login-edge-glow, .login-glass-surface, .login-glass-highlight, .login-kicker, .login-heading p) {
+  display: none;
+}
+
+html[data-theme="immersive-dark"] .login-panel {
+  width: 100%;
+  min-height: 0;
+  align-content: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: clamp(24px, 4vw, 46px);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+html[data-theme="immersive-dark"] .login-heading {
+  text-align: left;
+}
+
+html[data-theme="immersive-dark"] .login-panel h1 {
+  margin: 0;
+  font-family: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  font-size: clamp(30px, 4vw, 42px);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  text-shadow: none;
+}
+
+html[data-theme="immersive-dark"] .login-fields {
+  gap: 13px;
+  margin-top: 24px;
+}
+
+html[data-theme="immersive-dark"] .login-field {
+  gap: 5px;
+}
+
+html[data-theme="immersive-dark"] .login-panel.verify-form .login-label {
+  color: var(--text);
+}
+
+html[data-theme="immersive-dark"] :is(.login-control, .login-captcha-refresh) {
+  min-height: 48px;
+  border-color: var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: none;
+  color: var(--text);
+}
+
+html[data-theme="immersive-dark"] :is(.login-control:focus-within, .login-captcha-refresh:hover) {
+  border-color: var(--text);
+}
+
+html[data-theme="immersive-dark"] .login-panel.verify-form .login-control input {
+  min-height: 46px;
+}
+
+html[data-theme="immersive-dark"] .login-panel.verify-form .login-control input::placeholder,
+html[data-theme="immersive-dark"] :is(.login-field-icon, .login-options, .login-register) {
+  color: var(--muted);
+}
+
+html[data-theme="immersive-dark"] :is(.login-captcha-image, .login-captcha-preview) {
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: #eef4f7;
+  box-shadow: none;
+  color: var(--bg);
+  text-shadow: none;
+}
+
+html[data-theme="immersive-dark"] .login-captcha-image img {
+  height: 46px;
+}
+
+html[data-theme="immersive-dark"] .login-options {
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0 8px;
+}
+
+html[data-theme="immersive-dark"] .login-options span::before {
+  background: var(--muted);
+  box-shadow: none;
+}
+
+html[data-theme="immersive-dark"] :is(.login-options a, .login-register a) {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-shadow: none;
+}
+
+html[data-theme="immersive-dark"] .login-submit {
+  min-height: 48px;
+}
+
+html[data-theme="immersive-dark"] .login-submit:hover {
+  transform: none;
+}
+
+html[data-theme="immersive-dark"] .login-register {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+
+@media (max-width: 900px) {
+  html[data-theme="immersive-dark"] .login-page {
+    width: min(460px, calc(100% - 28px));
+    grid-template-columns: minmax(0, 1fr);
+    margin-block: 16px;
+  }
+
+  html[data-theme="immersive-dark"] .login-page::before {
+    height: clamp(88px, 14svh, 124px);
+    background-position: center 59%;
+    clip-path: none;
+  }
+
+  html[data-theme="immersive-dark"] .login-panel {
+    padding: 20px clamp(16px, 5vw, 24px);
+  }
+}
+
+@media (max-width: 900px) and (max-height: 640px) {
+  html[data-theme="immersive-dark"] .login-page::before {
+    display: none;
+  }
 }
 
 html[data-theme="immersive-dark"] :is(.banner-actions, .detail-actions) .ghost-btn {

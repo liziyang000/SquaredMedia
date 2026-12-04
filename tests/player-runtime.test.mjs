@@ -6,17 +6,30 @@ import vm from "node:vm";
 const root = process.cwd();
 const playerHtml = readFileSync(path.join(root, "maccms-player", "static", "player", "artplayer.html"), "utf8");
 const playerScript = readFileSync(path.join(root, "maccms-player", "static", "player", "artplayer", "pingfang-player-1.0.0.js"), "utf8");
+const nativePlaylistScript = readFileSync(path.join(root, "maccms-player", "static", "player", "artplayer", "native-verified-playlist.js"), "utf8");
 
 assert.match(playerHtml, /artplayer-5\.4\.0\.min\.js/);
-assert.match(playerHtml, /hls-1\.6\.16\.min\.js/);
+assert.doesNotMatch(playerHtml, /<script[^>]+src="[^"]*hls-[^"]+"/, "Native playback should not download the HLS engine");
 assert.match(playerHtml, /pingfang-player-1\.0\.0\.js/);
-assert.match(playerHtml, /pingfang-player-1\.0\.0\.js\?v=1\.1\.0/);
+assert.match(playerHtml, /pingfang-player-1\.0\.0\.js\?v=1\.2\.3/);
+assert.deepEqual(
+  [...playerHtml.matchAll(/<script defer[^>]* src="\.\/artplayer\/([^"?]+)/g)].map((match) => match[1]),
+  ["pingfang-player-1.0.0.js", "artplayer-5.4.0.min.js"]
+);
 assert.match(playerHtml, /pingfang-player-1\.0\.0\.css/);
 assert.doesNotMatch(playerHtml, /<script[^>]+src=["']https?:/i, "Player engines should be served locally");
 assert.doesNotMatch(playerHtml, /jquery|crypto-js|flv|danmuku|plugin-ads|api\.php/i, "Optional legacy features must stay out of the critical playback path");
 assert.doesNotMatch(playerHtml, /name=["']referrer["']/i, "Third-party streams should keep the browser's default referrer policy");
 
-function createRuntime({ alternateAvailable = false, resumeTime = 0, videoCurrentTime = 0, videoDuration = 180, lineList = null } = {}) {
+function createRuntime({
+  alternateAvailable = false,
+  resumeTime = 0,
+  videoCurrentTime = 0,
+  videoDuration = 180,
+  lineList = null,
+  lineToggle = null,
+  beforeStart
+} = {}) {
   const status = { hidden: true };
   const statusMessage = { textContent: "" };
   const buttons = new Map();
@@ -85,7 +98,7 @@ function createRuntime({ alternateAvailable = false, resumeTime = 0, videoCurren
   FakeArtplayer.FULLSCREEN_WEB_IN_BODY = true;
 
   class FakeHls {
-    static Events = { ERROR: "error", MANIFEST_PARSED: "manifestParsed", LEVEL_SWITCHED: "levelSwitched" };
+    static Events = { ERROR: "error", MEDIA_ATTACHED: "mediaAttached", MANIFEST_PARSED: "manifestParsed", LEVEL_SWITCHED: "levelSwitched" };
     static ErrorTypes = { MEDIA_ERROR: "mediaError", NETWORK_ERROR: "networkError" };
     static instances = [];
 
@@ -98,6 +111,7 @@ function createRuntime({ alternateAvailable = false, resumeTime = 0, videoCurren
       this.handlers = new Map();
       this.destroyed = false;
       this.recoveries = 0;
+      this.sourceLoads = 0;
       this.levels = [];
       this.currentLevel = -1;
       this.manualLevel = -1;
@@ -121,16 +135,26 @@ function createRuntime({ alternateAvailable = false, resumeTime = 0, videoCurren
       this.handlers.set(event, handler);
     }
 
+    once(event, handler) {
+      this.on(event, (...args) => {
+        this.handlers.delete(event);
+        handler(...args);
+      });
+    }
+
     emit(event, data) {
       this.handlers.get(event)?.(event, data);
     }
 
     loadSource(url) {
+      assert.ok(this.video, "HLS should only begin consuming the playlist once the media is attached");
+      this.sourceLoads++;
       this.source = url;
     }
 
     attachMedia(video) {
       this.video = video;
+      this.emit(FakeHls.Events.MEDIA_ATTACHED);
     }
 
     recoverMediaError() {
@@ -196,6 +220,9 @@ function createRuntime({ alternateAvailable = false, resumeTime = 0, videoCurren
         href: "https://ping2video.xyz/vodplay/42-1-3.html"
       },
       document: {
+        querySelector(selector) {
+          return selector === "[data-episode-drawer-toggle]" ? lineToggle : null;
+        },
         getElementById(id) {
           return id === "episodeList" ? lineList : null;
         }
@@ -240,7 +267,10 @@ function createRuntime({ alternateAvailable = false, resumeTime = 0, videoCurren
   };
 
   context.window = context;
+  context.top = context.parent;
   context.globalThis = context;
+  vm.runInNewContext(nativePlaylistScript, context);
+  if (beforeStart) beforeStart(context);
   vm.runInNewContext(playerScript, context, { filename: "pingfang-player-1.0.0.js" });
 
   return {
@@ -276,7 +306,7 @@ const api = runtime.context.PingfangPlayer;
 
 const packageJson = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 assert.match(packageJson.scripts.test, /tests\/player-runtime\.test\.mjs/);
-assert.equal(api.version, "1.1.0");
+assert.equal(api.version, "1.2.3");
 assert.equal(
   api.sourceFromSearch("?url=https://cdn.example/video.m3u8?token=a+b&expires=2"),
   "https://cdn.example/video.m3u8?token=a+b&expires=2",
@@ -350,6 +380,7 @@ assert.equal(
 assert.deepEqual(JSON.parse(JSON.stringify(api.hlsConfig)), {
   enableWorker: true,
   capLevelToPlayerSize: true,
+  abrEwmaFastVoD: 2,
   maxBufferLength: 30,
   maxMaxBufferLength: 60,
   backBufferLength: 30
@@ -361,6 +392,68 @@ assert.equal(runtime.FakeArtplayer.options.moreVideoAttr.preload, "auto");
 assert.equal(runtime.FakeArtplayer.options.type, "m3u8");
 assert.equal(runtime.links[0].href, "https://cdn.example");
 
+function coldStart(sourceUrl, userAgent, nativeHls) {
+  let domReady;
+  const runtime = createRuntime({
+    beforeStart(context) {
+      delete context.Hls;
+      delete context.PingFangNativePlaylist;
+      context.MediaSource = class MediaSource {};
+      context.parent.MacPlayer.PlayUrl = sourceUrl;
+      context.navigator.userAgent = userAgent;
+      context.document.createElement = (tag) => (tag === "video" ? { canPlayType: () => (nativeHls ? "maybe" : "") } : {});
+      context.document.readyState = "interactive";
+      context.document.addEventListener = (name, handler) => {
+        if (name === "DOMContentLoaded") domReady = handler;
+      };
+    }
+  });
+  return { runtime, domReady };
+}
+
+for (const [url, agent, nativeHls] of [
+  ["https://cdn.example/native.m3u8", "iPhone Safari", true],
+  ["https://cdn.example/native.mp4", "Chrome", false]
+]) {
+  const { runtime: native, domReady } = coldStart(url, agent, nativeHls);
+  const assets = native.links.slice(1);
+  assert.deepEqual(assets.map((node) => node.src), nativeHls ? ["./artplayer/native-verified-playlist.js"] : []);
+  assert.equal(native.links[0].href, "https://cdn.example");
+  assert.equal(native.links[0].crossOrigin, undefined, "Native media should use the credentialed connection pool");
+  domReady();
+  for (const asset of assets) asset.onload();
+  await new Promise(setImmediate);
+  assert.equal(native.FakeArtplayer.options.url, url, "Native playback should start as soon as the page and ArtPlayer are ready");
+}
+
+const signedManifest = "https://cdn.example/stream.m3u8?sig=A+B%26C%23D&expires=7";
+const cold = coldStart(signedManifest, "Chrome", false);
+assert.equal(cold.runtime.links[0].href, "https://cdn.example");
+assert.equal(cold.runtime.links[0].crossOrigin, "anonymous");
+const preload = cold.runtime.links[1];
+assert.deepEqual([preload.rel, preload.as, preload.crossOrigin, preload.href], ["preload", "fetch", "anonymous", signedManifest]);
+assert.deepEqual(cold.runtime.links.slice(2).map((node) => node.src), [
+  "./artplayer/hls-1.6.16.min.js", "./artplayer/verified-ad-segments.js", "./artplayer/verified-ad-playback.js"
+]);
+cold.domReady();
+assert.equal(cold.runtime.FakeArtplayer.options, undefined, "MSE playback must wait for the requested engine");
+cold.runtime.context.Hls = cold.runtime.FakeHls;
+for (const asset of cold.runtime.links.slice(2)) asset.onload();
+await new Promise(setImmediate);
+assert.equal(cold.runtime.FakeArtplayer.options.type, "m3u8");
+
+const failedEngine = coldStart("https://cdn.example/stream.m3u8", "Chrome", true);
+failedEngine.runtime.links[2].onerror();
+for (const asset of failedEngine.runtime.links.slice(3)) asset.onload();
+failedEngine.domReady();
+await new Promise(setImmediate);
+assert.equal(failedEngine.runtime.links.at(-1).src, "./artplayer/native-verified-playlist.js");
+failedEngine.runtime.links.at(-1).onload();
+await new Promise(setImmediate);
+const fallbackVideo = { canPlayType: () => "maybe" };
+failedEngine.runtime.FakeArtplayer.options.customType.m3u8(fallbackVideo, "https://cdn.example/stream.m3u8", failedEngine.runtime.fakeArt);
+assert.equal(fallbackVideo.src, "https://cdn.example/stream.m3u8", "Engine download errors should still allow native playback");
+
 const video = {
   canPlayType() {
     return "";
@@ -371,6 +464,8 @@ playM3u8(video, "https://cdn.example/first.m3u8", runtime.fakeArt);
 const firstHls = runtime.FakeHls.instances[0];
 assert.equal(firstHls.source, "https://cdn.example/first.m3u8");
 assert.equal(firstHls.video, video);
+firstHls.emit(runtime.FakeHls.Events.MEDIA_ATTACHED);
+assert.equal(firstHls.sourceLoads, 1, "Reattaching after media recovery must keep the existing source and playback position");
 
 playM3u8(video, "https://cdn.example/second.m3u8", runtime.fakeArt);
 const secondHls = runtime.FakeHls.instances[1];
@@ -408,6 +503,24 @@ const startupFailoverRuntime = createRuntime({
 runTimer(startupFailoverRuntime, 12000);
 assert.deepEqual(startupFailoverRuntime.autoLineSwitches, [0], "A startup timeout should automatically switch to a healthy alternate");
 
+let canRetryOriginal = true;
+const nativeTimeout = createRuntime({
+  alternateAvailable: true,
+  beforeStart(context) {
+    context.PingFangNativePlaylist = {
+      recover() {
+        const retry = canRetryOriginal;
+        canRetryOriginal = false;
+        return retry;
+      }
+    };
+  }
+});
+runTimer(nativeTimeout, 12000);
+assert.equal(nativeTimeout.autoLineSwitches.length, 0, "A slow verified playlist first retries the original URL on this line");
+runTimer(nativeTimeout, 12000);
+assert.deepEqual(nativeTimeout.autoLineSwitches, [0], "A second timeout resumes normal line recovery");
+
 const stallFailoverRuntime = createRuntime({
   alternateAvailable: true,
   videoCurrentTime: 48
@@ -416,6 +529,23 @@ stallFailoverRuntime.fakeArt.emit("video:playing");
 stallFailoverRuntime.fakeArt.emit("video:waiting");
 runTimer(stallFailoverRuntime, 8000);
 assert.deepEqual(stallFailoverRuntime.autoLineSwitches, [48], "A sustained playback stall should automatically switch and retain progress");
+
+const pausedStall = createRuntime({ alternateAvailable: true, videoCurrentTime: 48 });
+pausedStall.fakeArt.emit("video:playing");
+pausedStall.fakeArt.emit("video:waiting");
+pausedStall.advanceTime(200);
+pausedStall.fakeVideo.paused = true;
+pausedStall.fakeArt.emit("video:pause");
+pausedStall.fakeArt.emit("video:stalled");
+assert.ok(![...pausedStall.timers.values()].some((timer) => timer.delay === 8000), "Pausing a stalled video cancels line switching");
+pausedStall.advanceTime(9000);
+pausedStall.fakeVideo.paused = false;
+pausedStall.fakeArt.emit("video:playing");
+assert.equal(pausedStall.qoeReports.at(-1).status, "playing");
+assert.equal(pausedStall.qoeReports.at(-1).bufferingMs, 200, "The intentional pause does not count as buffering");
+pausedStall.fakeArt.emit("video:waiting");
+runTimer(pausedStall, 8000);
+assert.deepEqual(pausedStall.autoLineSwitches, [48], "A subsequent real stall still switches lines");
 
 const fatalFailoverRuntime = createRuntime({
   alternateAvailable: true,
@@ -441,6 +571,9 @@ const fallbackRuntime = createRuntime({
 assert.equal(fallbackRuntime.buttons.get("lines").textContent, "查看线路");
 fallbackRuntime.buttons.get("lines").click();
 assert.equal(fallbackScrolls, 1, "Missing same-episode alternatives should keep the episode-list fallback");
+let drawerOpens = 0;
+createRuntime({ lineToggle: { click() { drawerOpens += 1; } } }).buttons.get("lines").click();
+assert.equal(drawerOpens, 1, "The player should open the mobile drawer when there is no matching alternative");
 
 const resumeRuntime = createRuntime({
   resumeTime: 84.2,
@@ -494,7 +627,7 @@ assert.equal(qualityHls.nextLevel, -1, "Selecting automatic quality should re-en
 const qoeRuntime = createRuntime();
 qoeRuntime.advanceTime(640);
 qoeRuntime.fakeArt.emit("video:playing");
-assert.equal(qoeRuntime.qoeReports.at(-1).firstFrameMs, 640, "First-frame time should be reported from player bootstrap");
+assert.equal(qoeRuntime.qoeReports.at(-1).firstFrameMs, 1640, "First-frame time should include the iframe and player scripts loading before bootstrap");
 
 qoeRuntime.fakeVideo.currentTime = 1;
 qoeRuntime.fakeArt.emit("video:timeupdate");
@@ -512,5 +645,121 @@ const failedQoe = qoeRuntime.qoeReports.at(-1);
 assert.equal(failedQoe.status, "failed");
 assert.equal(failedQoe.errorType, "video_error");
 assert.equal("sourceUrl" in failedQoe, false, "QoE payloads must never include signed playback URLs");
+
+for (const [referrer, hostname, protocol, port, redirect] of [
+  ["https://www.ping2video.xyz/play/1", "ping2video.xyz", "https:", "", true],
+  ["https://ping2video.xyz/play/1", "www.ping2video.xyz", "https:", "", true],
+  ["https://www.ping2video.xyz/play/1", "www.ping2video.xyz", "https:", "", false],
+  ["https://another.example/play/1", "ping2video.xyz", "https:", "", false],
+  ["http://www.ping2video.xyz/play/1", "ping2video.xyz", "https:", "", false],
+  ["https://www.ping2video.xyz:8443/play/1", "ping2video.xyz", "https:", "", false]
+]) {
+  const redirects = [];
+  const framed = createRuntime({
+    beforeStart(context) {
+      context.document.referrer = referrer;
+      Object.assign(context.location, {
+        origin: protocol + "//" + hostname,
+        hostname,
+        protocol,
+        port,
+        pathname: "/static/player/artplayer.html",
+        search: "?url=https%3A%2F%2Fcdn.example%2Fvideo.m3u8%3Ftoken%3Da%2Bb%26expires%3D2",
+        hash: "#player",
+        replace(url) {
+          redirects.push(url);
+        }
+      });
+    }
+  });
+  assert.equal(redirects.length, Number(redirect));
+  if (redirect) {
+    assert.equal(redirects[0], new URL(referrer).origin + framed.context.location.pathname + framed.context.location.search + "#player");
+    assert.equal(framed.FakeArtplayer.options, undefined, "Normalize the frame origin before starting any player");
+    assert.equal(framed.links.length, 0, "Origin normalization should not start media or engine requests");
+  }
+}
+
+const sitePalette = { "--accent": "#f472b6", "--panel": "#17142d", "--text": "#fbf7ff" };
+const playerPalette = new Map();
+const pageEvents = new Map();
+const siteEvents = new Map();
+const themeObservers = [];
+let siteColorScheme = "dark";
+const themedRuntime = createRuntime({
+  beforeStart(context) {
+    context.document.referrer = "https://ping2video.xyz/static/player/artplayer.html";
+    Object.assign(context.location, {
+      origin: "https://www.ping2video.xyz",
+      hostname: "www.ping2video.xyz",
+      protocol: "https:",
+      port: "",
+      replace() {
+        assert.fail("An accessible site root must stop redirects after origin normalization");
+      }
+    });
+    context.parent.document.documentElement = {};
+    context.top = {};
+    Object.defineProperty(context.top, "document", {
+      get() {
+        throw new Error("External outer page");
+      }
+    });
+    context.parent.document.addEventListener = (name, handler) => siteEvents.set(name, handler);
+    context.parent.document.removeEventListener = (name) => siteEvents.delete(name);
+    context.parent.getComputedStyle = () => ({
+      getPropertyValue: (property) => sitePalette[property] || "",
+      colorScheme: siteColorScheme
+    });
+    context.document.documentElement = { style: { setProperty: (property, value) => playerPalette.set(property, value) } };
+    context.addEventListener = (name, handler) => pageEvents.set(name, handler);
+    context.MutationObserver = class {
+      constructor(callback) {
+        this.callback = callback;
+        this.disconnected = false;
+        themeObservers.push(this);
+      }
+      observe(root, options) {
+        this.root = root;
+        this.options = options;
+      }
+      disconnect() {
+        this.disconnected = true;
+      }
+    };
+  }
+});
+assert.equal(themedRuntime.FakeArtplayer.options.theme, "var(--accent)");
+assert.equal(playerPalette.get("--accent"), "#f472b6");
+assert.equal(playerPalette.get("--panel"), "#17142d");
+assert.equal(themeObservers[0].root, themedRuntime.context.parent.document.documentElement);
+assert.deepEqual(Array.from(themeObservers[0].options.attributeFilter), ["data-theme"]);
+sitePalette["--accent"] = "#38bdf8";
+siteEvents.get("load")({ target: { tagName: "IMG" } });
+assert.equal(playerPalette.get("--accent"), "#f472b6", "Image loads should not recompute player colors");
+siteEvents.get("load")({ target: { tagName: "LINK", rel: "stylesheet" } });
+assert.equal(playerPalette.get("--accent"), "#38bdf8", "Theme CSS arriving after player startup should refresh its palette");
+Object.assign(sitePalette, { "--accent": "#ad463c", "--panel": "#faf9f5", "--text": "#252c29" });
+siteColorScheme = "light";
+themeObservers[0].callback();
+assert.equal(playerPalette.get("--accent"), "#ad463c");
+assert.equal(playerPalette.get("--text"), "#252c29");
+assert.equal(themedRuntime.context.document.documentElement.style.colorScheme, "light");
+pageEvents.get("pagehide")({ persisted: true });
+assert.equal(themeObservers[0].disconnected, false, "Back-forward cache should preserve theme synchronization");
+themedRuntime.fakeArt.emit("destroy");
+assert.equal(themeObservers[0].disconnected, true, "Player destruction should release the parent observer");
+assert.equal(siteEvents.has("load"), false, "Player destruction should release stylesheet load listeners");
+
+const externalParent = createRuntime({
+  beforeStart(context) {
+    Object.defineProperty(context.parent, "document", {
+      get() {
+        throw new Error("Cross-origin parent");
+      }
+    });
+  }
+});
+assert.equal(externalParent.context.PingfangPlayerInstance, externalParent.fakeArt, "External embedding should still start playback");
 
 console.log("Player runtime checks passed.");

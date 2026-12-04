@@ -1,7 +1,7 @@
 (function initPingfangPlayer(global) {
   "use strict";
 
-  var PLAYER_VERSION = "1.1.0";
+  var PLAYER_VERSION = "1.2.3";
   var STARTUP_TIMEOUT_MS = 12000;
   var STALL_TIMEOUT_MS = 8000;
   var MEDIA_RECOVERY_COOLDOWN_MS = 5000;
@@ -9,6 +9,7 @@
   var HLS_CONFIG = Object.freeze({
     enableWorker: true,
     capLevelToPlayerSize: true,
+    abrEwmaFastVoD: 2,
     maxBufferLength: 30,
     maxMaxBufferLength: 60,
     backBufferLength: 30
@@ -114,6 +115,74 @@
   global.PingfangPlayer = publicApi;
   if (!global.document) return;
 
+  var siteWindow = global.parent;
+  var siteRoot;
+  try {
+    if (siteWindow !== global) {
+      siteRoot = siteWindow.document.documentElement;
+      // Nested MacCMS players share the outer site's theme.
+      siteRoot = global.top.document.documentElement;
+      siteWindow = global.top;
+    }
+  } catch (error) {}
+
+  if (!siteRoot && global.parent !== global && global.document.referrer) {
+    var referrer = new URL(global.document.referrer);
+    var location = global.location;
+    if (
+      referrer.origin !== location.origin &&
+      referrer.protocol === location.protocol &&
+      referrer.port === location.port &&
+      referrer.hostname.replace(/^www\./, "") === location.hostname.replace(/^www\./, "")
+    ) {
+      location.replace(referrer.origin + location.pathname + location.search + location.hash);
+      return;
+    }
+  }
+
+  var sourceUrl = resolveSourceUrl();
+  var qoeStartedAt = global.performance && typeof global.performance.now === "function" ? 0 : Date.now();
+  var startupScripts = [];
+
+  function loadPlayerScript(file) {
+    return new Promise(function (resolve) {
+      var script = global.document.createElement("script");
+      script.onload = script.onerror = resolve;
+      script.src = "./artplayer/" + file;
+      global.document.head.appendChild(script);
+    });
+  }
+
+  if (sourceUrl) {
+    var hlsSource = sourceType(sourceUrl) === "m3u8";
+    var probe = hlsSource && global.document.createElement("video");
+    var useHlsEngine =
+      hlsSource &&
+      (global.MediaSource || global.ManagedMediaSource || global.WebKitMediaSource) &&
+      !prefersNativeHls(probe, global.navigator.userAgent, global.navigator.maxTouchPoints);
+    var sourceOrigin = new URL(sourceUrl).origin;
+    if (sourceOrigin !== global.location.origin) {
+      var preconnect = global.document.createElement("link");
+      preconnect.rel = "preconnect";
+      preconnect.href = sourceOrigin;
+      if (useHlsEngine) preconnect.crossOrigin = "anonymous";
+      global.document.head.appendChild(preconnect);
+    }
+    if (useHlsEngine) {
+      var manifestHint = global.document.createElement("link");
+      manifestHint.rel = "preload";
+      manifestHint.as = "fetch";
+      manifestHint.crossOrigin = "anonymous";
+      manifestHint.href = sourceUrl;
+      global.document.head.appendChild(manifestHint);
+      if (!global.Hls) startupScripts.push(loadPlayerScript("hls-1.6.16.min.js"));
+      if (!global.PingFangVerifiedAds) startupScripts.push(loadPlayerScript("verified-ad-segments.js"));
+      if (!global.PingFangAdPlayback) startupScripts.push(loadPlayerScript("verified-ad-playback.js"));
+    } else if (hlsSource && !global.PingFangNativePlaylist) {
+      startupScripts.push(loadPlayerScript("native-verified-playlist.js"));
+    }
+  }
+
   function bootstrap() {
     var document = global.document;
     var status = document.getElementById("playerStatus");
@@ -125,8 +194,7 @@
     var hasPlayed = false;
     var resumeChecked = false;
     var autoSwitching = false;
-    var qoeStartedAt = monotonicNow();
-    var qoeSessionId = Date.now().toString(36) + "-" + Math.round(qoeStartedAt).toString(36);
+    var qoeSessionId = Date.now().toString(36) + "-" + Math.round(monotonicNow()).toString(36);
     var qoeStatus = "starting";
     var qoeFirstFrameMs = 0;
     var qoeFirstFrameReported = false;
@@ -260,7 +328,7 @@
         qoeFirstFrameMs = Math.max(0, Math.round(monotonicNow() - qoeStartedAt));
       }
       var resumed = finishBuffering();
-      if (firstFrame || resumed) {
+      if (firstFrame || resumed || qoeStatus === "buffering") {
         reportPlaybackQoe("playing");
       } else if (monotonicNow() - qoeLastReportAt >= 5000) {
         reportPlaybackQoe("playing");
@@ -292,6 +360,11 @@
       } catch (error) {}
 
       try {
+        var selector = global.parent.document.querySelector("[data-episode-drawer-toggle]");
+        if (selector) {
+          selector.click();
+          return;
+        }
         var lineList = global.parent.document.getElementById("episodeList");
         if (lineList) {
           lineList.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -314,7 +387,6 @@
       linesButton.addEventListener("click", openLineSelector);
     }
 
-    var sourceUrl = resolveSourceUrl();
     if (!sourceUrl) {
       reportPlaybackQoe("failed", "invalid_source");
       showStatus("播放地址无效，请切换线路后重试。");
@@ -325,19 +397,6 @@
       reportPlaybackQoe("failed", "player_core_missing");
       showStatus("播放器核心加载失败，请刷新页面后重试。");
       return;
-    }
-
-    function addSourcePreconnect() {
-      try {
-        var sourceOrigin = new URL(sourceUrl).origin;
-        if (!sourceOrigin || sourceOrigin === global.location.origin) return;
-
-        var preconnect = document.createElement("link");
-        preconnect.rel = "preconnect";
-        preconnect.href = sourceOrigin;
-        preconnect.crossOrigin = "anonymous";
-        document.head.appendChild(preconnect);
-      } catch (error) {}
     }
 
     function destroyHls(art) {
@@ -415,15 +474,16 @@
 
     function playM3u8(video, url, art) {
       destroyHls(art);
+      var nativePlaylist = global.PingFangNativePlaylist;
 
       if (prefersNativeHls(video, global.navigator && global.navigator.userAgent, global.navigator && global.navigator.maxTouchPoints)) {
-        video.src = url;
+        if (!nativePlaylist || !nativePlaylist.start(video, url)) video.src = url;
         return;
       }
 
       if (!global.Hls || !global.Hls.isSupported()) {
         if (video.canPlayType("application/vnd.apple.mpegurl")) {
-          video.src = url;
+          if (!nativePlaylist || !nativePlaylist.start(video, url)) video.src = url;
           return;
         }
 
@@ -432,7 +492,8 @@
         return;
       }
 
-      var hls = new global.Hls(HLS_CONFIG);
+      var playback = global.PingFangAdPlayback;
+      var hls = new global.Hls(playback && global.PingFangVerifiedAds ? playback.hlsConfig(global.Hls, HLS_CONFIG, url) : HLS_CONFIG);
       var lastMediaRecoveryAt = 0;
       var mediaRecoveryCount = 0;
       art.hls = hls;
@@ -477,7 +538,9 @@
         reportPlaybackQoe(qoeStatus, "", hls);
       });
 
-      hls.loadSource(url);
+      hls.once(global.Hls.Events.MEDIA_ATTACHED, function loadInitialPlaylist() {
+        hls.loadSource(url);
+      });
       hls.attachMedia(video);
 
       if (!art.pingfangHlsCleanupBound) {
@@ -488,14 +551,13 @@
       }
     }
 
-    addSourcePreconnect();
     global.Artplayer.FULLSCREEN_WEB_IN_BODY = false;
 
     var options = {
       id: playbackId(sourceUrl),
       container: "#artplayer",
       url: sourceUrl,
-      theme: "#d4aa65",
+      theme: "var(--accent)",
       lang: "zh-cn",
       autoplay: true,
       loop: false,
@@ -528,8 +590,42 @@
       };
     }
 
+    var releaseSiteTheme;
+    if (siteRoot) {
+      function syncSiteTheme() {
+        var styles = siteWindow.getComputedStyle(siteRoot);
+        var root = global.document.documentElement;
+        ["--bg", "--panel", "--panel-soft", "--text", "--muted", "--line", "--accent", "--surface-strong", "--radius", "--radius-sm", "--shadow"].forEach(
+          function (property) {
+            root.style.setProperty(property, styles.getPropertyValue(property));
+          }
+        );
+        root.style.colorScheme = styles.colorScheme;
+      }
+
+      function onSiteStylesLoaded(event) {
+        if (event.target.tagName === "LINK" && event.target.rel === "stylesheet") syncSiteTheme();
+      }
+
+      syncSiteTheme();
+      var themeObserver = new global.MutationObserver(syncSiteTheme);
+      themeObserver.observe(siteRoot, { attributes: true, attributeFilter: ["data-theme"] });
+      siteWindow.document.addEventListener("load", onSiteStylesLoaded, true);
+      releaseSiteTheme = function () {
+        themeObserver.disconnect();
+        siteWindow.document.removeEventListener("load", onSiteStylesLoaded, true);
+      };
+      global.addEventListener("pagehide", function onPageHide(event) {
+        if (!event.persisted) releaseSiteTheme();
+      });
+    }
+
     var art = new global.Artplayer(options);
     startupTimer = global.setTimeout(function showSlowStartup() {
+      if (global.PingFangNativePlaylist && global.PingFangNativePlaylist.recover(art.video)) {
+        startupTimer = global.setTimeout(showSlowStartup, STARTUP_TIMEOUT_MS);
+        return;
+      }
       reportPlaybackQoe("failed", "startup_timeout");
       if (tryAutomaticLineSwitch("当前线路启动超时，正在自动切换…")) return;
       showStatus("视频加载较慢，可以重新加载或切换线路。");
@@ -566,13 +662,20 @@
     }
 
     function scheduleStallWarning() {
-      if (!hasPlayed || stallTimer) return;
+      if (!hasPlayed || stallTimer || art.video.paused || art.video.ended) return;
       startBuffering();
       stallTimer = global.setTimeout(function showStallWarning() {
+        if (art.video.paused || art.video.ended) return;
         reportPlaybackQoe("failed", "stall_timeout");
         if (tryAutomaticLineSwitch("当前线路持续缓冲，正在自动切换…")) return;
         showStatus("视频缓冲时间较长，可以重新加载或切换线路。");
       }, STALL_TIMEOUT_MS);
+    }
+
+    function stopStallWarning() {
+      clearTimer(stallTimer);
+      stallTimer = 0;
+      finishBuffering();
     }
 
     art.on("video:canplay", playbackReady);
@@ -591,13 +694,18 @@
     });
     art.on("video:waiting", scheduleStallWarning);
     art.on("video:stalled", scheduleStallWarning);
+    art.on("video:pause", stopStallWarning);
+    art.on("video:ended", stopStallWarning);
     art.on("video:error", function onVideoError() {
+      if (!hasPlayed && global.PingFangNativePlaylist && global.PingFangNativePlaylist.recover(art.video)) return;
       reportPlaybackQoe("failed", "video_error");
       clearPlaybackTimers();
       if (tryAutomaticLineSwitch("当前线路播放失败，正在自动切换…")) return;
       showStatus("视频播放失败，请重新加载或切换线路。");
     });
     art.once("destroy", function finishPlaybackQoe() {
+      if (releaseSiteTheme) releaseSiteTheme();
+      if (global.PingFangNativePlaylist) global.PingFangNativePlaylist.cancel(art.video);
       finishBuffering();
       reportPlaybackQoe(qoeStatus);
       clearPlaybackTimers();
@@ -606,9 +714,20 @@
     global.PingfangPlayerInstance = art;
   }
 
-  if (global.document.readyState === "loading") {
-    global.document.addEventListener("DOMContentLoaded", bootstrap, { once: true });
+  function startPlayer() {
+    if (startupScripts.length) Promise.all(startupScripts).then(startWithAvailableEngine);
+    else startWithAvailableEngine();
+  }
+
+  function startWithAvailableEngine() {
+    if (useHlsEngine && (!global.Hls || !global.Hls.isSupported()) && !global.PingFangNativePlaylist && probe.canPlayType("application/vnd.apple.mpegurl")) {
+      loadPlayerScript("native-verified-playlist.js").then(bootstrap);
+    } else bootstrap();
+  }
+
+  if (global.document.readyState !== "complete") {
+    global.document.addEventListener("DOMContentLoaded", startPlayer, { once: true });
   } else {
-    bootstrap();
+    startPlayer();
   }
 })(typeof window === "undefined" ? globalThis : window);

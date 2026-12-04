@@ -8,7 +8,14 @@ const root = process.cwd();
 const packageScript = path.join(root, "scripts", "build", "package-player.mjs");
 const verifyScript = path.join(root, "scripts", "verify", "verify-player-release.mjs");
 const packageName = "pingfangplayer-player";
-const authoredFiles = ["static/player/artplayer.html", "static/player/artplayer/pingfang-player-1.0.0.js", "static/player/artplayer/pingfang-player-1.0.0.css"];
+const authoredFiles = [
+  "static/player/artplayer.html",
+  "static/player/artplayer/pingfang-player-1.0.0.js",
+  "static/player/artplayer/pingfang-player-1.0.0.css",
+  "static/player/artplayer/verified-ad-segments.js",
+  "static/player/artplayer/verified-ad-playback.js",
+  "static/player/artplayer/native-verified-playlist.js"
+];
 const vendorFiles = [
   {
     source: "node_modules/artplayer/dist/artplayer.js",

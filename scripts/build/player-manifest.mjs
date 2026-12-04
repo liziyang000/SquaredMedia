@@ -21,6 +21,18 @@ export const packageFiles = [
     destination: "static/player/artplayer/pingfang-player-1.0.0.js"
   },
   {
+    source: "maccms-player/static/player/artplayer/verified-ad-segments.js",
+    destination: "static/player/artplayer/verified-ad-segments.js"
+  },
+  {
+    source: "maccms-player/static/player/artplayer/verified-ad-playback.js",
+    destination: "static/player/artplayer/verified-ad-playback.js"
+  },
+  {
+    source: "maccms-player/static/player/artplayer/native-verified-playlist.js",
+    destination: "static/player/artplayer/native-verified-playlist.js"
+  },
+  {
     source: "maccms-player/static/player/artplayer/pingfang-player-1.0.0.css",
     destination: "static/player/artplayer/pingfang-player-1.0.0.css"
   }

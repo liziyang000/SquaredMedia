@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { Script } from "node:vm";
 
 const theme = "template/pingfangvideo/";
@@ -29,6 +29,17 @@ for (const markup of [include, readFileSync("preview/index.html", "utf8"), readF
   assert.equal(stylesheetAttributes.get("rel"), "stylesheet");
   assert.equal(stylesheetAttributes.get("href"), "themes.css");
 }
+
+const iconDirectory = theme + "images/immersive-dark/";
+const maskUrls = Array.from(
+  readFileSync(theme + "css/themes.css", "utf8").matchAll(/--immersive-(?:[\w-]+-)?icon:\s*url\("([^"]+)"\)/g),
+  ([, url]) => url
+);
+const svgUrls = readdirSync(iconDirectory).filter((file) => file.endsWith(".svg")).map((file) =>
+  "data:image/svg+xml," + encodeURIComponent(readFileSync(iconDirectory + file, "utf8").trim())
+);
+assert.ok(maskUrls.every((url) => url.startsWith("data:image/svg+xml,")), "Immersive Dark masks must load from the stylesheet across CDN origins");
+assert.deepEqual(maskUrls.sort(), svgUrls.sort(), "Inline masks must match the source SVGs");
 
 const scriptMode = (source, synchronous) => source.replace(
   /\{if condition="!isset\(\$pingfang_sync_core_scripts\)"\}([\s\S]*?)\{\/if\}/g,

@@ -49,6 +49,7 @@ const requiredThemeFiles = [
   "css/themes.css",
   "css/games.css",
   "css/responsive.css",
+  "css/liquid-cinema.css",
   "css/qixi-bouquet.css",
   "games/2048/LICENSE.txt",
   "games/2048/js/application.js",
@@ -61,6 +62,7 @@ const requiredThemeFiles = [
   "games/init.js",
   "js/gsap.min.js",
   "js/app.js",
+  "js/liquid-cinema.min.js",
   "js/multiplayer-games.js",
   "js/qixi-particle-bouquet.js",
   "js/third-party/three/three.module.min.js",
@@ -193,6 +195,7 @@ assert.match(include, /css\/style\.css\?v=__PINGFANG_STYLE_VERSION__/);
 assert.match(include, /css\/themes\.css\?v=__PINGFANG_THEMES_VERSION__/);
 assert.match(include, /css\/games\.css\?v=__PINGFANG_GAMES_STYLE_VERSION__/);
 assert.match(include, /css\/responsive\.css\?v=__PINGFANG_RESPONSIVE_STYLE_VERSION__/);
+assert.match(include, /css\/liquid-cinema\.css\?v=__PINGFANG_LIQUID_CINEMA_STYLE_VERSION__/);
 assert.match(include, /data-theme-foundation-stylesheet/);
 assert.match(include, /data-theme-stylesheet/);
 
@@ -202,6 +205,7 @@ assert.match(head, /\[seo_keywords\]/);
 assert.match(head, /\[seo_description\]/);
 
 const foot = readThemeFile("html/public/foot.html");
+assert.match(foot, /data-liquid-cinema-src="\{\$maccms\.path_tpl\}js\/liquid-cinema\.min\.js\?v=__PINGFANG_LIQUID_CINEMA_VERSION__"/);
 assert.doesNotMatch(foot, /class="site-footer"/);
 assert.doesNotMatch(foot, /mac_url\('map\/google'\)/);
 assert.doesNotMatch(foot, /mac_url\('map\/rss'\)/);

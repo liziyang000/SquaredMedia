@@ -4543,7 +4543,7 @@ const themeRuntime = {
   getStoredTheme: () => "",
   ensureThemeStyles: (theme) => themeStyles.get(theme)?.promise || Promise.resolve(),
   prefersReducedMotion: () => themeReducedMotion,
-  resetPixelThemeParticles() {}, launchPixelThemeParticles() {}, syncDunhuangCaisson() {}, closeThemeSwitchers() {},
+  resetPixelThemeParticles() {}, launchPixelThemeParticles() {}, syncDunhuangCaisson() {}, queueLiquidCinema() {}, closeThemeSwitchers() {},
 };
 new Script(
   appJs.slice(appJs.indexOf("  function syncThemeControls("), appJs.indexOf("  function resetPixelThemeParticles("))

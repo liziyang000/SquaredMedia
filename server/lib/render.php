@@ -53,6 +53,7 @@ function render_layout(array $data, string $title, string $content, bool $loadGa
   <link rel="stylesheet" href="/template/pingfangvideo/css/style.css">
   <link data-theme-stylesheet data-href="/template/pingfangvideo/css/themes.css">
 ' . $gameStylesheet . '  <link rel="stylesheet" href="/template/pingfangvideo/css/responsive.css">
+  <link rel="stylesheet" href="/template/pingfangvideo/css/liquid-cinema.css">
 ' . $gameStylesheet . '  <link data-ink-theme-stylesheet data-href="/template/pingfangvideo/css/ink-wash.css">
   <script>
   (function(){
@@ -95,7 +96,7 @@ function render_layout(array $data, string $title, string $content, bool $loadGa
     <div class="theme-switcher" data-theme-switcher>
       <button class="theme-switcher-trigger" type="button" data-theme-switcher-trigger aria-expanded="false" aria-controls="themeSwitcherMenu">主题</button>
       <div class="theme-switcher-menu" id="themeSwitcherMenu" data-theme-switcher-menu hidden>
-        ' . $themeOptions . '
+        <div data-theme-switcher-options>' . $themeOptions . '</div>
       </div>
     </div>
     <a class="history-link" href="' . e(path_for('history')) . '">观看记录</a>
@@ -125,7 +126,7 @@ function render_layout(array $data, string $title, string $content, bool $loadGa
   <div class="mobile-drawer-section"><span>影片分类</span><div class="mobile-drawer-cats">' . $drawerCategories . '</div></div>
 </aside>
 <main id="mainContent" tabindex="-1">' . $content . '</main>
-<script defer src="/template/pingfangvideo/js/app.js" data-pixel-confetti-src="/template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4" data-dunhuang-two-src="/template/pingfangvideo/js/two.min.js?v=0.8.24"></script>
+<script defer src="/template/pingfangvideo/js/app.js" data-pixel-confetti-src="/template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4" data-dunhuang-two-src="/template/pingfangvideo/js/two.min.js?v=0.8.24" data-liquid-cinema-src="/template/pingfangvideo/js/liquid-cinema.min.js"></script>
 </body>
 </html>';
 }

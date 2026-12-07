@@ -12,6 +12,7 @@
   <link data-theme-stylesheet data-href="../template/pingfangvideo/css/themes.css?v=__PINGFANG_THEMES_VERSION__">
   <link data-game-stylesheet data-href="../template/pingfangvideo/css/games.css?v=__PINGFANG_GAMES_STYLE_VERSION__">
   <link rel="stylesheet" href="../template/pingfangvideo/css/responsive.css?v=__PINGFANG_RESPONSIVE_STYLE_VERSION__">
+  <link rel="stylesheet" href="../template/pingfangvideo/css/liquid-cinema.css?v=__PINGFANG_LIQUID_CINEMA_STYLE_VERSION__">
   <link data-ink-theme-stylesheet data-href="../template/pingfangvideo/css/ink-wash.css?v=__PINGFANG_INK_WASH_VERSION__">
   <script>
   (function(){
@@ -60,38 +61,40 @@
     <div class="theme-switcher" data-theme-switcher>
       <button class="theme-switcher-trigger" type="button" data-theme-switcher-trigger aria-expanded="false" aria-controls="themeSwitcherMenu">主题</button>
       <div class="theme-switcher-menu" id="themeSwitcherMenu" data-theme-switcher-menu hidden>
-        <button class="theme-option is-active" type="button" data-theme-option="default" aria-pressed="true">
-          <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
-          <span>液态影院</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="immersive-dark" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-immersive" aria-hidden="true"></span>
-          <span>沉浸黑</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>
-          <span>极光夜幕</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="poster-magazine" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-cyberpunk" aria-hidden="true"></span>
-          <span>赛博朋克</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="dunhuang-caisson" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-dunhuang" aria-hidden="true"></span>
-          <span>敦煌流光</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="digital-particles" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-terminal" aria-hidden="true"></span>
-          <span>复古终端</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="pixel-frog" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-pixel" aria-hidden="true"></span>
-          <span>像素蛙</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="ink-wash" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-ink" aria-hidden="true"></span>
-          <span>水墨映画</span>
-        </button>
+        <div data-theme-switcher-options>
+          <button class="theme-option is-active" type="button" data-theme-option="default" aria-pressed="true">
+            <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
+            <span>液态影院</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="immersive-dark" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-immersive" aria-hidden="true"></span>
+            <span>沉浸黑</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>
+            <span>极光夜幕</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="poster-magazine" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-cyberpunk" aria-hidden="true"></span>
+            <span>赛博朋克</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="dunhuang-caisson" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-dunhuang" aria-hidden="true"></span>
+            <span>敦煌流光</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="digital-particles" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-terminal" aria-hidden="true"></span>
+            <span>复古终端</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="pixel-frog" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-pixel" aria-hidden="true"></span>
+            <span>像素蛙</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="ink-wash" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-ink" aria-hidden="true"></span>
+            <span>水墨映画</span>
+          </button>
+        </div>
       </div>
     </div>
     <a class="history-link" href="?route=history">观看记录</a>
@@ -174,7 +177,7 @@
   <span data-route="detail"></span>
   <span data-route="play"></span>
 </template>
-<script defer src="../template/pingfangvideo/js/app.js?v=__PINGFANG_APP_VERSION__" data-pixel-confetti-src="../template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4" data-dunhuang-two-src="../template/pingfangvideo/js/two.min.js?v=0.8.24"></script>
+<script defer src="../template/pingfangvideo/js/app.js?v=__PINGFANG_APP_VERSION__" data-pixel-confetti-src="../template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4" data-dunhuang-two-src="../template/pingfangvideo/js/two.min.js?v=0.8.24" data-liquid-cinema-src="../template/pingfangvideo/js/liquid-cinema.min.js?v=__PINGFANG_LIQUID_CINEMA_VERSION__"></script>
 <script type="module">
 const response = await fetch("/preview/data.json");
 const store = await response.json();

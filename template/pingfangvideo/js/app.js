@@ -34,6 +34,9 @@
   var pixelThemeConfetti = null;
   var pixelParticleCanvas = null;
   var dunhuangTwoSource = appScriptElement ? appScriptElement.getAttribute("data-dunhuang-two-src") || "" : "";
+  var liquidCinemaSource = appScriptElement ? appScriptElement.getAttribute("data-liquid-cinema-src") || "" : "";
+  var liquidCinemaQueued = false;
+  var liquidCinemaScript = null;
   var dunhuangTwoScript = null;
   var dunhuangCaisson = null;
   var dunhuangFrame = null;
@@ -590,6 +593,31 @@
     dunhuangFrame = window.requestAnimationFrame(renderDunhuangCaisson);
   }
 
+  function queueLiquidCinema() {
+    if (!liquidCinemaSource || liquidCinemaScript || liquidCinemaQueued || !window.WebGL2RenderingContext) return;
+    liquidCinemaQueued = true;
+
+    function load() {
+      liquidCinemaQueued = false;
+      if (document.documentElement.getAttribute("data-theme") || prefersReducedMotion()) return;
+      liquidCinemaScript = document.createElement("script");
+      liquidCinemaScript.src = liquidCinemaSource;
+      liquidCinemaScript.async = true;
+      liquidCinemaScript.addEventListener(
+        "error",
+        function () {
+          liquidCinemaScript.remove();
+          liquidCinemaScript = null;
+        },
+        { once: true }
+      );
+      document.head.appendChild(liquidCinemaScript);
+    }
+
+    if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 1500 });
+    else window.setTimeout(load, 0);
+  }
+
   function applyTheme(theme, shouldPersist) {
     theme = normalizeTheme(theme);
     var applySequence = ++themeApplySequence;
@@ -624,6 +652,7 @@
 
       syncThemeControls(theme);
       syncDunhuangCaisson();
+      if (!theme) queueLiquidCinema();
 
       if (shouldPersist && theme === "pixel-frog" && !prefersReducedMotion()) {
         window.requestAnimationFrame(function () {
@@ -3121,7 +3150,10 @@
 
   initThemeSwitchers(document);
   document.addEventListener("visibilitychange", syncDunhuangCaisson);
-  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", syncDunhuangCaisson);
+  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", function () {
+    syncDunhuangCaisson();
+    queueLiquidCinema();
+  });
   initSearchForms(document);
   showQueuedSiteNotice();
   initLoginForms(document);

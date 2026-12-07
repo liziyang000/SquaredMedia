@@ -100,6 +100,8 @@ for (const [query, expected] of routes) {
   assert.match(html, /data-theme-stylesheet/, `${query} should include the optional theme hook`);
   assert.match(html, /css\/style\.css/, `${query} should load base styles`);
   assert.match(html, /css\/responsive\.css/, `${query} should load responsive styles`);
+  assert.match(html, /css\/liquid-cinema\.css/, `${query} should load Liquid Cinema styles`);
+  assert.match(html, /data-liquid-cinema-src="\/template\/pingfangvideo\/js\/liquid-cinema\.min\.js"/, `${query} should expose the Liquid Cinema bundle`);
   if (route === "games" || route.startsWith("game-")) {
     assert.match(html, /css\/games\.css/, `${query} should load game styles`);
   } else {

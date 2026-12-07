@@ -15,7 +15,8 @@
     "format:check": "prettier --check \"template/pingfangvideo/js/*.js\" \"maccms-player/**/*.{html,js,css}\" \"services/game-server/**/*.mjs\" \"*.config.js\" package.json",
     "verify:compat": "node scripts/verify/verify-compat.mjs",
     "verify:preview": "node scripts/verify/verify-preview.mjs",
-    "package": "node scripts/build/package-theme.mjs && npm run package:player && npm run package:games",
+    "build:liquid-cinema": "node scripts/build/build-liquid-cinema.mjs",
+    "package": "npm run build:liquid-cinema && node scripts/build/package-theme.mjs && npm run package:player && npm run package:games",
     "package:player": "node scripts/build/package-player.mjs",
     "package:games": "node scripts/build/package-game-server.mjs",
     "verify:release": "node scripts/verify/verify-release.mjs && npm run verify:player-release && npm run verify:game-server-release",
@@ -35,10 +36,13 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "artplayer": "5.4.0",
+    "esbuild": "0.25.12",
     "eslint": "^10.7.0",
     "globals": "^17.7.0",
     "hls.js": "1.6.16",
     "prettier": "^3.9.5",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
     "stylelint": "^17.14.1",
     "stylelint-config-recommended": "^18.0.0"
   },

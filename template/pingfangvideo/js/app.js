@@ -855,6 +855,7 @@
   var siteNoticeTimer = null;
 
   function showSiteNotice(message, status) {
+    var container = document.querySelector(".login-page .login-heading") || document.body;
     var notice = document.querySelector("[data-site-notice]");
     if (!notice) {
       notice = document.createElement("div");
@@ -862,8 +863,8 @@
       notice.setAttribute("data-site-notice", "");
       notice.setAttribute("role", "status");
       notice.setAttribute("aria-live", "polite");
-      document.body.appendChild(notice);
     }
+    if (notice.parentNode !== container) container.appendChild(notice);
 
     notice.textContent = message || "操作成功";
     notice.classList.toggle("is-error", status === "error");

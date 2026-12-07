@@ -3002,6 +3002,30 @@ html:not([data-theme]) .hero-slide[data-banner-layout="poster"] .banner-content 
   text-align: center;
 }
 
+.login-heading > .site-notice {
+  position: absolute;
+  inset: auto;
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 8px;
+  background: var(--panel);
+  box-shadow: none;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  transition: none;
+  padding: 4px 9px;
+}
+
+.login-heading > .site-notice:not(.is-error) {
+  border-color: var(--line);
+}
+
+.login-heading > .site-notice.is-visible {
+  position: static;
+  transform: none;
+}
+
 .login-kicker {
   display: inline-block;
   color: #a7cfff;

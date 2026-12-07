@@ -4016,6 +4016,27 @@ function motionNode(attributes = {}) {
   return node;
 }
 
+const noticeBody = { appendChild(node) { node.parentNode = this; } };
+const noticeHeading = { appendChild(node) { node.parentNode = this; } };
+let noticeNode = null;
+let loginHeading = noticeHeading;
+const noticeRuntime = {
+  document: {
+    body: noticeBody,
+    querySelector: (selector) => selector === ".login-page .login-heading" ? loginHeading : noticeNode,
+    createElement: () => (noticeNode = motionNode()),
+  },
+  window: { requestAnimationFrame: (callback) => callback(), clearTimeout() {}, setTimeout() {} },
+};
+new Script(appJs.slice(appJs.indexOf("  var siteNoticeTimer"), appJs.indexOf("  function normalizeHomeUrl("))).runInNewContext(noticeRuntime);
+noticeRuntime.showSiteNotice("已退出登录", "success");
+assert.equal(noticeNode.parentNode, noticeHeading, "login notices should be displayed with the form heading");
+assert.equal(noticeNode.getAttribute("role"), "status");
+assert.equal(noticeNode.textContent, "已退出登录");
+loginHeading = null;
+noticeRuntime.showSiteNotice("收藏成功", "success");
+assert.equal(noticeNode.parentNode, noticeBody, "notices outside login should still use the page toast");
+
 const focusLoopRuntime = { document: { activeElement: null } };
 new Script(
   appJs.slice(appJs.indexOf("  function setPageInert("), appJs.indexOf("  function clearBackdropHideTimer(")) +

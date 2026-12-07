@@ -2621,6 +2621,10 @@ html[data-theme="immersive-dark"] .login-page {
   padding: 0;
 }
 
+html[data-theme="immersive-dark"]:has(.login-page) {
+  background-color: var(--bg);
+}
+
 html[data-theme="immersive-dark"] .login-page::before {
   position: relative;
   inset: auto;
@@ -2658,7 +2662,15 @@ html[data-theme="immersive-dark"] .login-panel {
 }
 
 html[data-theme="immersive-dark"] .login-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   text-align: left;
+}
+
+html[data-theme="immersive-dark"] .login-heading > .site-notice {
+  margin-top: 0;
 }
 
 html[data-theme="immersive-dark"] .login-panel h1 {
@@ -2862,6 +2874,10 @@ html[data-theme="immersive-dark"] :is(.filter-panel a.is-active, .episode-grid a
 html[data-theme="immersive-dark"] :is(a, button):focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
+}
+
+html[data-theme="immersive-dark"]:has(.login-page) .theme-switcher-trigger:focus-visible {
+  box-shadow: none;
 }
 
 @media (min-width: 1181px) {

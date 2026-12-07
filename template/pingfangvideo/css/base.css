@@ -277,8 +277,17 @@ main:focus {
   background: linear-gradient(135deg, #38bdf8 0%, #f472b6 52%, #c084fc 100%);
 }
 
-.theme-option-swatch-poster {
-  background: conic-gradient(from 140deg, #38bdf8 0 20%, #ff4fd8 20% 48%, #8b5cf6 48% 72%, #b6ff6a 72% 82%, #050613 82% 100%);
+.theme-option-swatch-cyberpunk {
+  border-color: #00f0ff;
+  border-radius: 0;
+  background: conic-gradient(#00f0ff 0 25%, #fcee09 25% 50%, #ff2bd6 50% 75%, #0a0a12 75%);
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+
+.theme-option-swatch-terminal {
+  border-color: #1f7a3a;
+  border-radius: 0;
+  background: conic-gradient(#33ff66 0 25%, #ffb000 25% 50%, #1f7a3a 50% 75%, #0c0f0a 75%);
 }
 
 .mobile-theme-section {

@@ -1,0 +1,40 @@
+--- a/application/common/model/VodSearch.php
++++ b/application/common/model/VodSearch.php
+@@ -92,5 +92,3 @@
+     /**
+-     * Match the standard name/en/sub search using existing covering indexes.
+-     * The en predicate is reapplied after the collation-aware join: equality
+-     * may ignore trailing spaces that LIKE still distinguishes.
++     * Match name/en/sub with their original collations on the synchronized title table.
+      * Return null when the legacy query should be used.
+@@ -114,13 +112,11 @@
+             }
++            // Scan the compact title rows; look up visibility only for matching IDs.
++            $lookup = chr(96) . $table . '_title_lookup' . chr(96);
+             $table = chr(96) . $table . chr(96);
+             $pattern = '%' . $search_word . '%';
+-            $sql = "SELECT v.vod_id FROM {$table} v INNER JOIN (" .
+-                "SELECT vod_id FROM {$table} FORCE INDEX (idx_pfapi_search_name) WHERE vod_name LIKE ? " .
+-                "UNION SELECT e.vod_id FROM (" .
+-                "SELECT DISTINCT vod_en FROM {$table} FORCE INDEX (vod_en) WHERE vod_en LIKE ?" .
+-                ") en_match INNER JOIN {$table} e ON e.vod_en=en_match.vod_en WHERE e.vod_en LIKE ? " .
+-                "UNION SELECT vod_id FROM {$table} FORCE INDEX (idx_pfapi_search_sub) WHERE vod_sub LIKE ?" .
+-                ") candidates ON candidates.vod_id=v.vod_id " .
+-                "WHERE v.vod_status=1 AND v.vod_recycle_time=0 ORDER BY v.vod_id ASC";
+-            $rows = Db::query($sql, [$pattern, $pattern, $pattern, $pattern]);
++            $sql = "SELECT v.vod_id FROM {$lookup} p IGNORE INDEX (PRIMARY) " .
++                "STRAIGHT_JOIN {$table} v FORCE INDEX (PRIMARY) ON v.vod_id=p.vod_id " .
++                "WHERE (p.vod_name LIKE ? OR p.vod_en LIKE ? OR p.vod_sub LIKE ?) " .
++                "AND v.vod_status=1 AND v.vod_recycle_time=0 ORDER BY v.vod_id ASC";
++            $rows = Db::query($sql, [$pattern, $pattern, $pattern]);
+             if (!is_array($rows)) {
+@@ -130,3 +126,3 @@
+         } catch (\Throwable $e) {
+-            // Existing schemas without these indexes keep their original path.
++            // Sites without the title lookup keep the normal model query.
+             return null;
+@@ -182,3 +178,3 @@
+                     $where_vod = self::wdSql($wdFields, $search_word);
+-                    // Preserve covering indexes for ordinary searches; short Latin words
++                    // Ordinary words use the compact title table; short Latin words
+                     // use the upstream word-boundary rules instead of substring indexes.

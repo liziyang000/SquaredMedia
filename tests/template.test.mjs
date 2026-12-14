@@ -3774,7 +3774,7 @@ assert.match(appJs, /autoplay\.resume\(\)/);
 assert.match(appJs, /document\.addEventListener\("visibilitychange", syncBannerAutoplay\)/);
 assert.match(appJs, /var carouselInViewport = !\("IntersectionObserver" in window\)/);
 assert.match(appJs, /var autoplayToggle = carousel\.querySelector\("\[data-carousel-autoplay-toggle\]"\)/);
-assert.match(appJs, /var userPaused = prefersReducedMotion\(\)/);
+assert.match(appJs, /var userPaused = false/);
 assert.match(appJs, /function syncAutoplayControl\(\)/);
 assert.match(appJs, /var controlMap = \{\};/);
 assert.match(appJs, /control\.id = control\.id \|\| "latest-tab-" \+ tabIndex/);
@@ -3782,7 +3782,7 @@ assert.match(appJs, /panel\.setAttribute\("aria-labelledby", control\.id\)/);
 assert.match(appJs, /userPaused\s*\|\|\s*!carouselInViewport/);
 assert.match(appJs, /carouselAutoplayObserver = new IntersectionObserver/);
 assert.match(appJs, /document\.hidden\s*\|\|\s*prefersReducedMotion\(\)\s*\|\|\s*carouselHasFocus\s*\|\|\s*carouselHovered\s*\|\|\s*touchStartX !== null\s*\|\|\s*userPaused\s*\|\|\s*!carouselInViewport/);
-assert.match(appJs, /activate\(nextIndex, false\)/);
+assert.match(appJs, /activate\(nextIndex, "instant"\)/);
 assert.match(appJs, /setThemeSwitcherOpen\(switcher, false, true\)/);
 assert.match(style, /\.mobile-drawer\.is-animating\s*\{[\s\S]*?will-change: transform/);
 assert.doesNotMatch(extractCssRule(style, ".mobile-drawer"), /will-change/);
@@ -4073,12 +4073,12 @@ function motionTimers() {
   let sequence = 0;
   let now = 0;
   const pending = new Map();
-  const runningIntervals = new Set();
+  const runningIntervals = new Map();
   return {
     setTimeout(callback, delay = 0) { pending.set(++sequence, { callback, at: now + delay }); return sequence; },
     clearTimeout(id) { pending.delete(id); },
     runningIntervals,
-    setInterval() { runningIntervals.add(++sequence); return sequence; },
+    setInterval(callback) { runningIntervals.set(++sequence, callback); return sequence; },
     clearInterval(id) { runningIntervals.delete(id); },
     requestIdleCallback() {},
     advance(milliseconds) { now += milliseconds; [...pending].filter(([, timer]) => timer.at <= now).forEach(([id, timer]) => { pending.delete(id); timer.callback(); }); },
@@ -4160,15 +4160,24 @@ for (const priority of [false, true]) {
 const heroSlides = [0, 1, 2, 3, 4].map((index) => motionNode({ "data-banner-bg": `slide-${index}.jpg`, class: index === 0 ? "is-active" : "" }));
 const heroDots = heroSlides.map(() => motionNode());
 const heroNext = motionNode();
+const heroAutoplayToggle = motionNode();
+const heroMotionPreference = new EventTarget();
+heroMotionPreference.matches = false;
+function setHeroReducedMotion(matches) {
+  heroMotionPreference.matches = matches;
+  heroMotionPreference.dispatchEvent(Object.assign(new Event("change"), { matches }));
+}
 const heroCarousel = motionNode();
 heroCarousel.querySelectorAll = (selector) => selector === "[data-carousel-slide]" ? heroSlides : heroDots;
-heroCarousel.querySelector = (selector) => selector === "[data-carousel-next]" ? heroNext : null;
-heroSlides[0].querySelector = () => Object.assign(motionNode(), { complete: true, naturalWidth: 1600, naturalHeight: 900 });
+heroCarousel.querySelector = (selector) => ({ "[data-carousel-next]": heroNext, "[data-carousel-autoplay-toggle]": heroAutoplayToggle })[selector] || null;
+const firstHeroImage = Object.assign(motionNode(), { complete: false, naturalWidth: 1600, naturalHeight: 900 });
+heroSlides[0].querySelector = () => firstHeroImage;
 const deferredHeroImages = new Map();
 const carouselRuntime = {
-  document: motionNode(),
+  document: new EventTarget(),
   window: {
-    ...motionTimers(),
+    ...motionTimers(), navigator: {}, requestIdleCallback: (preload) => preload(),
+    matchMedia: () => heroMotionPreference,
     Image: function () {
       const image = Object.assign(motionNode(), { naturalWidth: 1600, naturalHeight: 900, decoded: motionDeferred() });
       image.decode = () => image.decoded.promise;
@@ -4176,12 +4185,16 @@ const carouselRuntime = {
       return image;
     },
   },
-  prefersReducedMotion: () => false,
+  prefersReducedMotion: () => heroMotionPreference.matches,
   ensureCarouselDots() {}, enableGsapCarousel() {}, disableGsapCarousel() {}, animateHeroSlide() {},
 };
 new Script(appJs.slice(heroBackgroundStart, appJs.indexOf("  window.PingFangVideo =", heroBackgroundStart))).runInNewContext(carouselRuntime);
-carouselRuntime.initHeroCarousel({ querySelectorAll: () => [heroCarousel] });
+const carouselPage = new AbortController();
+carouselRuntime.initHeroCarousel({ querySelectorAll: () => [heroCarousel] }, carouselPage.signal);
+assert.equal(deferredHeroImages.size, 0, "the first banner should load before any speculative image");
+firstHeroImage.dispatch("load");
 await settleMotionTasks();
+assert.deepEqual([...deferredHeroImages.keys()], ["slide-1.jpg"], "only the next autoplay image should be prefetched");
 assert.equal(carouselRuntime.window.runningIntervals.size, 1);
 heroNext.dispatch("click");
 assert.equal(carouselRuntime.window.runningIntervals.size, 0, "autoplay must pause while the next slide is pending");
@@ -4203,12 +4216,12 @@ await settleMotionTasks();
 assert.deepEqual(heroSlides.map((slide) => slide.classList.contains("is-active")), [false, false, true, false, false], "a stale decode must not replace the latest requested slide");
 assert.deepEqual(heroDots.map((dot) => dot.getAttribute("aria-selected")), ["false", "false", "true", "false", "false"]);
 assert.deepEqual(heroSlides.map((slide) => slide.inert), [true, true, false, true, true]);
-heroCarousel.dispatch("mouseenter");
+heroCarousel.dispatch("pointerenter", { pointerType: "mouse" });
 heroDots[0].dispatch("click");
 await settleMotionTasks();
 assert.ok(heroSlides[0].classList.contains("is-active"), "carousel controls must remain usable after pending requests settle");
 assert.equal(carouselRuntime.window.runningIntervals.size, 0, "a completed request must respect hover pause");
-heroCarousel.dispatch("mouseleave");
+heroCarousel.dispatch("pointerleave", { pointerType: "mouse" });
 assert.equal(carouselRuntime.window.runningIntervals.size, 1);
 heroDots[3].dispatch("click");
 deferredHeroImages.get("slide-3.jpg").dispatch("error");
@@ -4234,6 +4247,89 @@ assert.ok(heroSlides[0].classList.contains("is-active"), "late image recovery mu
 heroDots[4].dispatch("click");
 await settleMotionTasks();
 assert.ok(heroSlides[4].classList.contains("is-active"), "a recovered slide must remain selectable after timeout");
+assert.equal(carouselRuntime.window.runningIntervals.size, 1);
+carouselRuntime.window.runningIntervals.values().next().value();
+heroCarousel.dispatch("focusin", { target: { matches: (selector) => selector === ":focus-visible" } });
+await settleMotionTasks();
+assert.ok(heroSlides[4].classList.contains("is-active"), "keyboard focus must prevent a pending automatic slide from taking over");
+assert.equal(carouselRuntime.window.runningIntervals.size, 0);
+heroCarousel.dispatch("focusout", { relatedTarget: null });
+carouselRuntime.window.runningIntervals.values().next().value();
+setHeroReducedMotion(true);
+assert.equal(heroAutoplayToggle.disabled, true);
+assert.equal(heroAutoplayToggle.getAttribute("aria-label"), "自动轮播已关闭");
+await settleMotionTasks();
+assert.ok(heroSlides[4].classList.contains("is-active"), "a pending automatic slide must respect the new motion preference");
+assert.equal(carouselRuntime.window.runningIntervals.size, 0);
+heroDots[1].dispatch("click");
+await settleMotionTasks();
+assert.ok(heroSlides[1].classList.contains("is-active"), "manual navigation remains available with reduced motion");
+heroDots[0].dispatch("click");
+await settleMotionTasks();
+setHeroReducedMotion(false);
+assert.equal(carouselRuntime.window.runningIntervals.size, 1);
+heroAutoplayToggle.dispatch("click");
+setHeroReducedMotion(true);
+setHeroReducedMotion(false);
+assert.equal(heroAutoplayToggle.getAttribute("aria-label"), "继续自动轮播");
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "the user's pause must survive a change to the system preference");
+heroAutoplayToggle.dispatch("click");
+carouselPage.abort();
+setHeroReducedMotion(true);
+setHeroReducedMotion(false);
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "leaving the preview page must stop autoplay");
+
+const timedCarousel = motionNode();
+const timedSlides = [motionNode(), motionNode()];
+const timedToggle = motionNode();
+const countdowns = [];
+timedCarousel.querySelectorAll = (selector) => selector === "[data-carousel-slide]" ? timedSlides : [];
+timedCarousel.querySelector = (selector) => selector === "[data-carousel-autoplay-toggle]" ? timedToggle : null;
+timedToggle.insertAdjacentHTML = (_, markup) => assert.match(markup, /class="banner-countdown"[^>]*aria-hidden="true"/);
+timedToggle.querySelector = () => timedToggle;
+timedToggle.animate = (frames, duration) => {
+  assert.deepEqual(Array.from(frames, (frame) => frame.strokeDashoffset), [1, 0]);
+  assert.equal(duration, 5200);
+  const animation = {
+    state: "running",
+    pause() { this.state = "paused"; },
+    play() { this.state = "running"; },
+    cancel() { this.state = "cancelled"; },
+  };
+  countdowns.push(animation);
+  return animation;
+};
+const timedPage = new AbortController();
+carouselRuntime.initHeroCarousel({ querySelectorAll: () => [timedCarousel] }, timedPage.signal);
+await settleMotionTasks();
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "the progress ring must be the only autoplay clock");
+const firstCountdown = countdowns[0];
+timedCarousel.dispatch("pointerenter", { pointerType: "touch" });
+timedCarousel.dispatch("focusin", { target: { matches: () => false } });
+assert.equal(firstCountdown.state, "running", "touch and pointer focus must not latch a hover pause");
+timedCarousel.dispatch("pointerenter", { pointerType: "mouse" });
+assert.equal(firstCountdown.state, "paused");
+timedToggle.dispatch("click");
+timedToggle.dispatch("click");
+assert.equal(firstCountdown.state, "running", "explicit resume must work while the pointer is still over the button");
+carouselRuntime.document.hidden = true;
+carouselRuntime.document.dispatchEvent(new Event("visibilitychange"));
+assert.equal(firstCountdown.state, "paused");
+assert.ok(timedCarousel.hasAttribute("data-carousel-hidden"));
+carouselRuntime.document.hidden = false;
+carouselRuntime.document.dispatchEvent(new Event("visibilitychange"));
+assert.equal(firstCountdown.state, "running");
+assert.equal(countdowns.length, 1, "resume must preserve elapsed time");
+firstCountdown.onfinish();
+await settleMotionTasks();
+assert.ok(timedSlides[1].classList.contains("is-active"));
+assert.equal(countdowns.length, 2);
+setHeroReducedMotion(true);
+assert.equal(countdowns[1].state, "cancelled");
+assert.equal(countdowns[1].onfinish, null);
+setHeroReducedMotion(false);
+timedPage.abort();
+assert.equal(countdowns[2].state, "cancelled");
 
 const tabKeys = ["all", "film", "series", "empty"];
 const tabControls = tabKeys.map((key, index) => motionNode({ "data-home-tab": key, class: index === 0 ? "is-active" : "" }));
@@ -4252,9 +4348,9 @@ tabShelf.querySelector = () => tabNav;
 tabShelf.querySelectorAll = () => tabPanels;
 tabShelf.getBoundingClientRect = () => ({ height: [100, 180, 120, 100][tabPanels.findIndex((panel) => !panel.hidden)] });
 const tabAnimations = [];
-for (const node of [tabShelf, ...tabPanels]) node.animate = () => {
+for (const node of [tabShelf, ...tabPanels]) node.animate = (frames) => {
   const deferred = motionDeferred();
-  const animation = { finished: deferred.promise, finish: deferred.resolve, cancel() { this.cancelled = true; deferred.reject(new Error("cancelled")); } };
+  const animation = { frames, finished: deferred.promise, finish: deferred.resolve, cancel() { this.cancelled = true; deferred.reject(new Error("cancelled")); } };
   tabAnimations.push(animation);
   return animation;
 };
@@ -4271,6 +4367,10 @@ tabRuntime.initHomeLatestTabs();
 assert.equal(tabControls[3].hidden, true, "an empty category must not become a keyboard stop");
 tabNav.dispatch("click", { target: tabControls[1], detail: 1 });
 assert.equal(tabShelf.style.height, "180px");
+assert.equal(tabAnimations[0].frames[0].transform, "translateX(12px)");
+tabNav.dispatch("click", { target: tabControls[1], detail: 1 });
+assert.deepEqual(tabHistory, ["pushState"], "selecting the current category must not duplicate history");
+assert.equal(tabAnimations[0].cancelled, undefined);
 tabNav.dispatch("click", { target: tabControls[2], detail: 1 });
 assert.ok(tabAnimations.slice(0, 2).every((animation) => animation.cancelled), "a newer category must cancel the previous motion");
 await settleMotionTasks();
@@ -4288,6 +4388,9 @@ assert.equal(new URL(tabWindow.location.href).searchParams.has("latest"), false)
 assert.equal(new URL(tabWindow.location.href).searchParams.get("keep"), "1");
 assert.equal(new URL(tabWindow.location.href).hash, "#shelf");
 assert.equal(tabHistory.at(-1), "replaceState");
+tabNav.dispatch("click", { target: tabControls[2], detail: 1 });
+tabNav.dispatch("click", { target: tabControls[0], detail: 1 });
+assert.equal(tabAnimations.at(-2).frames[0].transform, "translateX(-12px)");
 tabReducedMotion = true;
 const animationCount = tabAnimations.length;
 tabNav.dispatch("click", { target: tabControls[1], detail: 1 });
@@ -4300,35 +4403,34 @@ tabWindow.location.href = "https://example.test/?keep=1&latest=film#shelf";
 tabWindow.dispatch("popstate");
 assert.equal(tabControls[1].getAttribute("aria-selected"), "true", "back navigation must restore the category without animation");
 
-const dunhuangFrames = new Map();
 const dunhuangScripts = [];
-let dunhuangFrameId = 0;
 let dunhuangReducedMotion = false;
 let dunhuangHasCarousel = true;
 let dunhuangCreated = 0;
-let dunhuangUpdates = 0;
 const dunhuangCarousel = { appendChild(element) { element.parentNode = this; } };
 const dunhuangDocument = {
-  documentElement: motionNode(), visibilityState: "visible",
+  documentElement: motionNode(), hidden: false,
   querySelector: () => dunhuangHasCarousel ? dunhuangCarousel : null,
   createElement: () => Object.assign(motionNode(), { remove() { this.removed = true; } }),
   body: { appendChild(script) { dunhuangScripts.push(script); } },
 };
 const dunhuangRuntime = {
   document: dunhuangDocument,
-  window: {
-    requestAnimationFrame(callback) { dunhuangFrames.set(++dunhuangFrameId, callback); return dunhuangFrameId; },
-    cancelAnimationFrame(id) { dunhuangFrames.delete(id); },
-  },
+  window: {},
   dunhuangTwoSource: "/template/pingfangvideo/js/two.min.js?v=0.8.24",
-  dunhuangTwoScript: null, dunhuangCaisson: null, dunhuangFrame: null, dunhuangStartedAt: null,
+  dunhuangTwoScript: null, dunhuangCaisson: null,
   prefersReducedMotion: () => dunhuangReducedMotion,
   createDunhuangCaisson() {
     dunhuangCreated += 1;
-    return { element: motionNode(), two: { update() { dunhuangUpdates += 1; } }, outer: {}, petals: {}, ornament: {} };
+    return motionNode();
   },
 };
-new Script(appJs.slice(appJs.indexOf("  function renderDunhuangCaisson("), appJs.indexOf("  function applyTheme("))).runInNewContext(dunhuangRuntime);
+const caissonSource = appJs.slice(appJs.indexOf("  function createDunhuangCaisson("), appJs.indexOf("  function syncDunhuangCaisson("));
+assert.match(caissonSource, /two\.update\(\)/);
+assert.doesNotMatch(caissonSource, /requestAnimationFrame/);
+assert.match(optionalThemeStyle, /animation: caisson-unfold 4\.2s/);
+assert.match(optionalThemeStyle, /\[data-carousel-hidden\] \.dunhuang-caisson-motion[^{]*\{\s*animation-play-state: paused/);
+new Script(appJs.slice(appJs.indexOf("  function syncDunhuangCaisson("), appJs.indexOf("  function applyTheme("))).runInNewContext(dunhuangRuntime);
 dunhuangRuntime.syncDunhuangCaisson();
 assert.equal(dunhuangScripts.length, 0, "other themes must not download Two.js");
 dunhuangDocument.documentElement.setAttribute("data-theme", "dunhuang-caisson");
@@ -4340,6 +4442,10 @@ dunhuangHasCarousel = false;
 dunhuangRuntime.syncDunhuangCaisson();
 assert.equal(dunhuangScripts.length, 0, "pages without the hero must not download Two.js");
 dunhuangHasCarousel = true;
+dunhuangDocument.hidden = true;
+dunhuangRuntime.syncDunhuangCaisson();
+assert.equal(dunhuangScripts.length, 0, "hidden tabs must defer the ornament download");
+dunhuangDocument.hidden = false;
 dunhuangRuntime.syncDunhuangCaisson();
 dunhuangRuntime.syncDunhuangCaisson();
 assert.equal(dunhuangScripts.length, 1, "repeated theme updates must share the pending script");
@@ -4355,31 +4461,20 @@ dunhuangDocument.documentElement.setAttribute("data-theme", "dunhuang-caisson");
 dunhuangRuntime.syncDunhuangCaisson();
 dunhuangRuntime.syncDunhuangCaisson();
 assert.equal(dunhuangCreated, 1, "theme updates must reuse the ornament");
-assert.equal(dunhuangFrames.size, 1, "only one animation frame may be pending");
-for (const time of [100, 2200, 4300]) {
-  const [id, callback] = [...dunhuangFrames][0];
-  dunhuangFrames.delete(id);
-  callback(time);
-}
-assert.equal(dunhuangUpdates, 3);
-assert.equal(dunhuangFrames.size, 0, "the ornament must stop scheduling frames after 4.2 seconds");
-assert.equal(dunhuangRuntime.dunhuangCaisson.ornament.scale, 1);
-assert.equal(dunhuangRuntime.dunhuangCaisson.petals.rotation, 0);
+assert.equal(dunhuangRuntime.dunhuangCaisson.parentNode, dunhuangCarousel);
 for (const stop of [
   () => { dunhuangDocument.documentElement.removeAttribute("data-theme"); },
   () => { dunhuangReducedMotion = true; },
-  () => { dunhuangDocument.visibilityState = "hidden"; },
   () => { dunhuangHasCarousel = false; },
 ]) {
   dunhuangDocument.documentElement.setAttribute("data-theme", "dunhuang-caisson");
   dunhuangReducedMotion = false;
-  dunhuangDocument.visibilityState = "visible";
   dunhuangHasCarousel = true;
   dunhuangRuntime.syncDunhuangCaisson();
+  assert.equal(dunhuangRuntime.dunhuangCaisson.hidden, false);
   stop();
   dunhuangRuntime.syncDunhuangCaisson();
-  assert.equal(dunhuangFrames.size, 0, "leaving the theme, reduced motion, hidden tabs and other pages must stop drawing");
-  assert.equal(dunhuangRuntime.dunhuangCaisson.element.hidden, true);
+  assert.equal(dunhuangRuntime.dunhuangCaisson.hidden, true);
 }
 
 const navModeFrames = [];
@@ -4805,7 +4900,7 @@ assert.match(style, /\.is-image-missing > img\s*\{[\s\S]*?display: none !importa
 assert.match(preview, /PingFangVideo\?\.initMediaFallbacks\?\.\(app\)/);
 assert.match(appJs, /var carouselHasFocus = false/);
 assert.match(appJs, /prefersReducedMotion\(\)\s*\|\|\s*carouselHasFocus/);
-assert.match(appJs, /carousel\.addEventListener\("focusin", function \(\) \{[\s\S]*carouselHasFocus = true;[\s\S]*stop\(\)/);
+assert.match(appJs, /carouselHasFocus = event\.target\.matches\(":focus-visible"\)/);
 assert.match(appJs, /carousel\.addEventListener\("focusout", function \(event\) \{[\s\S]*carouselHasFocus = false;[\s\S]*start\(\)/);
 assert.match(appJs, /carousel\.addEventListener\(\s*"touchstart"/);
 assert.match(appJs, /carousel\.addEventListener\(\s*"touchend"/);

@@ -458,6 +458,41 @@ html[data-theme="dunhuang-caisson"] .dunhuang-caisson-motion:not([hidden]) {
   height: 100%;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .dunhuang-caisson-motion :is(svg, .caisson-outer, .caisson-petals) {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: caisson-unfold 4.2s cubic-bezier(0.3333, 1, 0.6667, 1);
+  }
+
+  .dunhuang-caisson-motion .caisson-outer {
+    --caisson-angle: -0.24rad;
+    animation-name: caisson-rotate;
+  }
+
+  .dunhuang-caisson-motion .caisson-petals {
+    --caisson-angle: 0.32rad;
+    animation-name: caisson-rotate;
+  }
+
+  [data-carousel-hidden] .dunhuang-caisson-motion :is(svg, .caisson-outer, .caisson-petals) {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes caisson-unfold {
+  from {
+    opacity: 0.3;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes caisson-rotate {
+  from {
+    transform: rotate(var(--caisson-angle));
+  }
+}
+
 @media (max-width: 760px) {
   .dunhuang-caisson-motion {
     top: 16px;

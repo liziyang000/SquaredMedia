@@ -187,6 +187,7 @@ const videoPageSize = 4;
 const gameStylesheet = document.querySelector("[data-game-stylesheet]");
 let gameStylePromise = null;
 let renderSequence = 0;
+let carouselEvents;
 
 function url(route, params = {}) {
   const next = new URL(window.location.href);
@@ -1308,6 +1309,8 @@ async function render() {
   const route = params.get("route") || "home";
   await ensureGameStyles(route);
   if (sequence !== renderSequence) return;
+  carouselEvents?.abort();
+  carouselEvents = new AbortController();
   if (route === "categories") renderCategoriesPage(params.get("page"));
   else if (route === "videos") renderCategory(null, params.get("sort"), params.get("area"), params.get("year"), params.get("class"), params.get("page"), params.get("lang"), params.get("letter"), "videos");
   else if (route === "comics") renderComicsPage();
@@ -1337,7 +1340,7 @@ async function render() {
   window.PingFangVideo?.initFilterDrawers?.(app);
   window.PingFangVideo?.initEpisodeDrawer?.(app);
   window.PingFangVideo?.initDynamicVodFilters?.(app);
-  window.PingFangVideo?.initHeroCarousel?.(app);
+  window.PingFangVideo?.initHeroCarousel?.(app, carouselEvents.signal);
   window.PingFangVideo?.initMediaFallbacks?.(app);
   window.PingFangVideo?.initHomeMotion?.(app);
   window.PingFangVideo?.syncDunhuangCaisson?.();

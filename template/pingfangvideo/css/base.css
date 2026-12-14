@@ -1872,6 +1872,21 @@ textarea:focus-visible,
   touch-action: manipulation;
 }
 
+.banner-countdown {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+
+.banner-autoplay-toggle:disabled .banner-countdown {
+  display: none;
+}
+
 .banner-autoplay-toggle > span {
   position: relative;
   display: block;

@@ -36,8 +36,6 @@
   var dunhuangTwoSource = appScriptElement ? appScriptElement.getAttribute("data-dunhuang-two-src") || "" : "";
   var dunhuangTwoScript = null;
   var dunhuangCaisson = null;
-  var dunhuangFrame = null;
-  var dunhuangStartedAt = null;
   var backdropHideTimer = null;
   var drawerMotionTimer = null;
   var pageInertState = [];
@@ -501,6 +499,8 @@
     two.renderer.domElement.setAttribute("focusable", "false");
     var outer = two.makeGroup();
     var petals = two.makeGroup();
+    outer.className = "caisson-outer";
+    petals.className = "caisson-petals";
 
     [108, 100].forEach(function (radius) {
       var ring = two.makeCircle(0, 0, radius);
@@ -538,32 +538,15 @@
     jewel.noStroke();
     var ornament = two.makeGroup(outer, petals, star, center, jewel);
     ornament.translation.set(120, 120);
-    return { element: element, two: two, outer: outer, petals: petals, ornament: ornament };
-  }
-
-  function renderDunhuangCaisson(time) {
-    if (dunhuangStartedAt === null) dunhuangStartedAt = time;
-    var progress = Math.min((time - dunhuangStartedAt) / 4200, 1);
-    var eased = 1 - Math.pow(1 - progress, 3);
-    dunhuangCaisson.outer.rotation = (1 - eased) * -0.24;
-    dunhuangCaisson.petals.rotation = (1 - eased) * 0.32;
-    dunhuangCaisson.ornament.scale = 0.92 + eased * 0.08;
-    dunhuangCaisson.ornament.opacity = 0.3 + eased * 0.7;
-    dunhuangCaisson.two.update();
-    dunhuangFrame = progress < 1 ? window.requestAnimationFrame(renderDunhuangCaisson) : null;
+    two.update();
+    return element;
   }
 
   function syncDunhuangCaisson() {
-    window.cancelAnimationFrame(dunhuangFrame);
-    dunhuangFrame = null;
     var carousel = document.querySelector(".hero-carousel");
-    var isActive =
-      carousel &&
-      document.documentElement.getAttribute("data-theme") === "dunhuang-caisson" &&
-      !prefersReducedMotion() &&
-      document.visibilityState !== "hidden";
-    if (dunhuangCaisson) dunhuangCaisson.element.hidden = !isActive;
-    if (!isActive || !dunhuangTwoSource) return;
+    var isActive = carousel && document.documentElement.getAttribute("data-theme") === "dunhuang-caisson" && !prefersReducedMotion();
+    if (dunhuangCaisson) dunhuangCaisson.hidden = !isActive;
+    if (!isActive || document.hidden || !dunhuangTwoSource) return;
 
     if (!window.Two) {
       if (dunhuangTwoScript) return;
@@ -584,10 +567,7 @@
     }
 
     if (!dunhuangCaisson) dunhuangCaisson = createDunhuangCaisson();
-    carousel.appendChild(dunhuangCaisson.element);
-    dunhuangCaisson.element.hidden = false;
-    dunhuangStartedAt = null;
-    dunhuangFrame = window.requestAnimationFrame(renderDunhuangCaisson);
+    if (dunhuangCaisson.parentNode !== carousel) carousel.appendChild(dunhuangCaisson);
   }
 
   function applyTheme(theme, shouldPersist) {
@@ -1485,14 +1465,16 @@
       if (writeUrl) updateTabUrl(target, replaceUrl);
 
       if (animate) {
+        var previousControl = controlMap[previousPanel.getAttribute("data-home-tab")];
+        var offset = tabControls.indexOf(controlMap[target]) > tabControls.indexOf(previousControl) ? 12 : -12;
         var nextHeight = shelf.getBoundingClientRect().height;
         var motionSequence = tabMotionSequence;
-        var timing = { duration: 180, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" };
+        var timing = { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
         tabAnimations.push(
           activePanel.animate(
             [
-              { opacity: 0, transform: "translateY(4px)" },
-              { opacity: 1, transform: "translateY(0)" }
+              { opacity: 0.35, transform: "translateX(" + offset + "px)" },
+              { opacity: 1, transform: "translateX(0)" }
             ],
             timing
           )
@@ -1522,7 +1504,7 @@
 
     tabNav.addEventListener("click", function (event) {
       var control = event.target.closest("button[data-home-tab]");
-      if (!control || !tabNav.contains(control)) return;
+      if (!control || !tabNav.contains(control) || control.classList.contains("is-active")) return;
       applyTab(control.getAttribute("data-home-tab") || "", true, false, event.detail > 0);
     });
 
@@ -3191,7 +3173,7 @@
 
   function animateHeroSlide(carousel, previousSlide, activeSlide, direction) {
     var gsap = window.gsap;
-    if (!gsap || prefersReducedMotion()) {
+    if (!gsap || !homeMotionAllowed()) {
       disableGsapCarousel(carousel);
       return;
     }
@@ -3903,7 +3885,7 @@
     }
   }
 
-  function initHeroCarousel(root) {
+  function initHeroCarousel(root, signal) {
     var scope = root || document;
     scope.querySelectorAll("[data-carousel]").forEach(function (carousel) {
       if (carousel.dataset.carouselReady === "true") return;
@@ -3921,44 +3903,52 @@
       var requestedIndex = 0;
       var activationSequence = 0;
       var activationPending = false;
+      var autoplayDuration = 5200;
+      var progress = null;
+      var countdown = null;
       var timer = null;
       var carouselHasFocus = false;
       var carouselHovered = false;
       var carouselInViewport = !("IntersectionObserver" in window);
-      var userPaused = prefersReducedMotion();
+      var userPaused = false;
       var touchStartX = null;
       var touchStartY = null;
 
       carousel.dataset.carouselReady = "true";
-      ensureHeroSlideBackground(slides[0], "high");
-      if (slides.length > 1) {
-        scheduleHeroBackgroundPreload(slides[1]);
-        scheduleHeroBackgroundPreload(slides[slides.length - 1]);
-      }
-      if (window.gsap && !prefersReducedMotion()) {
+      if (window.gsap && homeMotionAllowed()) {
         enableGsapCarousel(carousel);
       } else {
         disableGsapCarousel(carousel);
       }
 
-      function activate(nextIndex, shouldAnimate) {
+      if (slides.length > 1 && autoplayToggle && typeof autoplayToggle.animate === "function") {
+        autoplayToggle.insertAdjacentHTML(
+          "afterbegin",
+          '<svg class="banner-countdown" viewBox="0 0 36 36" aria-hidden="true" focusable="false">' +
+            '<circle cx="18" cy="18" r="16" opacity="0.22"/>' +
+            '<circle cx="18" cy="18" r="16" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>'
+        );
+        progress = autoplayToggle.querySelector(".banner-countdown circle:last-child");
+      }
+
+      function activate(nextIndex, mode) {
         var normalizedIndex = ((nextIndex % slides.length) + slides.length) % slides.length;
         var activeSlide = slides[normalizedIndex];
         var direction = nextIndex >= requestedIndex ? 1 : -1;
         var sequence = ++activationSequence;
         requestedIndex = normalizedIndex;
         activationPending = true;
-        stop();
+        stop(true);
 
         ensureHeroSlideBackground(activeSlide, "high").then(function () {
-          if (sequence !== activationSequence || !carousel.isConnected) return;
+          if (sequence !== activationSequence || !carousel.isConnected || (signal && signal.aborted)) return;
+          activationPending = false;
+          if (mode === "autoplay" && autoplayBlocked()) {
+            requestedIndex = index;
+            return;
+          }
           var previousSlide = slides[index];
           index = normalizedIndex;
-          activationPending = false;
-          if (slides.length > 1) {
-            scheduleHeroBackgroundPreload(slides[(index + 1) % slides.length]);
-            scheduleHeroBackgroundPreload(slides[(index - 1 + slides.length) % slides.length]);
-          }
           slides.forEach(function (slide, itemIndex) {
             var isActive = itemIndex === index;
             slide.classList.toggle("is-active", isActive);
@@ -3971,7 +3961,7 @@
             dot.setAttribute("aria-selected", isActive ? "true" : "false");
             dot.tabIndex = isActive ? 0 : -1;
           });
-          if (shouldAnimate === false || prefersReducedMotion()) {
+          if (mode === "instant" || prefersReducedMotion()) {
             if (window.gsap) {
               clearMotionStyles(window.gsap, slides);
               clearMotionStyles(
@@ -3997,47 +3987,59 @@
         autoplayToggle.setAttribute("aria-label", label);
         autoplayToggle.title = label;
         autoplayToggle.disabled = reducedMotion;
-        carousel.toggleAttribute("data-carousel-autoplay-paused", isPaused || !carouselInViewport);
+      }
+
+      function autoplayBlocked() {
+        return document.hidden || prefersReducedMotion() || carouselHasFocus || carouselHovered || touchStartX !== null || userPaused || !carouselInViewport;
+      }
+
+      function advance() {
+        activate(requestedIndex + 1, "autoplay");
       }
 
       function start() {
-        if (
-          slides.length < 2 ||
-          timer ||
-          activationPending ||
-          document.hidden ||
-          prefersReducedMotion() ||
-          carouselHasFocus ||
-          carouselHovered ||
-          touchStartX !== null ||
-          userPaused ||
-          !carouselInViewport
-        )
+        if (slides.length < 2 || timer || activationPending || autoplayBlocked()) return;
+        carousel.removeAttribute("data-carousel-autoplay-paused");
+        if (countdown) {
+          countdown.play();
           return;
-        timer = window.setInterval(function () {
-          activate(requestedIndex + 1);
-        }, 5200);
+        }
+        if (!window.navigator.connection || !window.navigator.connection.saveData) {
+          scheduleHeroBackgroundPreload(slides[(index + 1) % slides.length]);
+        }
+        if (progress) {
+          countdown = progress.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], autoplayDuration);
+          countdown.onfinish = advance;
+        } else {
+          timer = window.setInterval(advance, autoplayDuration);
+        }
       }
 
-      function stop() {
-        if (!timer) return;
-        window.clearInterval(timer);
-        timer = null;
+      function stop(reset) {
+        carousel.setAttribute("data-carousel-autoplay-paused", "");
+        if (countdown) {
+          if (reset) {
+            countdown.onfinish = null;
+            countdown.cancel();
+            countdown = null;
+          } else {
+            countdown.pause();
+          }
+        }
+        if (timer) {
+          window.clearInterval(timer);
+          timer = null;
+        }
       }
 
       if ("IntersectionObserver" in window) {
-        carousel.setAttribute("data-carousel-autoplay-paused", "");
+        carousel.setAttribute("data-carousel-hidden", "");
         var carouselAutoplayObserver = new IntersectionObserver(
           function (entries) {
             entries.forEach(function (entry) {
               if (entry.target !== carousel) return;
               carouselInViewport = entry.isIntersecting;
-              syncAutoplayControl();
-              if (carouselInViewport) {
-                start();
-              } else {
-                stop();
-              }
+              syncVisibility();
             });
           },
           { threshold: 0.01 }
@@ -4049,33 +4051,32 @@
         autoplayToggle.addEventListener("click", function () {
           if (prefersReducedMotion()) return;
           userPaused = !userPaused;
-          stop();
           syncAutoplayControl();
-          if (!userPaused) start();
+          if (userPaused) {
+            stop();
+          } else {
+            carouselHasFocus = false;
+            carouselHovered = false;
+            start();
+          }
         });
       }
 
       if (prev) {
         prev.addEventListener("click", function () {
-          stop();
           activate(requestedIndex - 1);
-          start();
         });
       }
 
       if (next) {
         next.addEventListener("click", function () {
-          stop();
           activate(requestedIndex + 1);
-          start();
         });
       }
 
       dots.forEach(function (dot, itemIndex) {
         dot.addEventListener("click", function () {
-          stop();
           activate(itemIndex);
-          start();
         });
         dot.addEventListener("keydown", function (event) {
           var nextIndex;
@@ -4092,24 +4093,25 @@
           }
 
           event.preventDefault();
-          stop();
-          activate(nextIndex, false);
+          activate(nextIndex, "instant");
           dots[nextIndex].focus();
-          start();
         });
       });
 
-      carousel.addEventListener("mouseenter", function () {
+      carousel.addEventListener("pointerenter", function (event) {
+        if (event.pointerType === "touch") return;
         carouselHovered = true;
         stop();
       });
-      carousel.addEventListener("mouseleave", function () {
+      carousel.addEventListener("pointerleave", function (event) {
+        if (event.pointerType === "touch") return;
         carouselHovered = false;
         start();
       });
-      carousel.addEventListener("focusin", function () {
-        carouselHasFocus = true;
-        stop();
+      carousel.addEventListener("focusin", function (event) {
+        carouselHasFocus = event.target.matches(":focus-visible");
+        if (carouselHasFocus) stop();
+        else start();
       });
       carousel.addEventListener("focusout", function (event) {
         if (!carousel.contains(event.relatedTarget)) {
@@ -4154,16 +4156,30 @@
         },
         { passive: true }
       );
-      document.addEventListener("visibilitychange", function () {
-        if (document.hidden) {
-          stop();
-        } else {
-          start();
-        }
-      });
-      activate(0, false);
+      function syncVisibility() {
+        var hidden = document.hidden || !carouselInViewport;
+        carousel.toggleAttribute("data-carousel-hidden", hidden);
+        if (hidden) stop();
+        else start();
+      }
+      document.addEventListener("visibilitychange", syncVisibility, { signal: signal });
+      window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
+        "change",
+        function (event) {
+          syncAutoplayControl();
+          if (event.matches) stop(true);
+          else start();
+        },
+        { signal: signal }
+      );
+      if (signal) {
+        signal.addEventListener("abort", function () {
+          if (carouselAutoplayObserver) carouselAutoplayObserver.disconnect();
+          stop(true);
+        });
+      }
+      activate(0, "instant");
       syncAutoplayControl();
-      start();
     });
   }
 

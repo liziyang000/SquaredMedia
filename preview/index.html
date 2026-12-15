@@ -111,6 +111,7 @@
   <nav class="mobile-drawer-links" aria-label="移动端快捷导航">
     <a href="?route=home" data-route="home" data-nav-section="home">首页</a>
     <a href="?route=categories" data-route="categories" data-nav-section="videos">视频</a>
+    <a href="?route=topics" data-route="topics" data-nav-section="topics">专题</a>
     <a href="?route=games" data-route="games" data-nav-section="games">游戏</a>
   </nav>
   <div class="mobile-drawer-section mobile-drawer-account">
@@ -421,6 +422,7 @@ function renderNav() {
   nav.innerHTML = [
     `<a href="${url("home")}" data-route="home" data-nav-section="home">首页</a>`,
     `<a href="${url("categories")}" data-route="categories" data-nav-section="videos">视频</a>`,
+    `<a href="${url("topics")}" data-route="topics" data-nav-section="topics">专题</a>`,
     `<a href="${url("games")}" data-route="games" data-nav-section="games">游戏</a>`
   ].join("");
 }
@@ -485,6 +487,10 @@ function renderCategoriesPage(page = 1) {
       <p>从这里进入当前站点的全部视频分类。</p>
     </section>
     <section class="wrap category-index">
+      <a class="category-tile" href="${url("topics")}" data-route="topics">
+        <span class="category-main"><span>专题</span><em>查看全部</em></span>
+        <span class="category-children card-meta">系列电影与多季剧集</span>
+      </a>
       ${pagedCategories.map((category) => `
         <article class="category-tile">
           <a class="category-hit" href="${url("category", { name: category })}" data-route="category" aria-label="进入${escapeHtml(category)}"></a>
@@ -1188,8 +1194,44 @@ function renderSearch(keyword, type = "", genre = "") {
     </section>`;
 }
 
+function seriesTopics() {
+  const videos = new Map(store.videos.map((video) => [video.id, video]));
+  return store.topics.map((topic) => ({
+    ...topic,
+    videos: topic.videoIds.map((id) => videos.get(id)).filter(Boolean)
+  })).filter((topic) => topic.videos.length);
+}
+
+function renderTopics() {
+  const topics = seriesTopics();
+  app.innerHTML = `
+    <section class="wrap page-title page-heading-compact"><h1 id="topicsTitle">系列专题</h1></section>
+    <section class="wrap content-section" aria-labelledby="topicsTitle">
+      ${topics.length ? `<div class="vod-grid">${topics.map((topic, index) => `
+        <a class="vod-card" href="${url("topic", { id: topic.id })}" data-route="topic">
+          <span class="poster"><img src="${escapeHtml(topic.videos[0].poster)}" alt="" width="300" height="450" ${index === 0 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async"></span>
+          <strong>${escapeHtml(topic.title)}</strong>
+          <span class="card-meta">可见 ${topic.videos.length} 部</span>
+        </a>`).join("")}</div>` : `<div class="content-empty-state" role="status"><strong>暂无可浏览的系列专题</strong><a href="${url("videos")}">浏览影片库</a></div>`}
+    </section>`;
+}
+
+function renderTopic(id) {
+  const topic = seriesTopics().find((item) => item.id === Number(id)) ?? { title: "专题详情", videos: [] };
+  app.innerHTML = `
+    <section class="wrap page-title page-heading-compact">
+      <h1>${escapeHtml(topic.title)}</h1>
+      ${topic.blurb ? `<p>${escapeHtml(topic.blurb)}</p>` : ""}
+    </section>
+    <section class="wrap content-section" aria-labelledby="topicMembers">
+      <div class="section-head compact"><h2 id="topicMembers">专题影片 · 可见 ${topic.videos.length} 部</h2><a href="${url("topics")}">全部专题</a></div>
+      ${topic.videos.length ? `<div class="vod-grid">${topic.videos.map(card).join("")}</div>` : '<div class="content-empty-state" role="status"><strong>暂无可浏览的影片</strong></div>'}
+    </section>`;
+}
+
 function renderDetail(id) {
   const video = videoById(id);
+  const series = seriesTopics().filter((topic) => topic.videos.length > 1 && topic.videos.includes(video));
   const score = formatScore(video.score);
   const remark = String(video.remark || "").trim();
   const actor = String(video.actor || "待更新");
@@ -1252,7 +1294,12 @@ function renderDetail(id) {
           ${video.episodes.map((episode) => `<a href="${url("play", { id: video.id, episode: episode.no })}" data-route="play">${escapeHtml(episode.name)}</a>`).join("")}
         </div>
       </div>
-    </section>`;
+    </section>
+    ${series.map((topic) => `
+      <section class="wrap content-section detail-related" aria-labelledby="series-${topic.id}">
+        <div class="section-head"><h2 id="series-${topic.id}">同系列影片</h2><a href="${url("topic", { id: topic.id })}">${escapeHtml(topic.title)}</a></div>
+        <div class="vod-grid compact-grid">${topic.videos.filter((item) => item !== video).map(card).join("")}</div>
+      </section>`).join("")}`;
 }
 
 function renderPlay(id, episodeNo) {
@@ -1312,6 +1359,8 @@ async function render() {
   carouselEvents?.abort();
   carouselEvents = new AbortController();
   if (route === "categories") renderCategoriesPage(params.get("page"));
+  else if (route === "topics") renderTopics();
+  else if (route === "topic") renderTopic(params.get("id"));
   else if (route === "videos") renderCategory(null, params.get("sort"), params.get("area"), params.get("year"), params.get("class"), params.get("page"), params.get("lang"), params.get("letter"), "videos");
   else if (route === "comics") renderComicsPage();
   else if (route === "articles") renderArticlesPage();

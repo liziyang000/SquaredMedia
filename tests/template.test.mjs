@@ -278,7 +278,7 @@ for (const file of requiredFiles.filter((file) => file.startsWith("html/"))) {
 }
 
 function extractAnchorTexts(markup) {
-  return [...markup.matchAll(/<a\b[^>]*>([^<]*)<\/a>/g)].map((match) => match[1]);
+  return [...markup.matchAll(/<a\b(?:[^">]|"[^"]*")*>([^<]*)<\/a>/g)].map((match) => match[1]);
 }
 
 function extractCssRule(css, selector) {
@@ -416,7 +416,8 @@ assert.match(head, /data-theme-option="pixel-frog" aria-pressed="false"[\s\S]*?<
 assert.match(head, /class="mobile-drawer-section mobile-theme-section"/);
 assert.match(head, /data-theme-switcher-mobile/);
 const desktopNavLinks = head.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(desktopNavLinks), ["首页", "视频", "游戏"]);
+const primaryNav = ["首页", "视频", "专题", "游戏"];
+assert.deepEqual(extractAnchorTexts(desktopNavLinks), primaryNav);
 assert.match(desktopNavLinks, /<a href="\{\$maccms\.path\}" data-nav-section="home">首页<\/a>/);
 assert.match(desktopNavLinks, /<a href="\{:mac_url\('label\/categories'\)\}" data-nav-section="videos">视频<\/a>/);
 assert.match(desktopNavLinks, /<a href="\{:mac_url\('label\/games'\)\}" data-nav-section="games">游戏<\/a>/);
@@ -427,7 +428,10 @@ assert.doesNotMatch(desktopNavLinks, />漫画<\/a>|>文章<\/a>/);
 assert.doesNotMatch(desktopNavLinks, />分类<\/a>/);
 assert.doesNotMatch(desktopNavLinks, />收藏<\/a>/);
 const mobileDrawerLinks = head.match(/<nav class="mobile-drawer-links"[\s\S]*?<\/nav>/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(mobileDrawerLinks), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(mobileDrawerLinks), primaryNav);
+for (const links of [desktopNavLinks, mobileDrawerLinks]) {
+  assert.match(links, /href="\{:mac_url_topic_index\(\['page'=>1\]\)\}" data-nav-section="topics"/);
+}
 assert.match(mobileDrawerLinks, /data-nav-section="home">首页<\/a>/);
 assert.match(mobileDrawerLinks, /data-nav-section="videos">视频<\/a>/);
 assert.match(mobileDrawerLinks, /data-nav-section="games">游戏<\/a>/);
@@ -558,6 +562,7 @@ assert.doesNotMatch(jumpPage, /Number\("\{\$wait\}"\) \* 1000/);
 const categoriesPage = readThemeFile("html/label/categories.html");
 assert.match(categoriesPage, /seo_title="视频分类"/);
 assert.match(categoriesPage, /category-index/);
+assert.match(categoriesPage, /class="category-tile" href="\{:mac_url_topic_index\(\['page'=>1\]\)\}"/);
 assert.doesNotMatch(categoriesPage, /class="category-search"/);
 assert.doesNotMatch(categoriesPage, /data-category-search/);
 assert.doesNotMatch(categoriesPage, /data-category-search-input/);
@@ -943,9 +948,18 @@ assert.match(userFavsPage, /type:\s*2/);
 assert.match(userFavsPage, /PingFangVideo\.clearFavoriteCache/);
 assert.doesNotMatch(userFavsPage, /user\/downs|user\/buy|user\/pay/);
 
+const topicIndex = readThemeFile("html/topic/index.html");
+const topicDetail = readThemeFile("html/topic/detail.html");
+assert.match(topicIndex, /foreach name="series_topics" item="topic"/);
+assert.match(topicIndex, /mac_url_topic_detail\(\$topic\)/);
+assert.match(topicIndex, /topic_pic\|mac_url_img/);
+assert.match(topicIndex, /count\(\$topic\['videos'\]\)/);
+assertRuntimeSeo(topicDetail, ["$obj.topic_name", "$obj.topic_key|default=''", "$obj.topic_blurb|default=''"]);
+assert.match(topicDetail, /mac_url_topic_index/);
+assert.match(topicDetail, /foreach name="series_topic\.videos" item="vo"[^}]*\}\s*\{include file="public\/vod_card"/);
+assert.doesNotMatch(topicIndex + topicDetail, /module-fallback|topic_rel_vod|obj\.vod_list|maccms:vod\b/, "use only the membership-filtered series supplied by the site");
+
 const fallbackPages = [
-  ["html/topic/index.html", "专题"],
-  ["html/topic/detail.html", "专题"],
   ["html/art/index.html", "文章"],
   ["html/art/confirm.html", "文章"],
   ["html/art/detail.html", "文章"],
@@ -1109,6 +1123,7 @@ assert.doesNotMatch(index, /<a href="\{:mac_url\('vod\/show'\)\}">全部影片<\
 
 const detail = readThemeFile("html/vod/detail.html");
 assertRuntimeSeo(detail, ["$obj.vod_name", "$obj.vod_tag|default=''", "$obj.vod_blurb|default=''"]);
+assert.match(detail, /foreach name="series_topics" item="topic"[\s\S]*同系列影片[\s\S]*mac_url_topic_detail\(\$topic\)[\s\S]*foreach name="topic.videos" item="vo"[\s\S]*public\/vod_card[\s\S]*猜你喜欢/);
 assert.match(detail, /\{\$obj\.vod_pic\|mac_url_img\}/);
 assert.match(detail, /class="detail-backdrop" aria-hidden="true"><img src="\{\$obj\.vod_pic\|mac_url_img\}" alt="" width="380" height="570" decoding="async">/);
 assert.match(detail, /class="detail-poster"[\s\S]*<img src="\{\$obj\.vod_pic\|mac_url_img\}" alt="\{\$obj\.vod_name\}" width="380" height="570" loading="eager" decoding="async" fetchpriority="high" sizes="\(max-width: 760px\) 116px, 250px">/);
@@ -2297,7 +2312,7 @@ assert.match(style, /\.mobile-drawer-login\s*\{[\s\S]*border-color: var\(--line-
 assert.match(style, /\.mobile-drawer-login\s*\{[\s\S]*grid-column: 1 \/ -1/);
 assert.doesNotMatch(style, /\.nav-video-menu/);
 assert.doesNotMatch(style, /\.nav-video-panel/);
-assert.match(style, /\.mobile-drawer-links\s*\{[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+assert.match(extractCssRule(style, ".mobile-drawer-links"), /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
 assert.match(style, /\.mobile-drawer-links a\s*\{[\s\S]*justify-content: center/);
 assert.match(style, /\.mobile-drawer-cats a\s*\{[\s\S]*font-size: 15px/);
 assert.match(style, /\.mobile-drawer-links a,\n\.mobile-drawer-user a,\n\.mobile-drawer-cats a/);
@@ -3343,7 +3358,7 @@ assert.match(preview, /class="mobile-drawer-login" href="\?route=login" data-rou
 assert.match(preview, /<form class="mobile-drawer-search" role="search">/);
 assert.match(preview, /id="previewMobileSearch" type="search" name="wd"/);
 const previewStaticDrawerLinks = preview.match(/<nav class="mobile-drawer-links"[\s\S]*?<\/nav>/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(previewStaticDrawerLinks), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(previewStaticDrawerLinks), primaryNav);
 assert.match(previewStaticDrawerLinks, /data-route="games" data-nav-section="games">游戏<\/a>/);
 assert.doesNotMatch(previewStaticDrawerLinks, /qixi|七夕花束/);
 assert.doesNotMatch(previewStaticDrawerLinks, />漫画<\/a>|>文章<\/a>/);
@@ -3465,7 +3480,7 @@ assert.doesNotMatch(preview, /function renderVideoNavCategories/);
 assert.doesNotMatch(preview, /nav-video-panel/);
 assert.doesNotMatch(preview, /nav-video-trigger/);
 const previewRenderNavFunction = preview.match(/function renderNav\(\) \{[\s\S]*?\n\}/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(previewRenderNavFunction), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(previewRenderNavFunction), primaryNav);
 assert.match(previewRenderNavFunction, /href="\$\{url\("home"\)\}" data-route="home" data-nav-section="home">首页/);
 assert.match(previewRenderNavFunction, /href="\$\{url\("categories"\)\}" data-route="categories" data-nav-section="videos">视频/);
 assert.match(previewRenderNavFunction, /href="\$\{url\("games"\)\}" data-route="games" data-nav-section="games">游戏/);
@@ -3561,7 +3576,7 @@ assert.doesNotMatch(phpRender, /class="nav-video-menu"/);
 assert.doesNotMatch(phpRender, /class="nav-video-trigger"/);
 assert.doesNotMatch(phpRender, /class="nav-video-panel"/);
 const phpNavSnippet = phpRender.match(/\$nav = [\s\S]*?\$drawerCategories = implode/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(phpNavSnippet), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(phpNavSnippet), primaryNav);
 assert.match(phpNavSnippet, /path_for\('categories'\)[\s\S]*>视频<\/a>/);
 assert.match(phpNavSnippet, /path_for\('games'\)[\s\S]*data-nav-section="games">游戏<\/a>/);
 assert.doesNotMatch(phpNavSnippet, /qixi|七夕花束/);
@@ -3570,7 +3585,7 @@ assert.match(phpNavSnippet, /data-nav-section="videos"/);
 assert.doesNotMatch(phpNavSnippet, />漫画<\/a>|>文章<\/a>/);
 assert.doesNotMatch(phpNavSnippet, />分类<\/a>/);
 const phpMobileDrawerLinksSnippet = phpRender.match(/<nav class="mobile-drawer-links"[\s\S]*?<\/nav>/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(phpMobileDrawerLinksSnippet), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(phpMobileDrawerLinksSnippet), primaryNav);
 assert.match(phpMobileDrawerLinksSnippet, /path_for\('categories'\)[\s\S]*>视频<\/a>/);
 assert.doesNotMatch(phpMobileDrawerLinksSnippet, /path_for\('videos'\)[\s\S]*>视频<\/a>/);
 assert.match(phpMobileDrawerLinksSnippet, /path_for\('games'\)[\s\S]*>游戏<\/a>/);
@@ -3722,6 +3737,9 @@ assert.doesNotMatch(appJs, /backdrop\.hidden = !isOpen/);
 assert.match(appJs, /window\.matchMedia\("\(min-width: 1181px\)"\)/);
 assert.match(appJs, /\.site-nav a\[data-nav-section\], \.mobile-drawer-links a\[data-nav-section\]/);
 assert.match(appJs, /function currentNavSection\(\)/);
+const topicNav = { window: { location: { href: "https://example.test/index.php/topic/index.html" }, maccms: { mid: "3" } } };
+new Script(appJs.slice(appJs.indexOf("  function normalizePath("), appJs.indexOf("  function markCurrentNav("))).runInNewContext(topicNav);
+assert.equal(topicNav.currentNavSection(), "topics");
 assert.match(appJs, /data-nav-section/);
 assert.match(appJs, /game-2048/);
 assert.match(appJs, /game-blockrain/);
@@ -5036,6 +5054,32 @@ for (const [index, { html, image }] of heroFallbackCases.entries()) {
   const firstImage = html.match(/<img class="banner-priority-image"[^>]+>/)?.[0] || "";
   assert.ok(firstImage.includes(`src="${image}"`));
   assert.match(firstImage, /loading="eager"[^>]*fetchpriority="high"[^>]*data-banner-priority-image/);
+}
+
+ratingRuntime.store.videos = previewData.videos;
+ratingRuntime.renderTopics();
+for (const html of [ratingRuntime.app.innerHTML, renderPreview("route=topics")]) {
+  assert.match(html, /route=topic(?:&amp;|&)id=1"[\s\S]*回声档案系列[\s\S]*可见 2 部/);
+  assert.match(html, /远山计划系列[\s\S]*可见 1 部/);
+}
+ratingRuntime.renderTopic("1");
+for (const html of [ratingRuntime.app.innerHTML, renderPreview("route=topic&id=1")]) {
+  assert.deepEqual([...html.matchAll(/class="vod-card" href="[^"]*route=detail(?:&amp;|&)id=(\d+)"/g)].map((match) => match[1]), ["4", "1"]);
+  assert.match(html, /route=topics">全部专题/);
+}
+ratingRuntime.renderDetail("1");
+for (const html of [ratingRuntime.app.innerHTML, renderPreview("route=detail&id=1")]) {
+  const series = html.match(/同系列影片[\s\S]*?<\/section>/)[0];
+  assert.match(series, /route=topic(?:&amp;|&)id=1">回声档案系列/);
+  assert.match(series, /午夜档案/);
+  assert.doesNotMatch(series, /云端回声/);
+}
+ratingRuntime.renderDetail("5");
+assert.doesNotMatch(ratingRuntime.app.innerHTML + renderPreview("route=detail&id=5"), /同系列影片/);
+ratingRuntime.renderTopic("999");
+for (const html of [ratingRuntime.app.innerHTML, renderPreview("route=topic&id=999")]) {
+  assert.match(html, /可见 0 部[\s\S]*暂无可浏览的影片/);
+  assert.doesNotMatch(html, /class="vod-card"/);
 }
 
 const videosPreview = renderPreview("route=videos");

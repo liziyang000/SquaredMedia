@@ -26,7 +26,8 @@
 - `html/index/index.html`：首页入口，包含沉浸式热播轮播、年度热度榜、频道快捷入口和本年最新上线分类标签页。
 - `html/vod/`：视频分类、筛选、搜索、详情、播放、试看、下载、版权、密码和剧情页面。
 - `html/user/`、`comment/`、`gbook/`、`book/`：用户和反馈相关页面。
-- `html/art/`、`topic/`、`actor/`、`role/`、`plot/`、`website/`：标准模块的页面或兜底页面。
+- `html/topic/` 提供系列专题列表和详情，入口在主导航、移动菜单与视频分类页。
+- `html/art/`、`actor/`、`role/`、`plot/`、`website/`：标准模块的页面或兜底页面。
 - `html/label/`、`map/`、`rss/`：自定义入口、历史/榜单、会员游戏大厅、七夕粒子页、站点地图和订阅输出。
 - `css/ink-wash.css`：独立且按需加载的水墨映画主题，使用宣纸浅底、墨灰文字、少量朱砂选中态和轻量 SVG；页面样式限定在 `html[data-theme="ink-wash"]` 下；菜单色样位于 `base.css`。
 - `css/`：`base.css`、`style.css` 和 `responsive.css` 按原级联顺序组成全站基础样式；`themes-foundation.css` 与 `themes.css` 按原有主题按需加载，`games.css` 只在游戏路由加载。像素主题标题和控件使用本地 Fusion Pixel Font 12px 比例简体中文字形，字体及其 OFL-1.1 许可证位于 `css/fonts/`。
@@ -59,6 +60,12 @@
 - 排序只走 `time`、`hits`、`score` 三个固定分支，避免把原始请求参数直接放入查询形状。
 - 主题的评分排序与展示读取 MacCMS 原生 `vod_score`；`vodops` 内的豆瓣模块把已校验的 `vod_douban_score` 镜像到该字段，未同步影片使用 `0`，本地预览不能证明线上评分已完成校准。
 - `app.js` 会向 `pingfangdevice/filters` 请求动态可用筛选项；失败时保留服务端输出的筛选，不阻断页面。
+
+### 系列专题
+
+- 原站通过 MacCMS 专题管理维护类型为「系列」的已启用专题，按关联影片顺序展示。专题沿用原站的 `application/common/util/SeriesTopics.php` 和控制器，主题包不包含这些核心扩展。
+- 专题目录读取 `series_topics`，详情读取 `series_topic.videos`。封面与数量均来自权限过滤后的成员。影片详情的 `series_topics` 已排除当前影片和没有其他可见成员的系列。不要用原始关联 ID 或未过滤的影片列表补齐。
+- 本地两套预览共用 `preview/data.json` 的 `topics` 示例，路由为 `?route=topics` 和 `?route=topic&id=1`。线上影片访问仍由会员权限决定。
 
 ### 详情与播放
 

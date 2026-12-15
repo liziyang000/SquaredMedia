@@ -94,6 +94,22 @@
   {/maccms:foreach}
 </section>
 
+{notempty name="series_topics"}
+{foreach name="series_topics" item="topic"}
+<section class="wrap content-section detail-related" aria-labelledby="series-{$topic.topic_id}">
+  <div class="section-head">
+    <h2 id="series-{$topic.topic_id}">同系列影片</h2>
+    <a href="{:mac_url_topic_detail($topic)}">{$topic.topic_name|htmlspecialchars=ENT_QUOTES,'UTF-8',false}</a>
+  </div>
+  <div class="vod-grid compact-grid">
+    {foreach name="topic.videos" item="vo"}
+    {include file="public/vod_card" /}
+    {/foreach}
+  </div>
+</section>
+{/foreach}
+{/notempty}
+
 <section class="wrap content-section">
   <div class="section-head">
     <h2>猜你喜欢</h2>

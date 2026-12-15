@@ -227,12 +227,14 @@
   }
 
   function currentNavSection() {
+    if (window.maccms && window.maccms.mid === "3") return "topics";
     var currentPath = normalizePath(window.location.pathname);
 
     try {
       var currentUrl = new URL(window.location.href);
       var route = String(currentUrl.searchParams.get("route") || "").toLowerCase();
       if (route === "home") return "home";
+      if (route === "topics" || route === "topic") return "topics";
       if (route === "qixi") return "qixi";
       if (
         {

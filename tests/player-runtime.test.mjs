@@ -28,6 +28,7 @@ function createRuntime({
   videoDuration = 180,
   lineList = null,
   lineToggle = null,
+  preloadHlsScripts = true,
   beforeStart
 } = {}) {
   const status = { hidden: true };
@@ -250,7 +251,6 @@ function createRuntime({
       }
     },
     Artplayer: FakeArtplayer,
-    Hls: FakeHls,
     performance: {
       now() {
         return monotonicTime;
@@ -269,7 +269,10 @@ function createRuntime({
   context.window = context;
   context.top = context.parent;
   context.globalThis = context;
-  vm.runInNewContext(nativePlaylistScript, context);
+  if (preloadHlsScripts) {
+    context.Hls = FakeHls;
+    vm.runInNewContext(nativePlaylistScript, context);
+  }
   if (beforeStart) beforeStart(context);
   vm.runInNewContext(playerScript, context, { filename: "pingfang-player-1.0.0.js" });
 
@@ -395,9 +398,8 @@ assert.equal(runtime.links[0].href, "https://cdn.example");
 function coldStart(sourceUrl, userAgent, nativeHls) {
   let domReady;
   const runtime = createRuntime({
+    preloadHlsScripts: false,
     beforeStart(context) {
-      delete context.Hls;
-      delete context.PingFangNativePlaylist;
       context.MediaSource = class MediaSource {};
       context.parent.MacPlayer.PlayUrl = sourceUrl;
       context.navigator.userAgent = userAgent;

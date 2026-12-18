@@ -98,7 +98,7 @@ function VodDetailContent({ content, qualityApi }: { content: ContentDetailData;
             fetchPriority="high"
             sizes="(max-width: 760px) 44vw, 250px"
           >
-            <span>{video.remark || "高清"}</span>
+            {video.remark.trim() && <span>{video.remark}</span>}
           </Artwork>
           <div className="detail-main detail-panel">
             <span className="eyebrow">{video.typeName}</span>
@@ -165,6 +165,19 @@ function VodDetailContent({ content, qualityApi }: { content: ContentDetailData;
         <EpisodeSections vodId={video.id} groups={groups} qualityView={qualityView} />
       </section>
 
+      {content.series?.map((topic) => (
+        <section className="wrap content-section detail-related" key={topic.id} aria-label={topic.title}>
+          <div className="section-head">
+            <h2>同系列影片</h2>
+            <Link to={"/topics/" + topic.id}>{topic.title}</Link>
+          </div>
+          <div className="vod-grid compact-grid">
+            {topic.videos.map((item) => (
+              <VodCard key={item.id} video={item} />
+            ))}
+          </div>
+        </section>
+      ))}
       <section className="wrap content-section" aria-labelledby="related-videos-title">
         <div className="section-head">
           <h2 id="related-videos-title">猜你喜欢</h2>

@@ -54,7 +54,15 @@ describe("AccountProvider session consistency", () => {
       vi.fn(async () => envelopeResponse(sessionData(false)))
     );
     const queryClient = createQueryClient();
-    const scopedQueries = [["home", "v2"], ["navigation"], ["content", { page: 1 }], ["content-detail", "7"], ["playback", "7", "1", "1"]] as const;
+    const scopedQueries = [
+      ["home", "v2"],
+      ["navigation"],
+      ["topics", undefined],
+      ["topics", "1"],
+      ["content", { page: 1 }],
+      ["content-detail", "7"],
+      ["playback", "7", "1", "1"]
+    ] as const;
     scopedQueries.forEach((queryKey) => queryClient.setQueryData(queryKey, { stale: true }));
     queryClient.setQueryData(["account", "favorites"], ["old-favorite"]);
     queryClient.setQueryData(["comments", "7"], ["keep-comment"]);

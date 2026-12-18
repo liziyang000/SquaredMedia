@@ -27,6 +27,7 @@ export function AppProviders({ children, bootstrap }: PropsWithChildren<{ bootst
       if (bootstrap.home) client.setQueryData(["home", "v2"], bootstrap.home, options);
       if (bootstrap.navigation) client.setQueryData(["navigation"], bootstrap.navigation, options);
       if (bootstrap.content) client.setQueryData(["content", bootstrap.content.request], bootstrap.content.data, options);
+      if (bootstrap.topics) client.setQueryData(["topics", bootstrap.topics.topicId], bootstrap.topics.data, options);
       if (bootstrap.detail) client.setQueryData(["content-detail", bootstrap.detail.vodId], bootstrap.detail.data, options);
     }
     return client;

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useAccount } from "../app/AccountContext";
 import { useNavigate } from "../app/routing";
+import { displayScore } from "../components/PagePrimitives";
 
 export function VodInteractions({
   vodId,
@@ -22,6 +23,7 @@ export function VodInteractions({
   const account = useAccount();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const rating = displayScore(score);
   const [displayLikes, setDisplayLikes] = useState(likes);
   const [displayDislikes, setDisplayDislikes] = useState(dislikes);
   const [pending, setPending] = useState(false);
@@ -49,8 +51,8 @@ export function VodInteractions({
     <div className="detail-interactions" aria-label="影片互动">
       <div className="score-summary">
         <span>评分</span>
-        <strong>{score.toFixed(1)}</strong>
-        <em>{scoreCount > 0 ? `${scoreCount} 人评分` : "暂无评分"}</em>
+        <strong className={rating ? undefined : "score-unrated"}>{rating || "暂无评分"}</strong>
+        {rating && scoreCount > 0 && <em>{scoreCount} 人评分</em>}
       </div>
       <div className="digg-panel">
         <button
@@ -112,7 +114,8 @@ export function VodFavoriteButton({ vodId }: { vodId: string }) {
   return (
     <div className="detail-favorite-action">
       <button
-        className="ghost-btn"
+        className={favorited ? "ghost-btn favorite-btn is-favorited" : "ghost-btn favorite-btn"}
+        aria-pressed={favorited}
         type="button"
         onClick={() => {
           if (!account.session.authenticated) {

@@ -3,9 +3,9 @@ export type MigrationRouteResult = { status: 301; location: string } | { status:
 const identifierPattern = "([A-Za-z0-9_~%:-]+)";
 const playbackIdentifierPattern = "([1-9][0-9]{0,9})";
 const maxPlaybackIdentifier = 2147483647;
-const retiredReactPrefix = /^\/(?:articles|actors|roles|topics|websites|plots|comics)(?:\/|$)/;
+const retiredReactPrefix = /^\/(?:articles|actors|roles|websites|plots|comics)(?:\/|$)/;
 const retiredLegacyAction =
-  /^\/index\.php\/(?:actor\/(?:detail|index|search|show|type)|art\/(?:confirm|detail|detail_pwd|index|search|show|type)|label\/comics|plot\/(?:udetail|uindex)|role\/(?:detail|index|show)|topic\/(?:detail|index)|user\/(?:findpass|reg)|website\/(?:detail|index|search|show|type)|map\/(?:baidu|google)|rss\/(?:baidu|google))(?:\/.*|\.html)?$/;
+  /^\/index\.php\/(?:actor\/(?:detail|index|search|show|type)|art\/(?:confirm|detail|detail_pwd|index|search|show|type)|label\/comics|plot\/(?:udetail|uindex)|role\/(?:detail|index|show)|user\/(?:findpass|reg)|website\/(?:detail|index|search|show|type)|map\/(?:baidu|google)|rss\/(?:baidu|google))(?:\/.*|\.html)?$/;
 const searchParamNames = ["area", "year", "lang", "class", "letter", "page"] as const;
 
 function decodeSegment(value: string) {
@@ -61,6 +61,10 @@ export function resolveMigrationRoute(requestUrl: string, method = "GET"): Migra
   if (pathname === "/index.php/label/hot.html") return { status: 301, location: appendCatalogParams("/rankings/yearly", searchParams) };
   if (pathname === "/index.php/label/history.html") return { status: 301, location: "/history" };
   if (/^\/index\.php\/label\/qixi(?:\.html)?$/.test(pathname)) return { status: 301, location: "/qixi" };
+
+  if (/^\/index\.php\/topic\/index(?:\/page\/[1-9]\d*)?(?:\.html)?$/.test(pathname)) return { status: 301, location: "/topics" };
+  const topic = pathname.match(/^\/index\.php\/topic\/detail\/id\/([1-9]\d*)(?:\.html)?$/);
+  if (topic) return { status: 301, location: "/topics/" + topic[1] };
 
   const legacyGame = pathname.match(/^\/index\.php\/label\/(games|game-2048|game-blockrain|game-bamboo-cicada|game-gomoku|game-drawguess)(?:\.html)?$/);
   if (legacyGame) {

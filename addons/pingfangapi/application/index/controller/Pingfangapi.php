@@ -248,7 +248,7 @@ HTML;
         }
         $action = trim((string) $action);
         $allowed = [
-            'home', 'home_v2', 'navigation', 'content', 'detail', 'access', 'downloads', 'plot', 'playback',
+            'home', 'home_v2', 'navigation', 'content', 'topics', 'detail', 'access', 'downloads', 'plot', 'playback',
             'session', 'comments', 'favorites', 'history', 'devices', 'login', 'logout', 'favorite',
             'favorites.delete', 'history.save', 'history.delete', 'device.revoke', 'feedback', 'report',
             'comment', 'reaction', 'rating', 'password.verify', 'player', 'stream', 'not_found', 'unknown',

@@ -2,11 +2,12 @@
 
 namespace addons\pingfangapi\service;
 
+use app\common\util\SeriesTopics;
 use think\Db;
 
 class ContentService
 {
-    const CONTENT_CACHE_VERSION = 'v10';
+    const CONTENT_CACHE_VERSION = 'v11';
     const DEFAULT_HOME_LIMIT = 120;
     const MAX_HOME_LIMIT = 300;
     const DEFAULT_CACHE_SECONDS = 300;
@@ -118,38 +119,38 @@ class ContentService
                 $cinema ? 'cinema-hero' : 'hero'
             ), $compact);
             if (!$cinema) {
-                $ranking = $this->homeCardRows($this->nativeVodRows(
+                $ranking = $this->mapContentCardRows($this->nativeVodRows(
                     $typeIds,
                     5,
                     'hits',
                     $year,
                     $cacheSeconds,
-                    $this->homeCardFields(),
+                    $this->contentCardFields(false),
                     'ranking'
-                ));
+                ), $typeList, false);
             }
-            $latest = $this->homeCardRows($this->nativeVodRows(
+            $latest = $this->mapContentCardRows($this->nativeVodRows(
                 $typeIds,
                 $cinema ? 4 : 6,
                 'time',
                 $year,
                 $cacheSeconds,
-                $this->homeCardFields(),
+                $this->contentCardFields(false),
                 $cinema ? 'cinema-latest' : 'latest'
-            ));
+            ), $typeList, false);
         }
         foreach ($cinema ? [] : $categories as $category) {
             $latestByCategory[] = [
                 'categoryId' => (string) $category['id'],
-                'videos' => $this->homeCardRows($this->nativeVodRows(
+                'videos' => $this->mapContentCardRows($this->nativeVodRows(
                     (string) $category['id'],
                     6,
                     'time',
                     $year,
                     $cacheSeconds,
-                    $this->homeCardFields(),
+                    $this->contentCardFields(false),
                     'category-' . (string) $category['id']
-                )),
+                ), $typeList, false),
             ];
         }
 
@@ -243,6 +244,41 @@ class ContentService
         return $content;
     }
 
+    public function topics($topicId = 0)
+    {
+        if (!class_exists(SeriesTopics::class)) {
+            throw new ApiException(503, '系列专题服务不可用');
+        }
+        $series = $topicId ? [SeriesTopics::detail($topicId)] : SeriesTopics::catalog();
+        return [
+            'siteName' => $this->siteName(),
+            'topics' => $this->mapSeries($series, $topicId ? $this->typeList() : null),
+        ];
+    }
+
+    private function mapSeries($series, $typeList)
+    {
+        $topics = [];
+        foreach ($series as $topic) {
+            if (empty($topic['videos'])) {
+                continue;
+            }
+            $item = [
+                'id' => (string) $topic['topic_id'],
+                'title' => self::nonEmptyText($topic['topic_name'], '未命名专题'),
+            ];
+            if ($typeList === null) {
+                $item['poster'] = self::imageUrl($topic['topic_pic'], $this->fallbackImage());
+                $item['count'] = count($topic['videos']);
+            } else {
+                $item['blurb'] = self::plainText($topic['topic_blurb'] ?? '', 200);
+                $item['videos'] = $this->mapContentCardRows($topic['videos'], $typeList, false);
+            }
+            $topics[] = $item;
+        }
+        return $topics;
+    }
+
     public function detail($vodId, $compact = false)
     {
         $compact = (bool) $compact;
@@ -279,11 +315,15 @@ class ContentService
         if ($compact) {
             unset($responseVideo['typeId'], $responseVideo['letter'], $responseVideo['version']);
         }
-        return [
+        $result = [
             'siteName' => $this->siteName(),
             'video' => $responseVideo,
             'related' => $related,
         ];
+        if ($compact && class_exists(SeriesTopics::class)) {
+            $result['series'] = $this->mapSeries(SeriesTopics::forVideo($vodId), $typeList);
+        }
+        return $result;
     }
 
     public function playback($vodId, $sourceId, $episodeId)
@@ -635,7 +675,7 @@ class ContentService
             'typeId' => (string) $category['id'],
             'typeName' => $category['name'],
             'title' => self::nonEmptyText(isset($row['vod_name']) ? $row['vod_name'] : '', '未命名影片'),
-            'remark' => self::nonEmptyText(isset($row['vod_remarks']) ? $row['vod_remarks'] : '', '已收录'),
+            'remark' => trim((string) ($row['vod_remarks'] ?? '')),
             'actor' => trim((string) (isset($row['vod_actor']) ? $row['vod_actor'] : '')),
             'director' => trim((string) (isset($row['vod_director']) ? $row['vod_director'] : '')),
             'year' => self::nonEmptyText(isset($row['vod_year']) ? $row['vod_year'] : '', '未知'),
@@ -660,18 +700,9 @@ class ContentService
 
     public static function mapContentCardRow(array $row, array $typeList, $fallbackImage, $search = false)
     {
-        $card = [
-            'id' => (string) intval(isset($row['vod_id']) ? $row['vod_id'] : 0),
-            'title' => self::nonEmptyText(isset($row['vod_name']) ? $row['vod_name'] : '', '未命名影片'),
-            'remark' => self::nonEmptyText(isset($row['vod_remarks']) ? $row['vod_remarks'] : '', '已收录'),
-            'year' => self::nonEmptyText(isset($row['vod_year']) ? $row['vod_year'] : '', '未知'),
-            'class' => self::nonEmptyText(isset($row['vod_class']) ? $row['vod_class'] : '', '其他'),
-            'score' => max(0, floatval(isset($row['vod_score']) ? $row['vod_score'] : 0)),
-            'poster' => self::imageUrl(isset($row['vod_pic']) ? $row['vod_pic'] : '', $fallbackImage),
-        ];
+        $card = self::mapHomeCardRow($row, $fallbackImage);
+        $card['typeName'] = self::nonEmptyText($typeList[$row['type_id'] ?? 0]['type_name'] ?? '', $card['class']);
         if ($search) {
-            $category = self::resolveCategory(isset($row['type_id']) ? $row['type_id'] : 0, $typeList);
-            $card['typeName'] = $category['name'];
             $card['actor'] = trim((string) (isset($row['vod_actor']) ? $row['vod_actor'] : ''));
             $card['summary'] = self::plainText(isset($row['vod_blurb']) ? $row['vod_blurb'] : '', 200);
         }
@@ -750,8 +781,8 @@ class ContentService
         return [
             'id' => (string) intval(isset($row['vod_id']) ? $row['vod_id'] : 0),
             'title' => self::nonEmptyText(isset($row['vod_name']) ? $row['vod_name'] : '', '未命名影片'),
-            'remark' => self::nonEmptyText(isset($row['vod_remarks']) ? $row['vod_remarks'] : '', '已收录'),
-            'year' => self::nonEmptyText(isset($row['vod_year']) ? $row['vod_year'] : '', '未知'),
+            'remark' => trim((string) ($row['vod_remarks'] ?? '')),
+            'year' => trim((string) ($row['vod_year'] ?? '')),
             'class' => self::nonEmptyText(isset($row['vod_class']) ? $row['vod_class'] : '', '其他'),
             'score' => max(0, floatval(isset($row['vod_score']) ? $row['vod_score'] : 0)),
             'poster' => self::imageUrl(isset($row['vod_pic']) ? $row['vod_pic'] : '', $fallbackImage),
@@ -773,8 +804,9 @@ class ContentService
             'year' => self::nonEmptyText(isset($row['vod_year']) ? $row['vod_year'] : '', '未知'),
             'class' => self::nonEmptyText(isset($row['vod_class']) ? $row['vod_class'] : '', '其他'),
             'backdrop' => self::imageUrl(isset($row['vod_pic_slide']) ? $row['vod_pic_slide'] : '', $poster),
+            'layout' => empty($row['vod_pic_slide']) ? 'poster' : 'backdrop',
             'duration' => self::nonEmptyText(isset($row['vod_duration']) ? $row['vod_duration'] : '', '未知时长'),
-            'version' => self::nonEmptyText(isset($row['vod_version']) ? $row['vod_version'] : '', '正片'),
+            'version' => self::nonEmptyText($row['vod_version'] ?? '', trim((string) ($row['vod_remarks'] ?? ''))),
             'summary' => self::plainText(!empty($row['vod_blurb']) ? $row['vod_blurb'] : (isset($row['vod_content']) ? $row['vod_content'] : ''), 500),
             'episodes' => [$episode],
         ];
@@ -1035,16 +1067,12 @@ class ContentService
             'vod_class',
             'vod_score',
             'vod_pic',
+            'type_id',
         ];
         if ($search) {
-            $fields = array_merge($fields, ['type_id', 'vod_actor', 'vod_blurb']);
+            $fields = array_merge($fields, ['vod_actor', 'vod_blurb']);
         }
         return implode(',', $fields);
-    }
-
-    private function homeCardFields()
-    {
-        return 'vod_id,vod_name,vod_remarks,vod_year,vod_class,vod_score,vod_pic';
     }
 
     private function homeHeroFields()
@@ -1058,6 +1086,7 @@ class ContentService
             'vod_pic_slide',
             'vod_duration',
             'vod_version',
+            'vod_remarks',
             'vod_blurb',
             'vod_content',
             'vod_play_from',
@@ -1281,18 +1310,6 @@ class ContentService
             }
             if (count($videos) >= 5) {
                 break;
-            }
-        }
-        return $videos;
-    }
-
-    private function homeCardRows($rows)
-    {
-        $videos = [];
-        foreach ($this->rows($rows) as $row) {
-            $video = self::mapHomeCardRow($row, $this->fallbackImage());
-            if ($video['id'] !== '0') {
-                $videos[] = $video;
             }
         }
         return $videos;

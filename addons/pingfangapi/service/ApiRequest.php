@@ -65,6 +65,7 @@ class ApiRequest
             'home_v2' => 'GET',
             'navigation' => 'GET',
             'content' => 'GET',
+            'topics' => 'GET',
             'detail' => 'GET',
             'access' => 'GET',
             'downloads' => 'GET',
@@ -254,6 +255,11 @@ class ApiRequest
                 $this->account->guardRateLimit('search');
             }
             return self::success($this->content->contentPage($contentQuery), '内容加载成功');
+        }
+        if ($action === 'topics') {
+            $this->assertQueryKeys($query, ['action', 'topic_id']);
+            $topicId = isset($query['topic_id']) ? $this->identifier($query['topic_id'], 'topic_id') : 0;
+            return self::success($this->content->topics($topicId), '专题加载成功');
         }
         if ($action === 'detail') {
             $this->assertQueryKeys($query, ['action', 'vod_id', 'compact']);

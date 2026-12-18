@@ -6,6 +6,9 @@ describe("local migration route policy", () => {
   it.each([
     ["/index.php/vod/show.html?area=大陆&by=hits&page=2", "/videos?area=%E5%A4%A7%E9%99%86&page=2&sort=hot"],
     ["/index.php/label/categories.html", "/categories"],
+    ["/index.php/topic/index/page/1.html", "/topics"],
+    ["/index.php/topic/index.html", "/topics"],
+    ["/index.php/topic/detail/id/42.html", "/topics/42"],
     ["/index.php/vod/type/id/42.html?year=2026", "/category/42?year=2026"],
     ["/index.php/vod/search/wd/云端.html?type=42&page=3", "/search?wd=%E4%BA%91%E7%AB%AF&page=3&typeId=42"],
     ["/index.php/vod/detail/id/1.html", "/vod/1"],
@@ -53,6 +56,8 @@ describe("local migration route policy", () => {
   it("leaves APIs, RSS candidates and the MacCMS player backend untouched", () => {
     expect(resolveMigrationRoute("/react-api.php?action=home")).toBeNull();
     expect(resolveMigrationRoute("/api.php/provide/vod")).toBeNull();
+    expect(resolveMigrationRoute("/topics/42")).toBeNull();
+    expect(resolveMigrationRoute("/index.php/topic/detail/id/42.html", "POST")).toBeNull();
     expect(resolveMigrationRoute("/index.php/vod/player/id/1.html")).toBeNull();
     expect(resolveMigrationRoute("/index.php/map/rss.html")).toBeNull();
     expect(resolveMigrationRoute("/index.php/rss/rss.html")).toBeNull();

@@ -3,6 +3,18 @@ import type { ImgHTMLAttributes, ReactNode } from "react";
 import { Link, useNavigate } from "../app/routing";
 import fallbackArtwork from "../assets/lazyload.webp";
 
+export function useMobileLayout() {
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const sync = () => setMobile(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  return mobile;
+}
+
 type ArtworkProps = ImgHTMLAttributes<HTMLImageElement> & {
   children?: ReactNode;
   containerClassName: string;
@@ -41,9 +53,9 @@ export function Artwork({ children, containerClassName, src, ...imageProps }: Ar
   );
 }
 
-export function PageHeader({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
+export function PageHeader({ eyebrow, title, description, compact }: { eyebrow: string; title: string; description: string; compact?: boolean }) {
   return (
-    <section className="wrap page-title">
+    <section className={compact ? "wrap page-title page-heading-compact" : "wrap page-title"}>
       <span className="eyebrow">{eyebrow}</span>
       <h1>{title}</h1>
       <p>{description}</p>
@@ -129,10 +141,13 @@ export function EmptyState({
   );
 }
 
+export function displayScore(score: number) {
+  return score >= 0.05 && score <= 10 ? score.toFixed(1) : null;
+}
+
 export function ScoreBadge({ score, className = "score-badge" }: { score: number; className?: string }) {
-  if (!(score > 0 && score <= 10)) return null;
-  const display = score.toFixed(1);
-  if (display === "0.0") return null;
+  const display = displayScore(score);
+  if (!display) return null;
   return (
     <span className={className} aria-label={`评分 ${display} 分`}>
       {display}
@@ -142,7 +157,7 @@ export function ScoreBadge({ score, className = "score-badge" }: { score: number
 
 export function VodCard({ video }: { video: VodCardItem }) {
   return (
-    <Link className="vod-card" to={`/vod/${video.id}`}>
+    <Link className="vod-card" title={video.title} aria-label={"查看" + video.title + "详情"} to={`/vod/${video.id}`}>
       <Artwork
         containerClassName="poster"
         src={video.poster}
@@ -158,8 +173,8 @@ export function VodCard({ video }: { video: VodCardItem }) {
       </Artwork>
       <strong>{video.title}</strong>
       <span className="card-meta">
+        {video.year && video.year !== "0" && <span>{video.year}</span>}
         <span>{video.typeName || video.class}</span>
-        <span>{video.year}</span>
       </span>
     </Link>
   );

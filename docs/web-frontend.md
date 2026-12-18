@@ -8,7 +8,7 @@
 
 ## 模块定位
 
-`apps/web/` 是独立的 Next.js 16 App Router 前台。它负责干净 URL、页面与交互状态、运行时数据校验、Artplayer/HLS 播放外壳、七套视觉主题和 staging 发布，不替代 MacCMS：
+`apps/web/` 是独立的 Next.js 16 App Router 前台。它负责干净 URL、页面与交互状态、运行时数据校验、Artplayer/HLS 播放外壳、八套视觉主题和 staging 发布，不替代 MacCMS：
 
 - MacCMS 继续拥有后台、内容与用户数据、原生 Session、权限规则和生产播放授权。
 - `addons/pingfangapi/` 是浏览器与 MacCMS 之间的同源 BFF；React 不直接连接数据库，也不直接调用任意 MacCMS OpenAPI。
@@ -63,11 +63,12 @@ flowchart LR
 
 ## 页面与路由面
 
-当前工作区有 34 个 `page.tsx`：
+当前工作区有 36 个 `page.tsx`：
 
 | 页面族     | 路由                                                                                       | 数量 |
 | ---------- | ------------------------------------------------------------------------------------------ | ---: |
 | 发现与目录 | `/`、`/videos`、`/categories`、`/category/[typeId]`、`/search`、`/rankings/yearly`         |    6 |
+| 系列专题   | `/topics`、`/topics/[topicId]`                                                               |    2 |
 | 内容与播放 | `/vod/[vodId]` 下的详情、确认、密码、下载、剧情和不可用状态，以及 `/watch/**`、`/trial/**` |   11 |
 | 账号与历史 | `/login`、`/account`、收藏、账号历史、设备、匿名 `/history`                                |    6 |
 | 互动与状态 | 评论、留言、报错、状态页                                                                   |    4 |
@@ -80,7 +81,7 @@ flowchart LR
 - `src/app/healthz/route.ts`：Next release 健康与版本响应。
 - 两个 `/api/native-playback-*` Route Handler：仅用于当前 staging 的原生媒体兼容桥。
 
-[React 模板迁移矩阵](react-template-migration-matrix.md) 中的“33 个 React 页面”是 86 个 MacCMS 模板的归属统计，不等同于当前文件系统的 34 个 `page.tsx`，两种口径不能混用。
+[React 模板迁移矩阵](react-template-migration-matrix.md) 中的“35 个 React 页面”是 86 个 MacCMS 模板的归属统计，不等同于当前文件系统的 36 个 `page.tsx`，两种口径不能混用。
 
 ## 渲染与首屏边界
 
@@ -100,7 +101,7 @@ flowchart LR
 
 构建检查不能代替运行时 SSR 验收。应另外请求 HTML 并去除脚本后确认首页片名与用户状态存在，检查浏览器没有重复 Session/home 请求，以及新访客只建立一个会话。当前边界：
 
-- 首页、片库、详情和公共导航已接入 SSR；其他页面业务数据仍有客户端请求。
+- 首页、片库、影片详情、专题列表、专题详情和公共导航已接入 SSR；其他页面业务数据仍有客户端请求。
 - 未匹配框架路由是真实 `404`；动态影片不存在或无权限目前是页面内 UI，页面 HTTP 状态仍可能是 `200`。
 - 当前明确不做 SEO；若商业范围改变，需要重新设计 metadata、真实状态码、canonical、站点地图和抓取策略。
 
@@ -193,15 +194,16 @@ MacCMS cache 可用且写入回读成功时，生产流票据由 32 字节随机
 
 ## 主题与游戏
 
-React `SiteHeader` 当前注册并管理七套主题：
+React `SiteHeader` 当前注册并管理八套主题：
 
 1. 液态影院。
-2. 极光夜幕。
-3. 海报画廊。
-4. 敦煌流光。
-5. 数码粒子。
-6. 像素蛙。
-7. 水墨映画。
+2. 沉浸黑。
+3. 极光夜幕。
+4. 海报画廊。
+5. 敦煌流光。
+6. 数码粒子。
+7. 像素蛙。
+8. 水墨映画。
 
 React 复用 `template/pingfangvideo/css/style.css`、品牌和游戏资源，但不加载旧主题 `app.js`。默认页面仅打包基础、页面和响应式 CSS；可选主题 CSS 按需从已有同源 `/template/pingfangvideo/css/` 加载，首帧恢复时设置 `blocking="render"`，切换时等待样式就绪再应用。主题选择器的色样留在基础包中。CSS 内容哈希进入资源 URL，Next 构建缓存指纹覆盖所有主题 CSS；后续发布必须同步与 Next 构建匹配的主题资源。主题恢复发生在首帧前，像素主题动效遵循 `prefers-reduced-motion`。当前界面打磨包括两行标题、海报加载/失败状态、评分与更新标签、榜单和水墨样式；已在 hydration 前加载成功的图片不会滞留加载提示。移动搜索与导航共用抽屉，打开后隔离背景焦点，关闭或切换桌面尺寸时恢复。
 

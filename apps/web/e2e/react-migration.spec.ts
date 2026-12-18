@@ -77,15 +77,18 @@ test("home, catalog, and detail content is visible before JavaScript", async ({ 
   try {
     const page = await context.newPage();
     await blockExternalResources(page);
-    for (const [path, selector] of [
-      ["/", ".hero-carousel .is-active .banner-copy strong"],
-      ["/videos", "#mainContent h1"],
-      ["/vod/1", ".detail-main h1"]
+    for (const [path, selector, title] of [
+      ["/", ".hero-carousel .is-active .banner-copy strong", "云端回声"],
+      ["/videos", "#mainContent h1", "影片库"],
+      ["/topics", "#mainContent h1", "系列专题"],
+      ["/topics/1", "#mainContent h1", "回声档案系列"],
+      ["/vod/1", ".detail-main h1", "云端回声"],
+      ["/vod/1", ".detail-related .vod-card strong", "午夜档案"]
     ]) {
       const response = await page.goto(path, { waitUntil: "domcontentloaded" });
       expect(response?.status()).toBe(200);
       await expect(page.locator(selector)).toBeVisible();
-      await expect(page.locator(selector)).toHaveText(path === "/videos" ? "影片库" : "云端回声");
+      await expect(page.locator(selector)).toHaveText(title);
     }
   } finally {
     await context.close();
@@ -102,6 +105,8 @@ test("old public URLs redirect once and retired outputs return HTTP 410", async 
   }
 
   for (const [path, target] of [
+    ["/index.php/topic/index/page/1.html", "/topics"],
+    ["/index.php/topic/detail/id/1.html", "/topics/1"],
     ["/index.php/label/games.html", "/games"],
     ["/index.php/label/game-2048.html", "/games/2048"],
     ["/index.php/label/game-blockrain.html", "/games/blockrain"],
@@ -144,8 +149,10 @@ test("clean content routes refresh and anonymous history stays in the browser", 
     ["/category/42", "电影"],
     ["/search?wd=云端", "云端"],
     ["/vod/1", "云端回声"],
-    ["/watch/1/1/101", "云端回声 - 正片"],
-    ["/trial/1/1/101", "云端回声 - 正片"],
+    ["/topics", "系列专题"],
+    ["/topics/1", "回声档案系列"],
+    ["/watch/1/1/101", "云端回声 正片"],
+    ["/trial/1/1/101", "云端回声 正片"],
     ["/history", "本地时间轴"]
   ];
 
@@ -177,6 +184,73 @@ test("clean content routes refresh and anonymous history stays in the browser", 
   await expect(page.getByRole("progressbar", { name: "云端回声观看进度 50%" })).toHaveAttribute("aria-valuenow", "50");
   await expect(page.getByText("剩余 10 分钟")).toBeVisible();
   expect(browserErrors).toEqual([]);
+});
+
+test("series links, mobile filters and episode selection follow the template", async ({ page }) => {
+  await blockExternalResources(page);
+  await page.goto("/categories");
+  await page.locator('.category-tile[href="/topics"]').click();
+  await expect(page.locator('.site-nav a[aria-current="page"]')).toHaveText("专题");
+  await page.getByRole("link", { name: "回声档案系列 可见 2 部" }).click();
+  await expect(page.locator(".vod-card strong")).toHaveText(["午夜档案", "云端回声"]);
+  await page.locator('.vod-card[href="/vod/1"]').click();
+  const series = page.getByRole("region", { name: "回声档案系列" });
+  await expect(series.locator(".vod-card")).toHaveCount(1);
+  await expect(series.locator(".vod-card")).toHaveAttribute("href", "/vod/4");
+  await series.getByRole("link", { name: "回声档案系列" }).click();
+  await expect(page).toHaveURL(/\/topics\/1$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: "展开导航" }).click();
+  await expect(page.locator('.mobile-drawer-links [aria-current="page"]')).toHaveText("专题");
+  await page.getByRole("link", { name: "专题", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "系列专题" })).toBeVisible();
+  await expectNoOverflow(page);
+  await page.goto("/videos");
+  await page.getByRole("button", { name: "筛选", exact: true }).click();
+  const filters = page.getByRole("dialog", { name: "筛选内容" });
+  await filters.getByText("更多筛选").click();
+  await filters.getByRole("link", { name: "Y", exact: true }).click();
+  await expect(page).toHaveURL(/letter=Y/);
+  await expect(filters).not.toBeVisible();
+  await page.getByRole("button", { name: "筛选", exact: true }).click();
+  await expect(filters.getByRole("link", { name: "Y", exact: true })).toHaveClass(/is-active/);
+  await page.keyboard.press("Escape");
+  await expect(filters).not.toBeVisible();
+  await page.goto("/watch/2/1/201");
+  await page.getByRole("button", { name: "选集", exact: true }).click();
+  const episodes = page.getByRole("dialog", { name: "播放选集" });
+  await expect(episodes.locator('[aria-current="page"]')).toHaveAttribute("href", "/watch/2/1/201");
+  await episodes.locator('a[href="/watch/2/1/202"]').click();
+  await expect(page).toHaveURL(/\/watch\/2\/1\/202$/);
+  await expect(episodes).not.toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test("immersive dark persists and carousel progress controls autoplay", async ({ page }) => {
+  await blockExternalResources(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "主题" }).click();
+  await page.getByRole("button", { name: "沉浸黑" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "immersive-dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "immersive-dark");
+  const ring = page.locator(".banner-countdown circle:last-child");
+  await expect(ring).toHaveCSS("animation-play-state", "running");
+  await expect(ring).toHaveCSS("animation-duration", "5.2s");
+  const current = page.locator(".hero-slide.is-active strong");
+  const first = await current.textContent();
+  await page.getByRole("button", { name: "暂停自动轮播" }).click();
+  await expect(ring).toHaveCSS("animation-play-state", "paused");
+  await page.getByRole("button", { name: "继续自动轮播" }).click();
+  await expect(ring).toHaveCSS("animation-play-state", "running");
+  await ring.evaluate((circle) => circle.getAnimations()[0].finish());
+  await expect(current).not.toHaveText(first!);
+  await page.getByRole("tablist", { name: "轮播分页" }).getByRole("tab").nth(1).press("Home");
+  await expect(current).toHaveText(first!);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.getByRole("button", { name: "自动轮播已关闭" })).toBeDisabled();
+  await expect(ring).toHaveCount(0);
 });
 
 test("catalog filters, playback completion and system routes keep their behavior", async ({ page }) => {

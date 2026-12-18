@@ -178,11 +178,12 @@ function react_api_home_card(array $video): array
     return [
         'id' => (string) $video['id'],
         'title' => (string) $video['title'],
-        'remark' => (string) ($video['remark'] ?? '已收录'),
-        'year' => (string) ($video['year'] ?? '未知'),
+        'remark' => (string) ($video['remark'] ?? ''),
+        'year' => (string) ($video['year'] ?? ''),
         'class' => (string) ($video['class'] ?? '其他'),
         'score' => (float) ($video['score'] ?? 0),
         'poster' => (string) ($video['poster'] ?? ''),
+        'typeName' => (string) ($video['category'] ?? '其他'),
     ];
 }
 
@@ -190,7 +191,6 @@ function react_api_content_card(array $video, bool $search = false): array
 {
     $card = react_api_home_card($video);
     if ($search) {
-        $card['typeName'] = (string) ($video['category'] ?? '其他');
         $card['actor'] = (string) ($video['actor'] ?? '');
         $card['summary'] = (string) ($video['summary'] ?? '');
     }
@@ -206,9 +206,10 @@ function react_api_home_hero(array $video): array
         'title' => $homeVideo['title'],
         'year' => $homeVideo['year'],
         'class' => $homeVideo['class'],
-        'backdrop' => $homeVideo['backdrop'],
+        'backdrop' => $homeVideo['backdrop'] ?: $homeVideo['poster'],
+        'layout' => $homeVideo['backdrop'] ? 'backdrop' : 'poster',
         'duration' => $homeVideo['duration'],
-        'version' => $homeVideo['version'],
+        'version' => $homeVideo['version'] ?: $homeVideo['remark'],
         'summary' => $homeVideo['summary'],
         'episodes' => $homeVideo['episodes'],
     ];
@@ -237,6 +238,7 @@ function react_api_home_v2_data(array $catalog, bool $compact = false): array
     $yearlyByHits = array_values(array_filter($byHits, static fn (array $video): bool => (string) ($video['year'] ?? '') === $year));
     $yearlyByLatest = array_values(array_filter($byLatest, static fn (array $video): bool => (string) ($video['year'] ?? '') === $year));
     $navigation = react_api_navigation_data($catalog);
+    $navigation['categories'] = array_values(array_filter($navigation['categories'], static fn (array $category) => in_array($category['id'], ['42', '47', '48', '57', '111'], true)));
 
     $hero = [];
     foreach ($byHits as $video) {
@@ -445,6 +447,35 @@ function react_api_content_data(array $catalog, array $query = []): array
     return $content;
 }
 
+function react_api_series(array $catalog, string $topicId = '', string $vodId = ''): array
+{
+    $videos = array_column($catalog['videos'], null, 'id');
+    $topics = [];
+    foreach ($catalog['topics'] as $topic) {
+        if ($topicId !== '' && (string) $topic['id'] !== $topicId) {
+            continue;
+        }
+        $members = array_intersect_key(array_flip($topic['videoIds']), $videos);
+        if ($vodId !== '' && !isset($members[$vodId])) {
+            continue;
+        }
+        unset($members[$vodId]);
+        if (!$members) {
+            continue;
+        }
+        $item = ['id' => (string) $topic['id'], 'title' => $topic['title']];
+        if ($topicId === '' && $vodId === '') {
+            $item['poster'] = $videos[array_key_first($members)]['poster'];
+            $item['count'] = count($members);
+        } else {
+            $item['blurb'] = $topic['blurb'];
+            $item['videos'] = array_map(static fn ($id) => react_api_content_card($videos[$id]), array_keys($members));
+        }
+        $topics[] = $item;
+    }
+    return $topics;
+}
+
 function react_api_detail_data(array $catalog, string $vodId, bool $compact = false): ?array
 {
     $video = react_api_find_video($catalog, $vodId);
@@ -470,11 +501,15 @@ function react_api_detail_data(array $catalog, string $vodId, bool $compact = fa
     if ($compact) {
         unset($detailVideo['typeId'], $detailVideo['letter'], $detailVideo['version']);
     }
-    return [
+    $detail = [
         'siteName' => (string) ($catalog['siteName'] ?? ''),
         'video' => $detailVideo,
         'related' => $related,
     ];
+    if ($compact) {
+        $detail['series'] = react_api_series($catalog, '', $vodId);
+    }
+    return $detail;
 }
 
 function react_api_find_video(array $catalog, string $vodId): ?array
@@ -1247,6 +1282,7 @@ function react_api_handle(array &$session, array $catalog, string $method, array
         'home_v2' => ['GET'],
         'navigation' => ['GET'],
         'content' => ['GET'],
+        'topics' => ['GET'],
         'detail' => ['GET'],
         'playback' => ['GET'],
         'session' => ['GET'],
@@ -1294,13 +1330,21 @@ function react_api_handle(array &$session, array $catalog, string $method, array
         if ($action === 'content') {
             return react_api_success(react_api_content_data($catalog, $query), '内容加载成功', 200, true);
         }
+        if ($action === 'topics') {
+            $topicId = isset($query['topic_id']) ? react_api_page_query_value($query, 'topic_id', 2147483647) : 0;
+            if ($topicId === null) {
+                return react_api_error(422, '专题编号无效');
+            }
+            $topics = react_api_series($catalog, $topicId ? (string) $topicId : '');
+            return react_api_success(['siteName' => $catalog['siteName'], 'topics' => $topics], '专题加载成功');
+        }
         if ($action === 'detail') {
             $vodId = react_api_identifier_value($query['vod_id'] ?? null);
             if ($vodId === null) {
                 return react_api_error(400, '缺少影片参数');
             }
             $detail = react_api_detail_data($catalog, $vodId, (string) ($query['compact'] ?? '0') === '1');
-            return $detail === null ? react_api_error(404, '影片不存在') : react_api_success($detail, '影片详情加载成功', 200, true);
+            return $detail === null ? react_api_error(404, '影片不存在') : react_api_success($detail, '影片详情加载成功');
         }
         if ($action === 'playback') {
             return react_api_playback($catalog, $query, $state);

@@ -24,8 +24,9 @@ const heroVideoSchema = z.object({
   year: z.string().min(1),
   class: z.string().min(1),
   backdrop: z.string().min(1),
+  layout: z.enum(["poster", "backdrop"]).optional(),
   duration: z.string().min(1),
-  version: z.string().min(1),
+  version: z.string(),
   summary: z.string(),
   episodes: z.array(episodeSchema).min(1)
 });
@@ -33,8 +34,9 @@ const heroVideoSchema = z.object({
 const cardVideoSchema = z.object({
   id: identifierSchema,
   title: z.string().min(1),
-  remark: z.string().min(1),
-  year: z.string().min(1),
+  remark: z.string(),
+  year: z.string(),
+  typeName: z.string().optional(),
   class: z.string().min(1),
   score: z.coerce.number().nonnegative(),
   poster: z.string().min(1)

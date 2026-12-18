@@ -3,7 +3,7 @@ import type { AccountSession } from "../api/account";
 import { createHomeApi } from "../api/home";
 import type { HomeData, HomeNavigation } from "../api/home";
 import { createContentApi } from "../api/content";
-import type { ContentData, ContentDetailData, ContentQuery } from "../api/content";
+import type { ContentData, ContentDetailData, ContentQuery, TopicsData } from "../api/content";
 import { catalogQuery } from "../api/catalogQuery";
 
 export const SESSION_BOOTSTRAP_HEADER = "x-pf-session-bootstrap";
@@ -15,6 +15,7 @@ export type PageBootstrap = {
   navigation?: HomeNavigation;
   content?: { request: ContentQuery; data: ContentData };
   detail?: { vodId: string; data: ContentDetailData };
+  topics?: { topicId?: string; data: TopicsData };
   updatedAt: number;
 };
 
@@ -102,6 +103,15 @@ export async function loadPageBootstrap(requestHeaders: Headers): Promise<PageBo
       loads.push(
         contentApi.getContent(request).then((data) => {
           result.content = { request, data };
+        })
+      );
+    }
+    const topics = /^\/topics(?:\/([^/]+))?\/?$/.exec(url.pathname);
+    if (topics) {
+      const topicId = topics[1];
+      loads.push(
+        contentApi.getTopics(topicId).then((data) => {
+          result.topics = { topicId, data };
         })
       );
     }

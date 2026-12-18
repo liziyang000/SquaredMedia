@@ -79,11 +79,12 @@ describe("VodCard", () => {
       </TestRoutingProvider>
     );
 
+    expect(screen.getByRole("link", { name: "查看测试影片详情" })).toHaveAttribute("href", "/vod/1");
     const poster = container.querySelector(".vod-card .poster");
     expect(poster?.querySelector(".quality-badge")).toHaveTextContent("更新至第9集");
     expect(poster?.querySelector(".score-badge")).toHaveTextContent("8.6");
     expect(container.querySelector(".vod-card > .score-badge")).not.toBeInTheDocument();
-    expect(Array.from(container.querySelectorAll(".card-meta span")).map((node) => node.textContent)).toEqual(["国产剧", "2026"]);
+    expect(Array.from(container.querySelectorAll(".card-meta span")).map((node) => node.textContent)).toEqual(["2026", "国产剧"]);
 
     fireEvent.error(screen.getByRole("img", { name: "测试影片" }));
     expect(poster).toHaveClass("is-image-missing");

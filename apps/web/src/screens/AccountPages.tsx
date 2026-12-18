@@ -6,6 +6,7 @@ import type { FormEvent, ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "../app/routing";
 
 import { useAccount } from "../app/AccountContext";
+import { LogoutButton } from "../components/LogoutButton";
 import { CaptchaField } from "../components/CaptchaField";
 import { Artwork, EmptyState, PageHeader, PageStatus, Pagination } from "../components/PagePrimitives";
 
@@ -182,6 +183,11 @@ export function LoginPage() {
           <span className="login-kicker">MEMBER LOGIN</span>
           <h1 id="reactLoginTitle">欢迎回来</h1>
           <p id="reactLoginSubtitle">登录账号以继续管理收藏、记录和登录设备</p>
+          {error && (
+            <div className="site-notice is-visible is-error" role="alert">
+              {error}
+            </div>
+          )}
         </div>
         <div className="login-fields" aria-describedby="reactLoginSubtitle">
           <div className="login-field">
@@ -240,7 +246,6 @@ export function LoginPage() {
           )}
         </div>
         {process.env.NODE_ENV !== "production" && <SuccessMessage message="本地验收账号：demo / demo123" />}
-        {error && <ErrorMessage message={error} />}
         <div className="login-options">
           <span>既有会员登录 · 同源会话与设备保护</span>
         </div>
@@ -254,25 +259,9 @@ export function LoginPage() {
 
 export function AccountPage() {
   const account = useAccount();
-  const navigate = useNavigate();
-  const [error, setError] = useState("");
-
   useEffect(() => {
     document.title = "用户中心 · 平方影视";
   }, []);
-
-  const logout = async () => {
-    setError("");
-    try {
-      await account.api.logout();
-      await account.adoptAnonymousSession();
-      await account.invalidateAccountData();
-      void navigate("/login", { replace: true });
-      void account.refreshSession();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "退出失败");
-    }
-  };
 
   return (
     <AccountGate>
@@ -296,10 +285,7 @@ export function AccountPage() {
           </Link>
         </section>
         <section className="wrap account-actions">
-          {error && <ErrorMessage message={error} />}
-          <button className="danger-btn" type="button" onClick={() => void logout()}>
-            退出登录
-          </button>
+          <LogoutButton className="danger-btn" />
         </section>
       </main>
     </AccountGate>

@@ -1040,7 +1040,8 @@ describe("React migration routes", () => {
   it("loads an authorized player for the clean watch route", async () => {
     const { container } = renderRoutes("/watch/1/1/101");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "云端回声 - 正片" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "云端回声 正片" })).toBeInTheDocument();
+    expect(container.querySelector(".player-episode-name")).toHaveTextContent("正片");
     expect(screen.getByRole("region", { name: "云端回声 正片 视频播放器" })).toBeInTheDocument();
     await waitFor(() => expect(container.querySelector("[data-maccms-player]")).toBeInTheDocument());
     expect(container.querySelector("iframe")).toBeNull();

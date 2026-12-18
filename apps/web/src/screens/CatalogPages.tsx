@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "../app/routing";
 
 import type { ContentData, ContentQuery, ContentSort } from "../api/content";
 import { catalogQuery, pageParam, stringParam } from "../api/catalogQuery";
 import { ContentBoundary } from "../components/ContentBoundary";
-import { Artwork, EmptyState, PageHeader, Pagination, VodCard } from "../components/PagePrimitives";
+import { Artwork, EmptyState, PageHeader, Pagination, useMobileLayout, VodCard } from "../components/PagePrimitives";
 
 const letterOptions = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0~9"];
 const sortOptions: Array<{ value: ContentSort; label: string }> = [
@@ -120,6 +120,43 @@ function SearchTypeRow({ content, params }: { content: ContentData; params: URLS
   );
 }
 
+function FilterPanel({ children, summary, search = false }: { children: ReactNode; summary: string; search?: boolean }) {
+  const mobile = useMobileLayout();
+  const drawer = useRef<HTMLDialogElement>(null);
+  if (!mobile)
+    return <section className={search ? "wrap filter-panel category-filter search-filter-panel" : "wrap filter-panel category-filter"}>{children}</section>;
+
+  return (
+    <section className="wrap filter-panel category-filter is-filter-drawer-ready">
+      <div className="filter-mobile-toolbar">
+        <button className="filter-mobile-trigger" type="button" aria-haspopup="dialog" onClick={() => drawer.current!.showModal()}>
+          筛选
+        </button>
+        <span className="filter-mobile-summary">{summary}</span>
+      </div>
+      <dialog
+        className="filter-drawer-sheet"
+        ref={drawer}
+        aria-label="筛选内容"
+        onClick={(event) => {
+          if (event.target === event.currentTarget || (event.target as Element).closest("a")) drawer.current!.close();
+        }}
+      >
+        <div className="filter-drawer-head">
+          <div>
+            <span>快速查找</span>
+            <h2>筛选内容</h2>
+          </div>
+          <button type="button" aria-label="关闭筛选" onClick={() => drawer.current!.close()}>
+            ×
+          </button>
+        </div>
+        <div className="filter-drawer-body">{children}</div>
+      </dialog>
+    </section>
+  );
+}
+
 function CatalogContent({ content, typeId, params }: { content: ContentData; typeId?: string; params: URLSearchParams }) {
   const category = content.categoryContext.current ?? undefined;
   const routeCategory = typeId ? category : undefined;
@@ -159,8 +196,8 @@ function CatalogContent({ content, typeId, params }: { content: ContentData; typ
 
   return (
     <main id="mainContent" tabIndex={-1}>
-      <PageHeader eyebrow="分类浏览" title={title} description={`按${sortLabel}排序，共 ${result.total} 部内容。`} />
-      <section className="wrap filter-panel category-filter">
+      <PageHeader compact eyebrow="分类浏览" title={title} description={`按${sortLabel}排序，共 ${result.total} 部内容。`} />
+      <FilterPanel summary={[category?.name || title, query.area, query.year, selectedClass, query.lang, query.letter, sortLabel].filter(Boolean).join(" · ")}>
         <div className="filter-row filter-search-row">
           <strong>搜索</strong>
           <form className="channel-search" action="/search" method="get" role="search">
@@ -210,29 +247,32 @@ function CatalogContent({ content, typeId, params }: { content: ContentData; typ
             options={classes.map((value) => ({ value, label: value }))}
           />
         )}
-        <FilterRow
-          label="语言"
-          name="lang"
-          active={query.lang ?? ""}
-          pathname={pathname}
-          params={params}
-          options={content.facets.langs.map((value) => ({ value, label: value }))}
-        />
-        <FilterRow
-          label="字母"
-          name="letter"
-          active={query.letter ?? ""}
-          pathname={pathname}
-          params={params}
-          options={letterOptions.map((value) => ({ value, label: value }))}
-        />
         <FilterRow label="排序" name="sort" active={query.sort ?? "latest"} pathname={pathname} params={params} options={sortOptions} includeAll={false} />
+        <details className="filter-advanced" open={Boolean(query.lang || query.letter)}>
+          <summary>更多筛选</summary>
+          <FilterRow
+            label="语言"
+            name="lang"
+            active={query.lang ?? ""}
+            pathname={pathname}
+            params={params}
+            options={content.facets.langs.map((value) => ({ value, label: value }))}
+          />
+          <FilterRow
+            label="字母"
+            name="letter"
+            active={query.letter ?? ""}
+            pathname={pathname}
+            params={params}
+            options={letterOptions.map((value) => ({ value, label: value }))}
+          />
+        </details>
         <div className="filter-actions">
           <Link className="filter-reset" to={pathname}>
             重置筛选
           </Link>
         </div>
-      </section>
+      </FilterPanel>
       <section className="wrap content-section">
         <div className={`vod-grid${result.items.length === 0 ? " is-empty" : ""}`}>
           {result.items.map((video) => (
@@ -275,6 +315,13 @@ export function CategoriesPage() {
           <main id="mainContent" tabIndex={-1}>
             <PageHeader eyebrow="视频" title="视频分类" description="从这里进入当前站点的全部视频分类。" />
             <section className="wrap category-index">
+              <Link className="category-tile" to="/topics">
+                <span className="category-main">
+                  <span>专题</span>
+                  <em>查看全部</em>
+                </span>
+                <span className="category-children card-meta">系列电影与多季剧集</span>
+              </Link>
               {categories.map((category) => {
                 return (
                   <article className="category-tile" key={category.id}>
@@ -336,7 +383,7 @@ export function SearchPage() {
               title={keyword || "请输入关键词"}
               description={keyword ? `找到 ${result.total} 条相关内容。` : "搜索词不能为空，请输入影片、演员或导演名称。"}
             />
-            <section className="wrap filter-panel category-filter search-filter-panel">
+            <FilterPanel search summary={selectedCategory?.name || "全部频道"}>
               <FilterRow
                 label="频道"
                 name="typeId"
@@ -346,7 +393,7 @@ export function SearchPage() {
                 options={content.categories.map((category) => ({ value: category.id, label: category.name }))}
               />
               {selectedCategory && <SearchTypeRow content={content} params={searchParams} />}
-            </section>
+            </FilterPanel>
             <section className="wrap content-section">
               {selectedCategory && (
                 <div className="section-head compact">
@@ -356,7 +403,7 @@ export function SearchPage() {
               )}
               <div className={`vod-list${result.items.length === 0 ? " is-empty" : ""}`}>
                 {result.items.map((video) => (
-                  <Link className="list-item" key={video.id} to={`/vod/${video.id}`}>
+                  <Link className="list-item" title={video.title} key={video.id} to={`/vod/${video.id}`}>
                     <Artwork containerClassName="poster" src={video.poster} alt={video.title} loading="lazy" />
                     <span>
                       <strong>{video.title}</strong>

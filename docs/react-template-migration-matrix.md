@@ -39,16 +39,16 @@
 
 | 最终归属              | 数量 | 说明                                                    |
 | --------------------- | ---: | ------------------------------------------------------- |
-| React 页面            |   33 | 首页、视频、既有会员账号、设备、评论、反馈、会员游戏和沉浸式页面。 |
+| React 页面            |   35 | 首页、视频、系列专题、既有会员账号、设备、评论、反馈、会员游戏和沉浸式页面。 |
 | React 共享组件        |   17 | 公共骨架、系统状态、列表片段、评分展示和用户 include。  |
 | MacCMS 后端直通或候选 |    5 | 1 个播放器内部页面；4 个仅在有消费者时保留的 RSS 输出。 |
-| `410` 退场            |   31 | 25 个无业务数据兜底、4 个 Sitemap 和 2 个账号流程页面。 |
+| `410` 退场            |   29 | 23 个无业务数据兜底、4 个 Sitemap 和 2 个账号流程页面。 |
 | 合计                  |   86 | 与当前目录文件数一致。                                  |
 
 ## 当前实现状态
 
 - 86 个模板或片段已经全部获得 React 页面、React 共享组件、MacCMS 后端直通候选或 `410` 退场归属；矩阵无遗漏。当前切流范围仅为 `www.ping2.my` staging，`www.ping2video.xyz` 主站保持原状。
-- Next.js Proxy 的代码和契约测试已覆盖已知旧公开 GET/HEAD 地址的单跳 `301`、参数保留，以及明确退场地址的真实 HTTP `410`。这些规则只用于迁移兼容，不实施 SEO；Sitemap、搜索引擎元数据和 SEO 切流均不在范围内。Nginx 模板现将两个数字形态旧播放地址、六个旧游戏地址和七夕旧地址的 GET/HEAD 交给 Next 迁移规则，其他方法仍交给 PHP；播放别名共享 1～2147483647 的参数上限，联机邀请只保留合法六位房间码。部署 smoke 会逐一核对这些地址及重定向目标。
+- Next.js Proxy 的代码和契约测试已覆盖已知旧公开 GET/HEAD 地址的单跳 `301`、参数保留，以及明确退场地址的真实 HTTP `410`。这些规则只用于迁移兼容，不实施 SEO；Sitemap、搜索引擎元数据和 SEO 切流均不在范围内。Nginx 模板现将两个数字形态旧播放地址、六个旧游戏地址、七夕旧地址和专题列表及详情旧地址的 GET/HEAD 交给 Next 迁移规则，其他方法仍交给 PHP；播放别名共享 1～2147483647 的参数上限，联机邀请只保留合法六位房间码。部署 smoke 会逐一核对这些地址及重定向目标。
 - App Router 的未匹配路由可进入框架级 `not-found`；但影片详情、下载、剧情等动态页面当前仍在客户端请求 API。API 404 只映射为 `MissingContentPage` UI，API 403 映射为现有权限 UI，尚未实现这些动态页面的真实服务端 HTTP 404/403 状态。
 - 匿名历史保存在经过结构和 URL 白名单校验的浏览器存储中。账号收藏和播放历史通过私有 session 接口以 24 条页码读取，DTO 用 `recordIds` 保留每条原生 `ulog_id`；全选只选择当前页，选择删除只按当前用户、日志类型和精确 `ulog_id` 删除，不按 `ulog_rid` 扩大到同一影片的其他记录，清空操作仍限制在当前用户对应的 type 2 或 type 4 范围内。
 - 影片库、分类、搜索和年度榜已统一使用服务端 scope、父子分类上下文、真实 facets 与 24 条分页；详情保留线路名称/提示和评分顶踩计数，并通过同源 `pingfangdevice/sourceQuality` 自动检测指定集、显示唯一推荐线路且把主播放入口指向推荐来源。播放器在启动超时、持续缓冲、致命 HLS 或原生视频错误时只向尚未尝试且同集可映射的下一条线路切换，并在当前标签页恢复进度；无候选时保留手动选线。下载与剧情分别读取原生 `vod_down_*` 和 `vod_plot_*`。下载 API 的 404/403 分别显示影片不存在/下载权限状态，剧情 API 的 404/403 分别显示影片不存在/详情权限状态；两者都是客户端 UI 分流。
@@ -64,6 +64,13 @@
 | 模板                                           | 原职责 / 旧路由                                     | 最终归属   | 新路由或承载组件 | 关键数据 / 交互                                                                                                                                                                                                                                                                                                 | 验收方式                                                                |
 | ---------------------------------------------- | --------------------------------------------------- | ---------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `template/pingfangvideo/html/index/index.html` | 站点首页；MacCMS action `index/index`，公开地址 `/` | React 页面 | `/`，`HomePage`  | `$maccms.site_name`、当日更新数、固定视频分类 42、47、48、57、111；热播和本年榜单所需 `vod_id`、`vod_name`、`vod_pic`、`vod_pic_slide`、`vod_year`、`vod_class`、`vod_duration`、`vod_version`、`vod_content`、`vod_remarks`、`vod_score`、`vod_hits`；轮播、分类标签、未完播记录的进度与剩余时间、主题、空态和图片回退；登录后账号历史为权威，游客使用本地历史 | `R1`；首页 API DTO 白名单对照；production build 不包含 fixture 或播放源 |
+
+### 系列专题
+
+| 模板 | 原职责 / 旧路由 | 最终归属 | 新路由或承载组件 | 关键数据 / 交互 | 验收方式 |
+| --- | --- | --- | --- | --- | --- |
+| `template/pingfangvideo/html/topic/index.html` | `/index.php/topic/index.html` | React 页面 | `/topics` | 使用原站提供的专题封面，显示可见数量，隐藏空专题 | `R1`，含旧分页地址 |
+| `template/pingfangvideo/html/topic/detail.html` | `/index.php/topic/detail/id/:id.html` | React 页面 | `/topics/:topicId` | 按专题关联顺序展示可见影片，影片详情推荐同系列其他影片 | `R1`，含无权限和空态 |
 
 ### 视频页面
 
@@ -167,8 +174,6 @@
 | `template/pingfangvideo/html/role/detail.html`    | 角色详情兜底；action `role/detail`                                              | `410` 退场          | 无                                   | 仅 `role_name`、`role_blurb`                                  | `X1`                                                                                  |
 | `template/pingfangvideo/html/role/index.html`     | 角色首页兜底；action `role/index`                                               | `410` 退场          | 无                                   | 无业务数据                                                    | `X1`                                                                                  |
 | `template/pingfangvideo/html/role/show.html`      | 角色筛选兜底；action `role/show`                                                | `410` 退场          | 无                                   | 不执行角色查询或筛选                                          | `X1`                                                                                  |
-| `template/pingfangvideo/html/topic/detail.html`   | 专题详情兜底；action `topic/detail`，默认 `/index.php/topic/detail/id/:id.html` | `410` 退场          | 无                                   | 仅 `topic_name`、`topic_blurb`，不输出专题内容                | `X1`；确认 rewrite `topicdetail-:id` 别名也覆盖                                       |
-| `template/pingfangvideo/html/topic/index.html`    | 专题首页兜底；action `topic/index`                                              | `410` 退场          | 无                                   | 无业务数据                                                    | `X1`；确认 rewrite `topic-:page` 和 `/topic` 别名也覆盖                               |
 | `template/pingfangvideo/html/website/detail.html` | 游戏或网址详情兜底；action `website/detail`                                     | `410` 退场          | 无                                   | 仅 `website_name`、`website_blurb`                            | `X1`                                                                                  |
 | `template/pingfangvideo/html/website/index.html`  | 游戏或网址首页兜底；action `website/index`                                      | `410` 退场          | 无                                   | 无业务数据                                                    | `X1`                                                                                  |
 | `template/pingfangvideo/html/website/search.html` | 游戏或网址搜索兜底；action `website/search`                                     | `410` 退场          | 无                                   | 不执行查询                                                    | `X1`                                                                                  |
@@ -209,14 +214,14 @@
 4. 完成既有会员登录、当前用户、收藏、账号播放记录和设备撤销，先证明同源 Cookie 与设备会话闭环；注册和找回密码页面按 GET/HEAD `410` 退场。
 5. 完成 React 播放外壳和下载页，同时保留并加固 `vod/player` 后端直通；用真实线路验证权限不可绕过。
 6. 完成评论、留言、报错和本地历史；用 JSON API 替换 `comment/ajax` 的 HTML 注入。
-7. 当前不实施 SEO；RSS、Sitemap 与 31 个退场项只保留本地 Proxy 契约，不作为 staging Nginx 切流门槛。
+7. 当前不实施 SEO；RSS、Sitemap 与 29 个退场项只保留本地 Proxy 契约，不作为 staging Nginx 切流门槛。
 8. 完成干净 URL 直达刷新、PHP/API 优先级、静态资源缓存、候选端口健康检查、版本化发布和回滚验证。
 
 ## 矩阵完成门槛
 
 - 文件枚举脚本确认 86 个模板路径在本矩阵中各出现一次，没有遗漏或重复。
-- 33 个 React 页面模板均有路由及对应状态测试；涉及数据、权限或写操作的页面按契约补充成功、空、无权限、404、后端失败、安全与会话测试。
+- 35 个 React 页面模板均有路由及对应状态测试；涉及数据、权限或写操作的页面按契约补充成功、空、无权限、404、后端失败、安全与会话测试。
 - 17 个共享组件不再依赖 jQuery、`home.js` 或全局 `maccms` 对象；React 页面不加载旧 `app.js`。
 - `vod/player` 和保留的 RSS 端点不经过 SPA，且 Nginx 顺序不会让 `/api.php/**`、后台、上传和插件端点落入 React。
-- Next.js 直达的 31 个退场项返回 `410`；其中 `/register`、`/forgot-password` 及对应旧 GET 页面地址必须覆盖 GET/HEAD。staging 中仍由 MacCMS 接管的其他 `/index.php/**` 不纳入该断言。未匹配路由不得统一跳首页；动态内容不存在当前仅有客户端 404 UI，若上线门槛要求真实 HTTP 404，仍需单独完成服务端数据判定。
+- Next.js 直达的 29 个退场项返回 `410`；其中 `/register`、`/forgot-password` 及对应旧 GET 页面地址必须覆盖 GET/HEAD。staging 中仍由 MacCMS 接管的其他 `/index.php/**` 不纳入该断言。未匹配路由不得统一跳首页；动态内容不存在当前仅有客户端 404 UI，若上线门槛要求真实 HTTP 404，仍需单独完成服务端数据判定。
 - 完成全仓门禁：`npm test`、`npm run lint`、`npm run lint:template`、`npm run verify:compat`、`npm run verify:preview`、React lint、类型检查、测试、Playwright E2E 和生产构建。

@@ -115,6 +115,29 @@ if (!function_exists('mac_get_popedom_filter')) {
     }
 }
 
+final class PingfangApiSeriesTopics
+{
+    public static function catalog()
+    {
+        return [self::detail(31)];
+    }
+
+    public static function detail($topicId)
+    {
+        if ($topicId !== 31) {
+            return null;
+        }
+        return [
+            'topic_id' => 31, 'topic_name' => '试播', 'topic_blurb' => '简介', 'topic_pic' => '/visible.jpg',
+            'topic_rel_vod' => '3,9,1',
+            'videos' => [
+                ['vod_id' => 3, 'type_id' => 42, 'vod_pic' => '/visible.jpg', 'vod_play_url' => 'private'],
+                ['vod_id' => 1, 'type_id' => 42, 'vod_pwd' => 'secret'],
+            ],
+        ];
+    }
+}
+
 final class PingfangApiFakeContent extends ContentService
 {
     public array $episodeChecks = [];
@@ -209,6 +232,7 @@ final class PingfangApiFakeContent extends ContentService
             'class' => $video['class'],
             'score' => $video['score'],
             'poster' => $video['poster'],
+            'typeName' => $video['typeName'],
         ];
 
         $home = [
@@ -254,9 +278,10 @@ final class PingfangApiFakeContent extends ContentService
                 'class' => '剧情',
                 'score' => 8.5,
                 'poster' => '/upload/poster.jpg',
+                'typeName' => '电影',
             ];
             if (array_key_exists('keyword', $query)) {
-                $video += ['typeName' => '电影', 'actor' => '', 'summary' => '简介'];
+                $video += ['actor' => '', 'summary' => '简介'];
             }
             return [
                 'siteName' => '平方影视',
@@ -309,6 +334,7 @@ final class PingfangApiFakeContent extends ContentService
                 'class' => '剧情',
                 'score' => 8.1,
                 'poster' => '/upload/related.jpg',
+                'typeName' => '电影',
             ];
         }
         return ['siteName' => '平方影视', 'video' => $video, 'related' => $related];
@@ -760,7 +786,7 @@ $assertSame(
 $assertSame(1, count($homeV2['hero']), 'Home v2 must keep the hero bounded.');
 $assertSame(1, count($homeV2['ranking']), 'Home v2 must keep the ranking bounded.');
 $assertSame(1, count($homeV2['latest']), 'Home v2 must keep the latest shelf bounded.');
-$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster'], array_keys($homeV2['ranking'][0]), 'Home cards must use the compact field whitelist.');
+$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster', 'typeName'], array_keys($homeV2['ranking'][0]), 'Home cards must use the compact field whitelist.');
 $assertNoKeys($homeV2, ['url', 'src', 'vod_play_url', 'token']);
 
 $compactHomeV2 = $assertEnvelope($request('GET', 'home_v2', [], ['compact' => '1']), 200, 'Compact home v2');
@@ -809,7 +835,7 @@ $assertSame(
     array_keys($compactCatalog),
     'Compact content must omit unused summary and page-size metadata.'
 );
-$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster'], array_keys($compactCatalog['videos'][0]), 'Compact catalog cards must use the VodCard whitelist.');
+$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster', 'typeName'], array_keys($compactCatalog['videos'][0]), 'Compact catalog cards must use the VodCard whitelist.');
 $assertSame(['id', 'name', 'total'], array_keys($compactCatalog['categories'][0]), 'Category totals must be returned only when explicitly requested.');
 $assertSame(['areas', 'years', 'langs', 'classes'], array_keys($compactCatalog['facets']), 'Compact content must return every native filter family.');
 $assertSame([
@@ -837,6 +863,23 @@ $assertSame(['siteName', 'categories', 'hero', 'latest'], array_keys($cinemaHome
 $assertEnvelope($request('GET', 'home_v2', [], ['view' => 'cinema']), 422, 'Cinema home requires compact mode');
 $assertEnvelope($request('GET', 'home_v2', [], ['compact' => '1', 'view' => 'unknown']), 422, 'Unknown home view');
 
+$assertEnvelope($request('GET', 'topics'), 503, 'Missing native series extension');
+class_alias(PingfangApiSeriesTopics::class, 'app\common\util\SeriesTopics');
+$GLOBALS['pingfangApiModels']['Type'] = new PingfangApiFakeTypeModel();
+$topicResponse = $request('GET', 'topics');
+$series = $assertEnvelope($topicResponse, 200, 'Series catalog');
+$assertSame('private, no-store', $topicResponse['headers']['Cache-Control'], 'Visible topics depend on the session.');
+$assertSame(2, $series['topics'][0]['count'], 'Use only native visible members for the count.');
+$assertSame('/visible.jpg', $series['topics'][0]['poster'], 'Use the native filtered poster.');
+$assertNoKeys($series, ['videos', 'topic_rel_vod', 'vod_play_url']);
+$topic = $assertEnvelope($request('GET', 'topics', [], ['topic_id' => '31']), 200, 'Series detail');
+$assertSame(['3', '1'], array_column($topic['topics'][0]['videos'], 'id'), 'Preserve visible member order.');
+$assertNoKeys($topic, ['topic_rel_vod', 'vod_pwd', 'vod_play_url']);
+$assertSame([], $assertEnvelope($request('GET', 'topics', [], ['topic_id' => '9']), 200, 'Unavailable series')['topics'], 'Do not infer restricted members.');
+$assertEnvelope($request('GET', 'topics', [], ['topic_id' => '0']), 422, 'Invalid series ID');
+$assertEnvelope($request('POST', 'topics'), 405, 'Read-only series');
+unset($GLOBALS['pingfangApiModels']);
+
 $detailResponse = $request('GET', 'detail', [], ['vod_id' => '7']);
 $detail = $assertEnvelope($detailResponse, 200, 'Detail');
 $assertSame('7', $detail['video']['id'], 'Detail must load one exact video.');
@@ -849,7 +892,7 @@ $assertSame(
     array_keys($compactDetail['video']),
     'Compact detail videos must omit fields not rendered by any React detail view.'
 );
-$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster'], array_keys($compactDetail['related'][0]), 'Compact related videos must use the card whitelist.');
+$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster', 'typeName'], array_keys($compactDetail['related'][0]), 'Compact related videos must use the card whitelist.');
 
 $access = $assertEnvelope($request('GET', 'access', [], [
     'vod_id' => '7',
@@ -1132,7 +1175,7 @@ $card = ContentService::mapContentCardRow(
     '/template/pingfangvideo/images/brand/lazyload.png'
 );
 $assertSame(
-    ['id', 'title', 'remark', 'year', 'class', 'score', 'poster'],
+    ['id', 'title', 'remark', 'year', 'class', 'score', 'poster', 'typeName'],
     array_keys($card),
     'Catalog cards must expose only fields rendered by VodCard.'
 );
@@ -1145,7 +1188,7 @@ $searchCard = ContentService::mapContentCardRow(
 $assertSame(
     ['id', 'title', 'remark', 'year', 'class', 'score', 'poster', 'typeName', 'actor', 'summary'],
     array_keys($searchCard),
-    'Search cards may add only the three fields rendered by search results.'
+    'Search cards may add only the two fields rendered by search results.'
 );
 $assert(!str_contains(json_encode($searchCard, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), '完整正文'), 'Search cards must not fall back to the full Vod content body.');
 
@@ -1170,7 +1213,7 @@ $homeHero = ContentService::mapHomeHeroRow(
     '/template/pingfangvideo/images/brand/lazyload.png'
 );
 $assertSame(
-    ['id', 'title', 'year', 'class', 'backdrop', 'duration', 'version', 'summary', 'episodes'],
+    ['id', 'title', 'year', 'class', 'backdrop', 'layout', 'duration', 'version', 'summary', 'episodes'],
     array_keys($homeHero),
     'Home hero items must use the compact hero whitelist.'
 );

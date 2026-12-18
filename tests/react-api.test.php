@@ -99,13 +99,25 @@ $assertSame(
 $assert(count($homeV2['hero']) <= 5, 'Home v2 hero must return at most five videos.');
 $assert(count($homeV2['ranking']) <= 5, 'Home v2 ranking must return at most five videos.');
 $assert(count($homeV2['latest']) <= 6, 'Home v2 latest shelf must return at most six videos.');
-$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster'], array_keys($homeV2['ranking'][0]), 'Home v2 cards must use the compact field whitelist.');
+$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster', 'typeName'], array_keys($homeV2['ranking'][0]), 'Home v2 cards must use the compact field whitelist.');
 $assertNoKeys($homeV2, ['actor', 'director', 'area', 'lang', 'letter', 'src', 'url', 'mimeType']);
 
 $compactHomeV2 = $assertEnvelope($request('GET', 'home_v2', [], ['compact' => '1']), 200, 'Compact home v2');
 $assertSame(['siteName', 'todayUpdated', 'categories', 'hero', 'ranking', 'latest', 'latestByCategory'], array_keys($compactHomeV2), 'Compact home v2 must omit unused search metadata.');
 $assertSame(['id', 'sourceId'], array_keys($compactHomeV2['hero'][0]['episodes'][0]), 'Compact home hero episodes must return navigation IDs only.');
 
+$topicResponse = $request('GET', 'topics');
+$series = $assertEnvelope($topicResponse, 200, 'Series topics');
+$assertSame('private, no-store', $topicResponse['headers']['Cache-Control'], 'Topics are scoped to the session.');
+$assertSame(2, $series['topics'][0]['count'], 'Series count reflects visible members.');
+$assertNoKeys($series, ['videos']);
+$topic = $assertEnvelope($request('GET', 'topics', [], ['topic_id' => '1']), 200, 'Series detail');
+$assertSame(['4', '1'], array_column($topic['topics'][0]['videos'], 'id'), 'Series must follow editorial order.');
+$member = $assertEnvelope($request('GET', 'detail', [], ['compact' => '1', 'vod_id' => '1']), 200, 'Series member');
+$assertSame(['4'], array_column($member['series'][0]['videos'], 'id'), 'Related series exclude the current video.');
+$assertNoKeys($series, ['videoIds', 'url', 'src', 'episodes', 'playSources']);
+$assertEnvelope($request('GET', 'topics', [], ['topic_id' => '0']), 422, 'Invalid series ID');
+$assertEnvelope($request('POST', 'topics'), 405, 'Read-only series');
 $contentResponse = $request('GET', 'content');
 $content = $assertEnvelope($contentResponse, 200, 'Content');
 $assertSame('public, max-age=30, stale-while-revalidate=60', $contentResponse['headers']['Cache-Control'], 'Content must be safely cacheable.');
@@ -132,7 +144,7 @@ $assertNoKeys($content, ['src', 'url', 'mimeType']);
 $compactContent = $assertEnvelope($request('GET', 'content', [], ['compact' => '1']), 200, 'Compact content');
 $assertSame(['siteName', 'categories', 'categoryContext', 'facets', 'videos', 'total', 'page', 'totalPages'], array_keys($compactContent), 'Compact content must omit unused summary and page-size metadata.');
 $assertSame(['id', 'name'], array_keys($compactContent['categories'][0]), 'Compact content must not calculate category totals unless requested.');
-$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster'], array_keys($compactContent['videos'][0]), 'Compact catalog cards must use the VodCard whitelist.');
+$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster', 'typeName'], array_keys($compactContent['videos'][0]), 'Compact catalog cards must use the VodCard whitelist.');
 $compactCategoryContent = $assertEnvelope($request('GET', 'content', [], ['compact' => '1', 'include_category_totals' => '1']), 200, 'Compact content with category totals');
 $assertSame(['id', 'name', 'total'], array_keys($compactCategoryContent['categories'][0]), 'Compact category totals must be opt-in.');
 $compactSearch = $assertEnvelope($request('GET', 'content', [], ['compact' => '1', 'keyword' => (string) $catalog['videos'][0]['title']]), 200, 'Compact search');
@@ -155,7 +167,7 @@ $assertSame(['siteName', 'video', 'related'], array_keys($detail), 'Detail must 
 $assertNoKeys($detail, ['src', 'url', 'mimeType']);
 $compactDetail = $assertEnvelope($request('GET', 'detail', [], ['vod_id' => $content['videos'][0]['id'], 'compact' => '1']), 200, 'Compact detail');
 $assertSame(['id', 'typeName', 'title', 'remark', 'actor', 'director', 'year', 'area', 'class', 'lang', 'hits', 'score', 'updated', 'poster', 'backdrop', 'duration', 'summary', 'episodes', 'playSources', 'scoreCount', 'likes', 'dislikes'], array_keys($compactDetail['video']), 'Compact detail videos must expose every rendered detail field.');
-$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster'], array_keys($compactDetail['related'][0]), 'Compact related videos must use the card whitelist.');
+$assertSame(['id', 'title', 'remark', 'year', 'class', 'score', 'poster', 'typeName'], array_keys($compactDetail['related'][0]), 'Compact related videos must use the card whitelist.');
 $assertEnvelope($request('GET', 'detail', [], ['vod_id' => '9999']), 404, 'Unknown detail');
 
 $episode = $content['videos'][0]['episodes'][0];

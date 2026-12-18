@@ -32,7 +32,7 @@ export const themeBootstrapScript = `(function () {
   };
   try {
     var theme = window.localStorage.getItem("pingfang_theme");
-    if (["blue-pink-purple", "poster-magazine", "dunhuang-caisson", "digital-particles", "pixel-frog", "ink-wash"].indexOf(theme) !== -1) {
+    if (["immersive-dark", "blue-pink-purple", "poster-magazine", "dunhuang-caisson", "digital-particles", "pixel-frog", "ink-wash"].indexOf(theme) !== -1) {
       document.documentElement.setAttribute("data-theme", theme);
       window.pingfangLoadThemeStyles(theme).catch(function () {});
     } else {

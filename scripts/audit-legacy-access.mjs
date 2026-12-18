@@ -31,7 +31,6 @@ const configurableTargetNames = new Set([
   "retiredActors",
   "retiredArticles",
   "retiredRoles",
-  "retiredTopics",
   "retiredWebsites",
   "retiredPlots",
   "retiredGamesAndComics",
@@ -349,9 +348,6 @@ function createMatchers(inventory) {
     },
     retiredRoles(url) {
       return /^\/roles(?:\/|$)/.test(url.pathname) || /^\/index\.php\/role\/(?:detail|index|show)(?:\/.*|\.html)?$/.test(url.pathname);
-    },
-    retiredTopics(url) {
-      return /^\/topics(?:\/|$)/.test(url.pathname) || /^\/index\.php\/topic\/(?:detail|index)(?:\/.*|\.html)?$/.test(url.pathname);
     },
     retiredWebsites(url) {
       return /^\/websites(?:\/|$)/.test(url.pathname) || /^\/index\.php\/website\/(?:detail|index|search|show|type)(?:\/.*|\.html)?$/.test(url.pathname);

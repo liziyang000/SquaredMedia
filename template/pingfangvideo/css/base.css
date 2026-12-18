@@ -269,6 +269,10 @@ main:focus {
   background: linear-gradient(135deg, #ff5a3d 0%, #f5bf4f 52%, #26d4af 100%);
 }
 
+.theme-option-swatch-immersive {
+  background: linear-gradient(135deg, #161823 0 46%, #252632 46% 66%, #fe2c55 66% 87%, #face15 87%);
+}
+
 .theme-option-swatch-aurora {
   background: linear-gradient(135deg, #38bdf8 0%, #f472b6 52%, #c084fc 100%);
 }
@@ -483,7 +487,7 @@ main:focus {
 }
 
 .mobile-drawer-links {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 18px;
 }
@@ -1866,6 +1870,21 @@ textarea:focus-visible,
   cursor: pointer;
   padding: 0;
   touch-action: manipulation;
+}
+
+.banner-countdown {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+
+.banner-autoplay-toggle:disabled .banner-countdown {
+  display: none;
 }
 
 .banner-autoplay-toggle > span {

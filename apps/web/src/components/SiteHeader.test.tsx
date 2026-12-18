@@ -58,6 +58,16 @@ describe("SiteHeader themes", () => {
     vi.unstubAllGlobals();
   });
 
+  it("restores immersive dark and includes series navigation on both layouts", async () => {
+    localStorage.setItem("pingfang_theme", "immersive-dark");
+    renderHeader();
+    await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "immersive-dark"));
+    expect(screen.getByRole("link", { name: "专题" })).toHaveAttribute("href", "/topics");
+    fireEvent.click(screen.getByRole("button", { name: "展开导航" }));
+    expect(screen.getAllByRole("link", { name: "专题" })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "沉浸黑" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("keeps the current theme when its requested stylesheet fails", async () => {
     renderHeader();
     await act(async () => {});
@@ -240,7 +250,7 @@ describe("SiteHeader themes", () => {
     expect(document.querySelector(".pixel-edge-particles")).not.toBeInTheDocument();
   });
 
-  it("removes the default theme state and clears the transition after 560ms", async () => {
+  it("removes the default theme state and clears the transition after 240ms", async () => {
     vi.useFakeTimers();
     const emitter = Object.assign(vi.fn(), { reset: vi.fn() });
     const create = vi.fn(() => emitter);
@@ -258,7 +268,7 @@ describe("SiteHeader themes", () => {
     expect(emitter.reset).toHaveBeenCalled();
     expect(document.documentElement).toHaveClass("theme-transitioning");
 
-    vi.advanceTimersByTime(559);
+    vi.advanceTimersByTime(239);
     expect(document.documentElement).toHaveClass("theme-transitioning");
     vi.advanceTimersByTime(1);
     expect(document.documentElement).not.toHaveClass("theme-transitioning");

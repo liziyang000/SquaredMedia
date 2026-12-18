@@ -2,6 +2,19 @@
 @import "../../../../template/pingfangvideo/css/style.css";
 @import "../../../../template/pingfangvideo/css/responsive.css";
 
+.react-home .banner-countdown circle:last-child {
+  animation: banner-progress 5.2s linear both;
+}
+
+@keyframes banner-progress {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 .theme-option-swatch-dunhuang {
   border-color: rgba(232, 217, 183, 0.5);
   background: conic-gradient(from 45deg, #2f6174 0 25%, #c89b4a 25% 50%, #a33f2c 50% 75%, #4a644d 75% 100%);
@@ -442,6 +455,47 @@ body {
 
 .react-app {
   min-height: 100vh;
+}
+
+.react-app :is(.user-dropdown, .mobile-drawer-user) button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 11px 14px;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.react-app :is(.user-dropdown, .mobile-drawer-user) button:is(:hover, :focus-visible) {
+  background: var(--panel-soft);
+  color: var(--text);
+}
+
+body:has(.react-app dialog[open]) {
+  overflow: hidden;
+}
+
+.react-app dialog:is(.filter-drawer-sheet, .is-episode-drawer-ready) {
+  top: auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  color: var(--text);
+}
+
+.react-app dialog:is(.filter-drawer-sheet, .is-episode-drawer-ready)::backdrop {
+  background: rgb(0 0 0 / 56%);
+}
+
+.react-app .filter-panel.is-filter-drawer-ready dialog.filter-drawer-sheet[open],
+.react-app dialog.is-episode-drawer-ready[open] {
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 0s;
 }
 
 .react-app .header-search,

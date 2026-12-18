@@ -3,9 +3,11 @@ import { Link, useLocation } from "../app/routing";
 
 import type { HomeCategory } from "../api";
 import type {} from "../themeBootstrap";
+import { LogoutButton } from "./LogoutButton";
 
 const themes = [
   { id: "default", label: "液态影院", swatch: "theme-option-swatch-default" },
+  { id: "immersive-dark", label: "沉浸黑", swatch: "theme-option-swatch-immersive" },
   { id: "blue-pink-purple", label: "极光夜幕", swatch: "theme-option-swatch-aurora" },
   { id: "poster-magazine", label: "海报画廊", swatch: "theme-option-swatch-poster" },
   { id: "dunhuang-caisson", label: "敦煌流光", swatch: "theme-option-swatch-dunhuang" },
@@ -27,7 +29,7 @@ type PixelConfettiWindow = Window &
   };
 
 const THEME_STORAGE_KEY = "pingfang_theme";
-const THEME_TRANSITION_MS = 560;
+const THEME_TRANSITION_MS = 240;
 const PIXEL_CONFETTI_SCRIPT_ID = "pixel-theme-confetti-script";
 const PIXEL_CONFETTI_SRC = "/template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4";
 let pixelConfettiLoadPromise: Promise<boolean> | null = null;
@@ -126,6 +128,23 @@ function ThemeOptions({ theme, onChange }: { theme: ThemeId; onChange: (theme: T
   ));
 }
 
+function AccountLinks({ onSelect }: { onSelect?: () => void }) {
+  return (
+    <>
+      <Link to="/account/favorites" onClick={onSelect}>
+        我的收藏
+      </Link>
+      <Link to="/account/history" onClick={onSelect}>
+        播放记录
+      </Link>
+      <Link to="/account/devices" onClick={onSelect}>
+        登录设备
+      </Link>
+      <LogoutButton onLogout={onSelect} />
+    </>
+  );
+}
+
 export function SiteHeader({ siteName, categories, userName }: { siteName: string; categories: HomeCategory[]; userName?: string }) {
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -152,6 +171,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
   const videosAreCurrent = ["/videos", "/categories", "/category/", "/search", "/vod/", "/watch/", "/trial/", "/rankings/"].some(
     (path) => location.pathname === path || location.pathname.startsWith(path)
   );
+  const topicsAreCurrent = location.pathname === "/topics" || location.pathname.startsWith("/topics/");
   const gamesAreCurrent = location.pathname === "/games" || location.pathname.startsWith("/games/");
 
   useEffect(() => {
@@ -356,7 +376,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
       return;
     }
     if (particleRevision !== pixelParticleRevisionRef.current) return;
-    scheduleThemeTransition();
+    if (!drawerOpen && window.scrollY === 0 && !prefersReducedMotion()) scheduleThemeTransition();
     resetPixelThemeParticles();
     applyThemeToDocument(nextTheme);
     persistTheme(nextTheme);
@@ -444,6 +464,9 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
             <Link to="/categories" aria-current={videosAreCurrent ? "page" : undefined}>
               视频
             </Link>
+            <Link to="/topics" aria-current={topicsAreCurrent ? "page" : undefined}>
+              专题
+            </Link>
             <Link to="/games" aria-current={gamesAreCurrent ? "page" : undefined}>
               游戏
             </Link>
@@ -480,6 +503,11 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
             >
               <span>{userName ? userName.slice(0, 1) : "登录"}</span>
             </Link>
+            {userName && (
+              <div className="user-dropdown">
+                <AccountLinks />
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -524,6 +552,9 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
               <Link to="/categories" aria-current={videosAreCurrent ? "page" : undefined} onClick={closeDrawer}>
                 视频
               </Link>
+              <Link to="/topics" aria-current={topicsAreCurrent ? "page" : undefined} onClick={closeDrawer}>
+                专题
+              </Link>
               <Link to="/games" aria-current={gamesAreCurrent ? "page" : undefined} onClick={closeDrawer}>
                 游戏
               </Link>
@@ -531,9 +562,18 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
             <div className="mobile-drawer-section mobile-drawer-account">
               <span>账号</span>
               <div className="mobile-drawer-user">
-                <Link className="mobile-drawer-login" to={userName ? "/account" : "/login"} onClick={closeDrawer}>
-                  {userName || "登录"}
-                </Link>
+                {userName ? (
+                  <>
+                    <Link to="/account" onClick={closeDrawer}>
+                      用户中心
+                    </Link>
+                    <AccountLinks onSelect={closeDrawer} />
+                  </>
+                ) : (
+                  <Link className="mobile-drawer-login" to="/login" onClick={closeDrawer}>
+                    登录
+                  </Link>
+                )}
               </div>
             </div>
             <div className="mobile-drawer-section mobile-theme-section">

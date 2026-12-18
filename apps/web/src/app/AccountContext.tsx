@@ -25,7 +25,7 @@ const AccountContext = createContext<AccountContextValue | null>(null);
 const accountEndpoint = process.env.NEXT_PUBLIC_API_BASE_URL || (process.env.NODE_ENV === "production" ? "" : "/react-api.php");
 const anonymousSession: AccountSession = { authenticated: false, csrfToken: "", user: null, requirements: defaultAccountRequirements };
 const sessionQueryKey = ["account", "session"] as const;
-const permissionScopedQueryKeys = [["home"], ["navigation"], ["content"], ["content-detail"], ["playback"]] as const;
+const permissionScopedQueryKeys = [["home"], ["navigation"], ["content"], ["topics"], ["content-detail"], ["playback"]] as const;
 
 function retryTransientSessionFailure(failureCount: number, error: Error) {
   return failureCount < 2 && error instanceof ApiError && (error.kind === "network" || error.kind === "timeout");

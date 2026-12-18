@@ -7,6 +7,7 @@ import { requestJson } from "../api/http";
 import { reportPlaybackQoe } from "../playbackQoe";
 import type { PlaybackQoeStatus } from "../playbackQoe";
 import styles from "./MacCmsPlayer.module.css";
+import "../styles/player-icons.css";
 
 const STARTUP_TIMEOUT_MS = 12_000;
 const STARTUP_HINT_GRACE_MS = 7_000;
@@ -619,7 +620,9 @@ export function MacCmsPlayer({ playback, resumePositionSeconds, transientResumeP
                     setStatus("正在切换备用线路…");
                     return;
                   }
-                  document.getElementById("episodeList")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  const episodes = document.getElementById("episodeList");
+                  if (episodes instanceof HTMLDialogElement) episodes.showModal();
+                  else episodes?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
               >
                 {onFallback ? "切换备用线路" : "查看线路"}

@@ -62,6 +62,14 @@ const contentCardSchema = z.object({
   summary: z.string().optional()
 });
 
+const topicTitleSchema = z.object({ id: identifierSchema, title: z.string().min(1) });
+const seriesSchema = topicTitleSchema.extend({ blurb: z.string(), videos: z.array(contentCardSchema).min(1) });
+const topicsSchema = z.object({
+  siteName: z.string().min(1),
+  topics: z.array(topicTitleSchema.extend({ poster: z.string(), count: z.number().int().positive() }))
+});
+const topicDetailSchema = z.object({ siteName: z.string().min(1), topics: z.array(seriesSchema).max(1) });
+
 const contentDataSchema = z.object({
   siteName: z.string().min(1),
   categories: z.array(categorySchema),
@@ -85,6 +93,7 @@ const contentDataSchema = z.object({
 const contentDetailSchema = z.object({
   siteName: z.string().min(1),
   video: contentVideoSchema,
+  series: z.array(seriesSchema).optional(),
   related: z.array(contentCardSchema)
 });
 
@@ -222,6 +231,7 @@ const playbackSchema = z
     }
   });
 
+export type TopicsData = z.infer<typeof topicsSchema> & { topic?: z.infer<typeof seriesSchema> };
 export type ContentCategory = z.infer<typeof categorySchema>;
 export type ContentEpisode = z.infer<typeof episodeSchema>;
 export type ContentVideo = z.infer<typeof contentVideoSchema>;
@@ -253,6 +263,7 @@ export type ContentQuery = {
 
 export type ContentApi = {
   getContent(query?: ContentQuery): Promise<ContentData>;
+  getTopics(topicId?: string): Promise<TopicsData>;
   getDetail(vodId: string | number): Promise<ContentDetailData>;
   getAccess(vodId: string | number, scope: ContentAccessScope, sourceId?: string | number, episodeId?: string | number): Promise<ContentAccessData>;
   getDownloads(vodId: string | number): Promise<DownloadsData>;
@@ -305,6 +316,13 @@ export function createContentApi({ endpoint = "", fetchImpl, timeoutMs }: Conten
         request.keyword === "" ? ["keyword"] : []
       );
       return parseEnvelopeData(payload, contentDataSchema, "内容加载失败").data;
+    },
+
+    async getTopics(topicId) {
+      const payload = await fetchEnvelope("topics", { topic_id: topicId });
+      if (!topicId) return parseEnvelopeData(payload, topicsSchema, "专题加载失败").data;
+      const { siteName, topics } = parseEnvelopeData(payload, topicDetailSchema, "专题加载失败").data;
+      return { siteName, topics: [], topic: topics[0] };
     },
 
     async getDetail(vodId) {

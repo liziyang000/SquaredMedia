@@ -258,6 +258,7 @@ JSON 字段会被拒绝，而不是被静默忽略。
 | `home`       | 否   | 无                                  | 兼容首页元数据、分类和最多 `home_limit` 个精简影片 |
 | `home_v2`    | 否   | 可选 `compact`                      | 当前首页轮播、年度榜、最新和频道区块               |
 | `navigation` | 否   | 无                                  | 站点名和当前用户组可见首页频道                     |
+| `topics`     | 否   | 可选 `topic_id`                      | 当前会话可见的系列专题和影片卡片                   |
 | `content`    | 否   | 筛选、搜索、排序、页码和精简选项    | 当前页影片、按需分类总数、剧情筛选和分页元数据     |
 | `detail`     | 否   | `vod_id`，可选 `compact`            | 单片完整详情、剧集标识和最多 6 条推荐              |
 | `access`     | 否   | 影片、访问范围及可选线路/剧集       | 不含敏感字段的访问状态与提示                       |
@@ -272,6 +273,14 @@ JSON 字段会被拒绝，而不是被静默忽略。
 
 “无需登录”只表示 action 可匿名调用。具体影片仍会经过当前用户组的分类、详情或
 播放权限判断，因此可能返回 403。
+
+`topics` 返回 `siteName` 和 `topics[]`，响应按当前会话隔离。
+
+- 不传 `topic_id` 时，使用 `SeriesTopics::catalog()` 返回的可见成员计算数量。列表仅包含 `id`、`title`、原站提供的封面 `poster` 和 `count`。
+- 传入正整数 `topic_id` 时，调用 `SeriesTopics::detail()`。可见专题返回 `id`、`title`、`blurb` 和按原站顺序排列的 `videos[]` 卡片。没有可见成员时返回空数组。
+- `detail&compact=1` 在通过详情权限校验后使用 `SeriesTopics::forVideo()` 返回 `series[]`，成员不含当前影片。
+
+原站的 `app\common\util\SeriesTopics` 负责过滤成员。未安装该扩展时，`topics` 返回 503，影片详情省略系列推荐。
 
 ### 5.2 POST action
 
@@ -341,6 +350,7 @@ curl -sS 'https://react.example.com/index.php/pingfangapi/index?action=home'
         "updated": "2026-07-22 10:00:00",
         "poster": "/upload/vod/example.jpg",
         "backdrop": "/upload/vod/example-slide.jpg",
+        "layout": "backdrop",
         "duration": "120分钟",
         "version": "高清",
         "summary": "影片简介",
@@ -411,7 +421,8 @@ GET /index.php/pingfangapi/index?action=home_v2&compact=1
         "year": "2026",
         "class": "剧情",
         "score": 8.5,
-        "poster": "/upload/vod/example.jpg"
+        "poster": "/upload/vod/example.jpg",
+        "typeName": "电影"
       }
     ],
     "latest": [],
@@ -435,7 +446,8 @@ MacCMS 默认值；迁移到新数据库时必须重新核对。
 
 `home_v2` 调用 MacCMS `Vod::listCacheData()`，并把完整的 MacCMS 查询参数传入，
 从而复用原生列表权限、排序和缓存行为。Hero 只查询展示、摘要和首集解析所需字段；
-普通卡片只查询 `id/title/remark/year/class/score/poster` 对应字段。两类字段投影使用
+轮播的 `layout` 根据是否有横幅图区分 `backdrop` 和 `poster`。
+普通卡片通过 `type_id` 读取分类名，返回 `id/title/remark/year/class/score/poster/typeName`。两类字段投影使用
 不同 `pageurl` 缓存命名空间；同时把当前用户组禁用的分类传入 `typenot`，并将权限
 摘要写入缓存键，避免不同字段或会员组共用 MacCMS 原生列表缓存。
 
@@ -578,7 +590,8 @@ MyISAM 普通文本索引不包含主键，覆盖索引须显式加入 `vod_id`�
         "year": "2026",
         "class": "剧情",
         "score": 8.5,
-        "poster": "/upload/vod/example.jpg"
+        "poster": "/upload/vod/example.jpg",
+        "typeName": "电影"
       }
     ],
     "total": 1000,
@@ -592,7 +605,6 @@ MyISAM 普通文本索引不包含主键，覆盖索引须显式加入 `vod_id`�
 
 ```json
 {
-  "typeName": "电影",
   "actor": "演员甲,演员乙",
   "summary": "最多 200 字的 vod_blurb"
 }
@@ -615,13 +627,13 @@ MyISAM 普通文本索引不包含主键，覆盖索引须显式加入 `vod_id`�
 使用新的缓存键。地区和语言使用字段等值匹配，逗号组合值不会拆成无法匹配的单项；
 剧情仍按标签拆分。无法作为合法查询参数的空值、超长值或带换行/制表符的值不会展示。
 
-精简目录先取当前页 `vod_id`，再只读取卡片需要的 7 个字段：
+精简目录先取当前页 `vod_id`，再只读取卡片需要的 8 个字段：
 
 ```text
-id, title, remark, year, class, score, poster
+id, title, remark, year, class, score, poster, typeName
 ```
 
-搜索结果才额外读取并返回 `typeName`、`actor`、`summary`；摘要只来自
+搜索结果额外返回 `actor` 和 `summary`。摘要只来自
 `vod_blurb`，不会为列表读取完整 `vod_content`。目录和搜索都不读取播放字段，
 也不返回空的 `episodes`。请求页超出实际总页数时，服务端返回最后一页；没有结果
 时 `totalPages=0`、`page=1`。
@@ -705,7 +717,8 @@ GET /index.php/pingfangapi/index?action=detail&vod_id=371745&compact=1
         "year": "2026",
         "class": "剧情",
         "score": 8.2,
-        "poster": "/upload/vod/related.jpg"
+        "poster": "/upload/vod/related.jpg",
+        "typeName": "电影"
       }
     ]
   }
@@ -720,7 +733,7 @@ GET /index.php/pingfangapi/index?action=detail&vod_id=371745&compact=1
 语义一致；目录搜索卡片仍使用独立的 `vod_blurb` 最多 200 字符规则。
 这里尚未执行 `popedom=3` 的最终播放授权，可播性仍以 `player` 结果为准。`compact=1`
 会从主影片中省略 React 未使用的 `typeId`、`letter`、`version`，并且相关推荐只
-读取并返回上述 7 字段卡片 DTO，不再携带空剧集、正文、演员、导演、
+读取并返回上述 8 字段卡片 DTO，不再携带空剧集、正文、演员、导演、
 背景图等详情字段。不传 `compact` 时保留旧版 related 形状。
 
 主要失败：缺少 `vod_id` 返回 400；ID 或 `compact` 格式错误返回 422；影片不存在
@@ -1861,13 +1874,13 @@ JSON 数值 `8.0` 会按整数 8 接受，但 `8.5`、字符串 `"8"`、0 和 11
 `compact=1` 的普通目录和 `detail.related` 只返回：
 
 ```text
-id, title, remark, year, class, score, poster
+id, title, remark, year, class, score, poster, typeName
 ```
 
 带 `keyword` 的搜索列表额外返回：
 
 ```text
-typeName, actor, summary
+actor, summary
 ```
 
 ### 10.3 剧集标识
@@ -1888,13 +1901,13 @@ typeName, actor, summary
 `ranking`、`latest` 和频道区块只包含：
 
 ```text
-id, title, remark, year, class, score, poster
+id, title, remark, year, class, score, poster, typeName
 ```
 
 轮播卡片包含：
 
 ```text
-id, title, year, class, backdrop, duration, version, summary, episodes
+id, title, year, class, backdrop, layout, duration, version, summary, episodes
 ```
 
 轮播的 `episodes` 只有第一条合法剧集标识；`compact=1` 时每项仅包含 `id` 和
@@ -1907,8 +1920,8 @@ id, title, year, class, backdrop, duration, version, summary, episodes
 | Action    | `compact=1`                                                                                                                     | `compact=0` 或省略                                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `home_v2` | 无 `hotSearch`；Hero 剧集仅 `id/sourceId`                                                                                       | 根节点增加 `hotSearch`；Hero 剧集增加 `no/name`                                                                        |
-| `content` | 根字段为 `siteName/categories/categoryContext/facets/videos/total/page/totalPages`；分类总数和四类 facets 按需；普通卡片 7 字段 | 增加 `todayUpdated/contentYear/hotSearch/pageSize`；分类恒有 `total`；facets 恒计算；影片使用完整 DTO 且 `episodes=[]` |
-| `detail`  | 主影片省略 `typeId/letter/version`；保留 `playSources`、互动计数；`related` 为 7 字段卡片                                       | 主影片增加这 3 个字段；`related` 使用完整影片 DTO，`episodes=[]`                                                       |
+| `content` | 根字段为 `siteName/categories/categoryContext/facets/videos/total/page/totalPages`；分类总数和四类 facets 按需；普通卡片 8 字段 | 增加 `todayUpdated/contentYear/hotSearch/pageSize`；分类恒有 `total`；facets 恒计算；影片使用完整 DTO 且 `episodes=[]` |
+| `detail`  | 主影片省略 `typeId/letter/version`；保留 `playSources`、互动计数；`related` 为 8 字段卡片                                       | 主影片增加这 3 个字段；`related` 使用完整影片 DTO，`episodes=[]`                                                       |
 
 兼容模式不是更完整的公开 API 版本，不应被新业务继续扩展。部署时 API 与新静态
 资源可以同时发布；缓存中的旧静态资源仍能在兼容模式下工作。
@@ -2044,7 +2057,7 @@ HTTP 的 `private, no-store`，避免带 MacCMS Session Cookie 的响应进入 C
 - 首页 Hero 和卡片分别向 `listCacheData()` 传字段白名单，并隔离原生缓存键。
 - `navigation` 不扫描影片表。
 - 目录先分页 ID，再按 ID 读取字段，保持稳定排序。
-- compact 目录读取 7 字段卡片；搜索只增加 3 个渲染字段。
+- compact 目录读取 8 字段卡片；搜索只增加 2 个渲染字段。
 - 目录和推荐不选择 `vod_play_*` 字段、不解析播放列表。
 - 普通 compact 目录从类型缓存返回分类名，不触发分类分组统计。
 - 地区、年份和语言选项将分类或全局扩展配置与当前权限、筛选条件下的可用数据取交集，并缓存结果；冷缓存仍需聚合查询。
@@ -2547,7 +2560,7 @@ npm run verify:release
 
 - `navigation` 和 `home_v2&compact=1` 的数量上限、频道 ID、年份区块和图片路径。
 - `content&compact=1` 的精简字段、按需分类总数/剧情、跨页去重、越界页、组合筛选和标题前缀搜索。
-- `detail&compact=1` 的完整主影片、7 字段推荐和权限结果。
+- `detail&compact=1` 的完整主影片、8 字段推荐和权限结果。
 - 真实普通会员的 session、验证码登录、收藏、历史、设备撤销和退出。
 - 匿名、普通会员、VIP、试看、付费、详情密码、播放密码和版权影片。
 - 评论审核、回复、黑名单、留言/报错、顶踩和评分限频。

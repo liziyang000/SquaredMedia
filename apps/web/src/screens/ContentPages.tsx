@@ -9,7 +9,7 @@ import { contentApi } from "../api/deferred";
 import type { ContentAccessData, ContentApi, ContentEpisode, DownloadsData, PlaybackDescriptor, PlotData } from "../api/content";
 import { ApiError } from "../api/http";
 import { useAccount } from "../app/AccountContext";
-import { EmptyState, PageHeader, PageStatus } from "../components/PagePrimitives";
+import { EmptyState, PageHeader, PageStatus, useMobileLayout } from "../components/PagePrimitives";
 import { upsertLocalHistory } from "../localHistory";
 import { consumeAlternatePlaybackResume, selectAutomaticFallback, storeAlternatePlaybackResume } from "../sourceQualityPreference";
 import { EpisodeSections, MissingContentPage, useDocumentTitle, watchHref } from "./ContentSections";
@@ -210,6 +210,9 @@ function AuthorizedPlayer({
   const video = { id: playback.vodId, title: playback.title, poster: playback.poster };
   const account = useAccount();
   const navigate = useNavigate();
+  const mobile = useMobileLayout();
+  const drawer = useRef<HTMLDialogElement>(null);
+  const episodes = <EpisodeSections vodId={video.id} groups={groups} activeSourceId={activeEpisode.sourceId} activeEpisodeId={activeEpisode.id} />;
   const [autoAdvance, setAutoAdvance] = useState(true);
   const savedCheckpointRef = useRef("");
   const checkpointAtRef = useRef(0);
@@ -292,7 +295,7 @@ function AuthorizedPlayer({
             <div>
               <span className="eyebrow">{isTrial ? "试看" : "正在播放"}</span>
               <h1>
-                {video.title} - {activeEpisode.name}
+                {video.title} <span className="player-episode-name">{activeEpisode.name}</span>
               </h1>
             </div>
             <Link className="ghost-btn" to={`/vod/${video.id}`}>
@@ -321,9 +324,15 @@ function AuthorizedPlayer({
                   上一集
                 </Link>
               )}
-              <a className="ghost-btn" href="#episodeList">
-                选集
-              </a>
+              {mobile ? (
+                <button className="ghost-btn" type="button" data-episode-drawer-toggle aria-haspopup="dialog" onClick={() => drawer.current!.showModal()}>
+                  选集
+                </button>
+              ) : (
+                <a className="ghost-btn" href="#episodeList" data-episode-drawer-toggle>
+                  选集
+                </a>
+              )}
               {nextEpisode && (
                 <Link className="ghost-btn player-step-link" rel="next" to={playbackHref(video.id, nextEpisode, isTrial)}>
                   下一集
@@ -343,9 +352,32 @@ function AuthorizedPlayer({
         </div>
       </section>
 
-      <section className="wrap content-section" id="episodeList" aria-label="播放选集">
-        <EpisodeSections vodId={video.id} groups={groups} activeSourceId={activeEpisode.sourceId} activeEpisodeId={activeEpisode.id} />
-      </section>
+      {mobile ? (
+        <dialog
+          className="wrap content-section player-episodes is-episode-drawer-ready"
+          ref={drawer}
+          id="episodeList"
+          aria-label="播放选集"
+          onClick={(event) => {
+            if (event.target === event.currentTarget || (event.target as Element).closest("a")) drawer.current!.close();
+          }}
+        >
+          <div className="episode-drawer-head">
+            <div>
+              <span>{video.title}</span>
+              <h2>播放选集</h2>
+            </div>
+            <button type="button" aria-label="关闭选集" data-episode-drawer-close onClick={() => drawer.current!.close()}>
+              ×
+            </button>
+          </div>
+          {episodes}
+        </dialog>
+      ) : (
+        <section className="wrap content-section player-episodes" id="episodeList" aria-label="播放选集">
+          {episodes}
+        </section>
+      )}
     </main>
   );
 }
@@ -452,6 +484,7 @@ function ChallengeContent({
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["content-detail", video.id] }),
+        queryClient.invalidateQueries({ queryKey: ["topics"] }),
         queryClient.invalidateQueries({ queryKey: ["access", video.id] }),
         queryClient.invalidateQueries({ queryKey: ["downloads", video.id] }),
         queryClient.invalidateQueries({ queryKey: ["playback", video.id] })

@@ -21,8 +21,7 @@ const channelDetails = new Map([
   ["42", { code: "FILM", description: "银幕精选" }],
   ["47", { code: "SERIES", description: "追剧现场" }],
   ["48", { code: "SHOW", description: "轻松时刻" }],
-  ["57", { code: "ANIME", description: "次元放映" }],
-  ["111", { code: "DOC", description: "真实记录" }]
+  ["57", { code: "ANIME", description: "次元放映" }]
 ]);
 
 function buildHomeView(data: HomeData) {
@@ -38,7 +37,7 @@ function buildHomeView(data: HomeData) {
   return {
     hero: data.hero,
     rank: data.ranking,
-    channels: data.categories.slice(0, 4),
+    channels: data.categories.filter((category) => channelDetails.has(category.id)),
     tabs
   };
 }
@@ -65,15 +64,38 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
-  useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setPaused(true);
-  }, []);
+  const carousel = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [touch, setTouch] = useState<{ clientX: number; clientY: number } | null>(null);
+  const count = videos.length;
+  const stopped = paused || reducedMotion;
+  const running = visible && !stopped && !hovered && !focused && !touch;
 
   useEffect(() => {
-    if (paused || videos.length < 2) return;
-    const interval = window.setInterval(() => setActiveIndex((index) => (index + 1) % videos.length), 6500);
-    return () => window.clearInterval(interval);
-  }, [paused, videos.length]);
+    if (count < 2) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncMotion = () => setReducedMotion(motion.matches);
+    let inView = false;
+    const syncVisibility = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncVisibility();
+    });
+    observer.observe(carousel.current!);
+    syncMotion();
+    motion.addEventListener("change", syncMotion);
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", syncMotion);
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
+  }, [count]);
+
+  const move = (step: number) => setActiveIndex((index) => (index + step + count) % count);
 
   if (videos.length === 0) {
     return (
@@ -87,7 +109,25 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
   }
 
   return (
-    <section className="hero-carousel" aria-label="首页热播轮播">
+    <section
+      ref={carousel}
+      data-carousel-hidden={count > 1 && !visible ? "" : undefined}
+      className="hero-carousel"
+      aria-label="首页热播轮播"
+      onPointerEnter={(event) => setHovered(event.pointerType === "mouse")}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={(event) => setFocused(event.target.matches(":focus-visible"))}
+      onBlur={() => setFocused(false)}
+      onTouchStart={(event) => setTouch(event.touches[0])}
+      onTouchCancel={() => setTouch(null)}
+      onTouchEnd={(event) => {
+        if (!touch) return;
+        const dx = event.changedTouches[0].clientX - touch.clientX;
+        const dy = event.changedTouches[0].clientY - touch.clientY;
+        if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.2) move(dx < 0 ? 1 : -1);
+        setTouch(null);
+      }}
+    >
       <div className="banner-track">
         {videos.map((video, index) => {
           const firstEpisode = video.episodes[0];
@@ -99,6 +139,7 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
             <article
               className={`hero-slide${index === activeIndex ? " is-active" : ""}${index === 0 ? " has-priority-image" : ""}`}
               key={video.id}
+              data-banner-layout={video.layout}
               style={bannerStyle}
               aria-hidden={index !== activeIndex}
               inert={index !== activeIndex}
@@ -126,7 +167,7 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
                     <i>{video.year}</i>
                     <i>{video.class}</i>
                     <i>{video.duration}</i>
-                    <i>{video.version}</i>
+                    {video.version && <i>{video.version}</i>}
                   </span>
                   <small>{video.summary}</small>
                 </span>
@@ -144,32 +185,75 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
         })}
       </div>
       <DunhuangCaisson />
-      <div className="banner-controls">
-        <button
-          className={`banner-autoplay-toggle${paused ? " is-paused" : ""}`}
-          type="button"
-          aria-pressed={paused}
-          aria-label={paused ? "继续自动轮播" : "暂停自动轮播"}
-          onClick={() => setPaused((value) => !value)}
-        >
-          <span aria-hidden="true" />
-        </button>
-        <div className="banner-dots" role="tablist" aria-label="轮播分页">
-          {videos.map((video, index) => (
-            <button
-              className={`banner-dot${index === activeIndex ? " is-active" : ""}`}
-              key={video.id}
-              type="button"
-              role="tab"
-              aria-label={`查看 ${video.title}`}
-              aria-selected={index === activeIndex}
-              onClick={() => setActiveIndex(index)}
-            />
-          ))}
+      {count > 1 && (
+        <div className="banner-controls">
+          <button
+            className={`banner-autoplay-toggle${stopped ? " is-paused" : ""}`}
+            type="button"
+            disabled={reducedMotion}
+            aria-pressed={stopped}
+            aria-label={reducedMotion ? "自动轮播已关闭" : paused ? "继续自动轮播" : "暂停自动轮播"}
+            onClick={() => {
+              setPaused(!paused);
+              setHovered(false);
+              setFocused(false);
+            }}
+          >
+            {!reducedMotion && (
+              <svg className="banner-countdown" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+                <circle cx="18" cy="18" r="16" opacity="0.22" />
+                <circle
+                  key={activeIndex}
+                  cx="18"
+                  cy="18"
+                  r="16"
+                  pathLength="1"
+                  strokeDasharray="1"
+                  style={{ animationPlayState: running ? "running" : "paused" }}
+                  onAnimationEnd={() => move(1)}
+                />
+              </svg>
+            )}
+            <span aria-hidden="true" />
+          </button>
+          <div className="banner-dots" role="tablist" aria-label="轮播分页">
+            {videos.map((video, index) => (
+              <button
+                className={`banner-dot${index === activeIndex ? " is-active" : ""}`}
+                key={video.id}
+                type="button"
+                role="tab"
+                aria-label={`查看 ${video.title}`}
+                aria-selected={index === activeIndex}
+                tabIndex={index === activeIndex ? 0 : -1}
+                onClick={() => setActiveIndex(index)}
+                onKeyDown={(event) => {
+                  const keys: Record<string, number> = {
+                    ArrowLeft: index - 1,
+                    ArrowUp: index - 1,
+                    ArrowRight: index + 1,
+                    ArrowDown: index + 1,
+                    Home: 0,
+                    End: count - 1
+                  };
+                  const target = keys[event.key];
+                  if (target === undefined) return;
+                  event.preventDefault();
+                  const next = (target + count) % count;
+                  setActiveIndex(next);
+                  (event.currentTarget.parentElement!.children[next] as HTMLButtonElement).focus();
+                }}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
+}
+
+function cardMeta(video: HomeCardVideo) {
+  return [video.year !== "0" && video.year, video.typeName || video.class].filter(Boolean).join(" · ");
 }
 
 function RankList({ videos }: { videos: HomeCardVideo[] }) {
@@ -186,15 +270,13 @@ function RankList({ videos }: { videos: HomeCardVideo[] }) {
       </div>
       <div className={`rank-list${videos.length === 0 ? " is-empty" : ""}`}>
         {videos.map((video, index) => (
-          <Link className="rank-item" key={video.id} to={`/vod/${video.id}`}>
+          <Link className="rank-item" title={video.title} aria-label={"查看" + video.title + "详情"} key={video.id} to={`/vod/${video.id}`}>
             <Artwork containerClassName="rank-thumb" src={video.poster} alt={video.title} width={112} height={84} loading="lazy" decoding="async" sizes="72px">
               <span className="rank-index">{index + 1}</span>
             </Artwork>
             <span className="rank-body">
               <strong>{video.title}</strong>
-              <em className="rank-meta">
-                {video.year} · {video.class}
-              </em>
+              <em className="rank-meta">{cardMeta(video)}</em>
             </span>
             <ScoreBadge className="rank-score" score={video.score} />
           </Link>
@@ -219,7 +301,7 @@ function GenreDock({ categories }: { categories: HomeCategory[] }) {
         <small>全站热度</small>
       </Link>
       {categories.map((category) => {
-        const detail = channelDetails.get(category.id) ?? { code: "TYPE", description: "频道精选" };
+        const detail = channelDetails.get(category.id)!;
         return (
           <Link className="genre-chip" data-channel={detail.code} key={category.id} to={`/category/${category.id}`}>
             <span>{category.name}</span>
@@ -344,7 +426,7 @@ function ContinueWatching({ items, historyHref }: { items: ContinueItem[]; histo
 
 function ShelfCard({ video }: { video: HomeCardVideo }) {
   return (
-    <Link className="home-shelf-card" to={`/vod/${video.id}`} title={video.title}>
+    <Link className="home-shelf-card" aria-label={"查看" + video.title + "详情"} to={`/vod/${video.id}`} title={video.title}>
       <Artwork
         containerClassName="home-shelf-poster"
         src={video.poster}
@@ -360,9 +442,7 @@ function ShelfCard({ video }: { video: HomeCardVideo }) {
       </Artwork>
       <span className="home-shelf-body">
         <strong>{video.title}</strong>
-        <small>
-          {video.year} · {video.class}
-        </small>
+        <small>{cardMeta(video)}</small>
       </span>
     </Link>
   );
@@ -503,7 +583,7 @@ export function HomePage({ api = homeApi }: { api?: Pick<HomeApi, "getHome"> }) 
         <h1 className="sr-only">{query.data.siteName}首页</h1>
         <section className="hero">
           <div className="wrap hero-grid">
-            <HeroCarousel todayUpdated={query.data.todayUpdated} videos={view.hero} />
+            <HeroCarousel key={view.hero.map((video) => video.id).join(",")} todayUpdated={query.data.todayUpdated} videos={view.hero} />
             <RankList videos={view.rank} />
           </div>
         </section>

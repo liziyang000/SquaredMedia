@@ -63,12 +63,12 @@ const contentCardSchema = z.object({
 });
 
 const topicTitleSchema = z.object({ id: identifierSchema, title: z.string().min(1) });
-const seriesSchema = topicTitleSchema.extend({ blurb: z.string(), videos: z.array(contentCardSchema).min(1) });
+const seriesSchema = topicTitleSchema.extend({ description: z.string().optional(), videos: z.array(contentCardSchema).min(1) });
 const topicsSchema = z.object({
   siteName: z.string().min(1),
-  topics: z.array(topicTitleSchema.extend({ poster: z.string(), count: z.number().int().positive() }))
+  topics: z.array(topicTitleSchema.extend({ poster: z.string(), total: z.number().int().positive() }))
 });
-const topicDetailSchema = z.object({ siteName: z.string().min(1), topics: z.array(seriesSchema).max(1) });
+const topicDetailSchema = z.object({ siteName: z.string().min(1), topic: seriesSchema });
 
 const contentDataSchema = z.object({
   siteName: z.string().min(1),
@@ -319,10 +319,9 @@ export function createContentApi({ endpoint = "", fetchImpl, timeoutMs }: Conten
     },
 
     async getTopics(topicId) {
-      const payload = await fetchEnvelope("topics", { topic_id: topicId });
+      const payload = await fetchEnvelope(topicId ? "topic" : "topics", { topic_id: topicId });
       if (!topicId) return parseEnvelopeData(payload, topicsSchema, "专题加载失败").data;
-      const { siteName, topics } = parseEnvelopeData(payload, topicDetailSchema, "专题加载失败").data;
-      return { siteName, topics: [], topic: topics[0] };
+      return { ...parseEnvelopeData(payload, topicDetailSchema, "专题加载失败").data, topics: [] };
     },
 
     async getDetail(vodId) {

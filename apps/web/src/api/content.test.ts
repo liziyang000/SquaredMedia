@@ -89,6 +89,20 @@ function jsonResponse(body: unknown) {
 }
 
 describe("createContentApi", () => {
+  it("uses the deployed catalog and single-topic responses", async () => {
+    const summary = { id: "19", title: "回声档案", description: "系列影片", poster: "/1.jpg", total: 1 };
+    const api = createContentApi({
+      endpoint: "/index.php/pingfangapi/index",
+      fetchImpl: async (input) => {
+        const params = new URL(String(input), "https://www.ping2.my").searchParams;
+        const result = params.get("action") === "topic" && params.get("topic_id") === "19" ? { topic: { ...summary, videos: [card] } } : { topics: [summary] };
+        return jsonResponse({ code: 1, data: { siteName: "平方影视", ...result } });
+      }
+    });
+    expect((await api.getTopics()).topics[0]).toMatchObject({ title: summary.title, total: 1 });
+    expect((await api.getTopics("19")).topic).toMatchObject({ description: "系列影片", videos: [{ id: "2" }] });
+  });
+
   it("sends server-side pagination and filter parameters and parses totals", async () => {
     const calls: string[] = [];
     const api = createContentApi({

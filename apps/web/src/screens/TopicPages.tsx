@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { contentApi } from "../api/deferred";
+import { ApiError } from "../api/http";
 import { Link, useParams } from "../app/routing";
 import { Artwork, EmptyState, PageStatus, VodCard } from "../components/PagePrimitives";
 import { useDocumentTitle } from "./ContentSections";
@@ -14,13 +15,14 @@ export function TopicsPage() {
   useDocumentTitle(title, query.data?.siteName ?? "平方影视");
 
   if (query.isPending) return <PageStatus title="正在加载专题" description="正在读取系列影片…" loading />;
-  if (query.isError) return <PageStatus title="专题加载失败" description={query.error.message} error onRetry={() => void query.refetch()} />;
+  if (query.isError && !(query.error instanceof ApiError && query.error.status === 404 && topicId))
+    return <PageStatus title="专题加载失败" description={query.error.message} error onRetry={() => void query.refetch()} />;
 
   return (
     <main id="mainContent" tabIndex={-1}>
       <section className="wrap page-title page-heading-compact">
         <h1>{title}</h1>
-        {topic?.blurb && <p>{topic.blurb}</p>}
+        {topic?.description && <p>{topic.description}</p>}
       </section>
       <section className="wrap content-section" aria-label={title}>
         {topic ? (
@@ -37,7 +39,7 @@ export function TopicsPage() {
           </>
         ) : topicId ? (
           <EmptyState title="暂无可浏览的影片" description="该专题不存在或暂不可见。" actionHref="/topics" actionLabel="全部专题" />
-        ) : query.data.topics.length ? (
+        ) : query.data?.topics.length ? (
           <div className="vod-grid">
             {query.data.topics.map((item, index) => (
               <Link className="vod-card" key={item.id} to={"/topics/" + item.id}>
@@ -52,7 +54,7 @@ export function TopicsPage() {
                   decoding="async"
                 />
                 <strong>{item.title}</strong>
-                <span className="card-meta">可见 {item.count} 部</span>
+                <span className="card-meta">可见 {item.total} 部</span>
               </Link>
             ))}
           </div>

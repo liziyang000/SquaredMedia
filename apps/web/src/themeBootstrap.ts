@@ -16,7 +16,7 @@ export const themeBootstrapScript = `(function () {
       var link = document.createElement("link");
       link.id = id;
       link.rel = "stylesheet";
-      link.href = "/template/pingfangvideo/css/" + name + ".css?v=${process.env.NEXT_PUBLIC_THEME_ASSET_VERSION || "dev"}";
+      link.href = "${process.env.NEXT_PUBLIC_BASE_PATH ? process.env.NEXT_PUBLIC_BASE_PATH + "/react-theme" : "/template/pingfangvideo"}/css/" + name + ".css?v=${process.env.NEXT_PUBLIC_THEME_ASSET_VERSION || "dev"}";
       link.setAttribute("blocking", "render");
       pending[id] = new Promise(function (resolve, reject) {
         link.addEventListener("load", resolve, { once: true });

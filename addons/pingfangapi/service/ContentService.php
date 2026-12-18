@@ -250,10 +250,13 @@ class ContentService
             throw new ApiException(503, '系列专题服务不可用');
         }
         $series = $topicId ? [SeriesTopics::detail($topicId)] : SeriesTopics::catalog();
-        return [
-            'siteName' => $this->siteName(),
-            'topics' => $this->mapSeries($series, $topicId ? $this->typeList() : null),
-        ];
+        $topics = $this->mapSeries($series, $topicId ? $this->typeList() : null);
+        if ($topicId && !$topics) {
+            throw new ApiException(404, '专题不存在或暂不可见');
+        }
+        return $topicId
+            ? ['siteName' => $this->siteName(), 'topic' => $topics[0]]
+            : ['siteName' => $this->siteName(), 'topics' => $topics];
     }
 
     private function mapSeries($series, $typeList)
@@ -266,12 +269,11 @@ class ContentService
             $item = [
                 'id' => (string) $topic['topic_id'],
                 'title' => self::nonEmptyText($topic['topic_name'], '未命名专题'),
+                'description' => self::plainText($topic['topic_blurb'] ?? '', 200),
+                'poster' => self::imageUrl($topic['topic_pic'] ?? '', $this->fallbackImage()),
+                'total' => count($topic['videos']),
             ];
-            if ($typeList === null) {
-                $item['poster'] = self::imageUrl($topic['topic_pic'], $this->fallbackImage());
-                $item['count'] = count($topic['videos']);
-            } else {
-                $item['blurb'] = self::plainText($topic['topic_blurb'] ?? '', 200);
+            if ($typeList !== null) {
                 $item['videos'] = $this->mapContentCardRows($topic['videos'], $typeList, false);
             }
             $topics[] = $item;

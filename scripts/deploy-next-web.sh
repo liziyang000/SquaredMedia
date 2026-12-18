@@ -9,6 +9,11 @@ elif [[ "$#" != "0" ]]; then
   exit 1
 fi
 
+if [[ "${SQUAREDMEDIA_REACT_PREVIEW:-0}" == "1" && "$build_only" != "1" ]]; then
+  echo "Use --build-only for the isolated /react-sync preview." >&2
+  exit 1
+fi
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 

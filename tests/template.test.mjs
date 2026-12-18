@@ -2621,7 +2621,7 @@ assert.match(packageJson.scripts.package, /package:games/);
 assert.match(packageJson.scripts["verify:release"], /verify-release\.mjs/);
 assert.match(packageJson.scripts["verify:release"], /verify:player-release/);
 assert.match(packageJson.scripts["verify:release"], /verify:game-server-release/);
-assert.equal(packageJson.dependencies.ws, "8.21.1");
+assert.equal(packageJson.dependencies.ws, "8.23.3");
 assert.match(packageJson.scripts.deploy, /deploy-theme\.sh/);
 assert.match(packageJson.scripts.deploy, /deploy-game-server\.sh/);
 assert.equal(packageJson.scripts["deploy:api"], "bash scripts/deploy-pingfangapi.sh");

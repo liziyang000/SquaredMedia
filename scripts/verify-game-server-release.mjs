@@ -37,13 +37,13 @@ const packageJson = JSON.parse(
     encoding: "utf8"
   })
 );
-assert.equal(packageJson.dependencies.ws, "8.21.1");
+assert.equal(packageJson.dependencies.ws, "8.23.3");
 const packagedWs = JSON.parse(
   execFileSync("tar", ["-xOf", archive, "pingfanggames-server/node_modules/ws/package.json"], {
     encoding: "utf8"
   })
 );
-assert.equal(packagedWs.version, "8.21.1");
+assert.equal(packagedWs.version, "8.23.3");
 
 const sourceFiles = ["index.mjs", "src/game-service.mjs", "src/server.mjs", "src/ticket.mjs"];
 for (const sourceFile of sourceFiles) {

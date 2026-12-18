@@ -18,10 +18,11 @@ type BannerStyle = CSSProperties & {
 };
 
 const channelDetails = new Map([
-  ["42", { code: "FILM", description: "银幕精选" }],
-  ["47", { code: "SERIES", description: "追剧现场" }],
-  ["48", { code: "SHOW", description: "轻松时刻" }],
-  ["57", { code: "ANIME", description: "次元放映" }]
+  ["电影", { code: "FILM", description: "银幕精选" }],
+  ["电视剧", { code: "SERIES", description: "追剧现场" }],
+  ["剧集", { code: "SERIES", description: "追剧现场" }],
+  ["综艺", { code: "SHOW", description: "轻松时刻" }],
+  ["动漫", { code: "ANIME", description: "次元放映" }]
 ]);
 
 function buildHomeView(data: HomeData) {
@@ -37,7 +38,7 @@ function buildHomeView(data: HomeData) {
   return {
     hero: data.hero,
     rank: data.ranking,
-    channels: data.categories.filter((category) => channelDetails.has(category.id)),
+    channels: data.categories.filter((category) => channelDetails.has(category.name)),
     tabs
   };
 }
@@ -301,7 +302,7 @@ function GenreDock({ categories }: { categories: HomeCategory[] }) {
         <small>全站热度</small>
       </Link>
       {categories.map((category) => {
-        const detail = channelDetails.get(category.id)!;
+        const detail = channelDetails.get(category.name)!;
         return (
           <Link className="genre-chip" data-channel={detail.code} key={category.id} to={`/category/${category.id}`}>
             <span>{category.name}</span>

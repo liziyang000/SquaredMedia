@@ -6,7 +6,7 @@
 
 ## 环境要求
 
-- Node.js：Next.js 16 最低要求 Node.js 20.9；本仓库、CI 和联机游戏服务固定使用 Node.js 22.22.0。前端开发和完整发布先用 `npm ci` 安装根项目与 `apps/web` workspace 的检查工具、播放器依赖和锁定的 `ws` 8.21.1。专用 API 部署仅使用 Node.js 内置模块和 PHP CLI，不需要安装 npm 依赖。
+- Node.js：Next.js 16 最低要求 Node.js 20.9；本仓库、CI 和联机游戏服务固定使用 Node.js 22.22.0。前端开发和完整发布先用 `npm ci` 安装根项目与 `apps/web` workspace 的检查工具、播放器依赖和锁定的 `ws` 8.23.3。专用 API 部署仅使用 Node.js 内置模块和 PHP CLI，不需要安装 npm 依赖。
 - PHP：目标版本为 PHP 8.4。完整测试会调用 PHP CLI；海报修复工具还要求 `curl`、`mbstring`、`pdo_mysql` 扩展。
 - 打包：需要系统 `tar`，且当前脚本使用 `--no-xattrs`。
 - 部署：本机需要 `bash`、`ssh`、`scp`；使用密码认证时还需要 `sshpass`，日常发布优先使用 SSH 密钥。
@@ -97,7 +97,7 @@ npm run verify:release
 - `scripts/verify-release.mjs` 只验证已经生成的归档，不会自动执行打包。
 - `scripts/verify-player-release.mjs` 只接受播放器白名单内的静态文件，并拒绝 PHP、隐藏路径、符号链接和硬链接。
 - `tests/game-server.test.mjs` 覆盖票据伪造/过期、房间人数、落子顺序与五子胜负、绘画权限、答案隔离、Origin 拒绝和真实 WebSocket 握手。
-- `scripts/verify-game-server-release.mjs` 确认服务包自带精确的 `ws` 8.21.1，且不包含环境文件或签名密钥。
+- `scripts/verify-game-server-release.mjs` 确认服务包自带精确的 `ws` 8.23.3，且不包含环境文件或签名密钥。
 
 本地静态预览必须通过 HTTP 服务打开，因为 `preview/index.html` 使用绝对路径请求 `/preview/data.json`。直接以 `file://` 打开不能视为有效验证。Docker 通过 `PINGFANG_PREVIEW_DATA=/var/www/html/preview/data.json` 对齐容器挂载路径；不使用 Docker 时，`server/lib/data.php` 默认从仓库根目录读取相同样例数据。PHP 路由验证以 `npm run verify:preview` 为准。
 

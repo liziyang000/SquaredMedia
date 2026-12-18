@@ -36,7 +36,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (result.status === 301) {
-    const response = NextResponse.redirect(new URL(result.location, request.url), 301);
+    const response = NextResponse.redirect(new URL(request.nextUrl.basePath + result.location, request.url), 301);
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   }
@@ -48,5 +48,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"]
+  matcher: ["/", "/((?!_next/static|_next/image|favicon.ico).*)"]
 };

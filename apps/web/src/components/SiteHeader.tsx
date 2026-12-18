@@ -467,12 +467,14 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
             <Link to="/topics" aria-current={topicsAreCurrent ? "page" : undefined}>
               专题
             </Link>
-            <Link to="/games" aria-current={gamesAreCurrent ? "page" : undefined}>
-              游戏
-            </Link>
+            {!process.env.NEXT_PUBLIC_BASE_PATH && (
+              <Link to="/games" aria-current={gamesAreCurrent ? "page" : undefined}>
+                游戏
+              </Link>
+            )}
           </nav>
           <div className="header-search-wrap">
-            <form className="header-search" action="/search" method="get" role="search">
+            <form className="header-search" action={(process.env.NEXT_PUBLIC_BASE_PATH || "") + "/search"} method="get" role="search">
               <label className="sr-only" htmlFor="reactGlobalSearch">
                 站内搜索
               </label>
@@ -538,7 +540,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
                 ×
               </button>
             </div>
-            <form className="mobile-drawer-search" action="/search" method="get" role="search">
+            <form className="mobile-drawer-search" action={(process.env.NEXT_PUBLIC_BASE_PATH || "") + "/search"} method="get" role="search">
               <label className="sr-only" htmlFor="reactMobileSearch">
                 站内搜索
               </label>
@@ -555,9 +557,11 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
               <Link to="/topics" aria-current={topicsAreCurrent ? "page" : undefined} onClick={closeDrawer}>
                 专题
               </Link>
-              <Link to="/games" aria-current={gamesAreCurrent ? "page" : undefined} onClick={closeDrawer}>
-                游戏
-              </Link>
+              {!process.env.NEXT_PUBLIC_BASE_PATH && (
+                <Link to="/games" aria-current={gamesAreCurrent ? "page" : undefined} onClick={closeDrawer}>
+                  游戏
+                </Link>
+              )}
             </nav>
             <div className="mobile-drawer-section mobile-drawer-account">
               <span>账号</span>

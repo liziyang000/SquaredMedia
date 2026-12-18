@@ -258,7 +258,8 @@ JSON 字段会被拒绝，而不是被静默忽略。
 | `home`       | 否   | 无                                  | 兼容首页元数据、分类和最多 `home_limit` 个精简影片 |
 | `home_v2`    | 否   | 可选 `compact`                      | 当前首页轮播、年度榜、最新和频道区块               |
 | `navigation` | 否   | 无                                  | 站点名和当前用户组可见首页频道                     |
-| `topics`     | 否   | 可选 `topic_id`                      | 当前会话可见的系列专题和影片卡片                   |
+| `topics`     | 否   | 无                                  | 当前会话可见的系列专题                             |
+| `topic`      | 否   | `topic_id`                          | 单个专题及其可见影片卡片                           |
 | `content`    | 否   | 筛选、搜索、排序、页码和精简选项    | 当前页影片、按需分类总数、剧情筛选和分页元数据     |
 | `detail`     | 否   | `vod_id`，可选 `compact`            | 单片完整详情、剧集标识和最多 6 条推荐              |
 | `access`     | 否   | 影片、访问范围及可选线路/剧集       | 不含敏感字段的访问状态与提示                       |
@@ -276,8 +277,8 @@ JSON 字段会被拒绝，而不是被静默忽略。
 
 `topics` 返回 `siteName` 和 `topics[]`，响应按当前会话隔离。
 
-- 不传 `topic_id` 时，使用 `SeriesTopics::catalog()` 返回的可见成员计算数量。列表仅包含 `id`、`title`、原站提供的封面 `poster` 和 `count`。
-- 传入正整数 `topic_id` 时，调用 `SeriesTopics::detail()`。可见专题返回 `id`、`title`、`blurb` 和按原站顺序排列的 `videos[]` 卡片。没有可见成员时返回空数组。
+- `topics` 使用 `SeriesTopics::catalog()` 返回的可见成员计算数量。每项包含 `id`、`title`、`description`、`poster` 和 `total`。
+- `topic` 接收正整数 `topic_id`，调用 `SeriesTopics::detail()`，返回 `siteName` 和 `topic`。专题在上述字段外还包含按原站顺序排列的 `videos[]` 卡片。没有可见成员时返回 404。
 - `detail&compact=1` 在通过详情权限校验后使用 `SeriesTopics::forVideo()` 返回 `series[]`，成员不含当前影片。
 
 原站的 `app\common\util\SeriesTopics` 负责过滤成员。未安装该扩展时，`topics` 返回 503，影片详情省略系列推荐。

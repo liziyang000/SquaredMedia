@@ -200,7 +200,7 @@ function CatalogContent({ content, typeId, params }: { content: ContentData; typ
       <FilterPanel summary={[category?.name || title, query.area, query.year, selectedClass, query.lang, query.letter, sortLabel].filter(Boolean).join(" · ")}>
         <div className="filter-row filter-search-row">
           <strong>搜索</strong>
-          <form className="channel-search" action="/search" method="get" role="search">
+          <form className="channel-search" action={(process.env.NEXT_PUBLIC_BASE_PATH || "") + "/search"} method="get" role="search">
             {category && <input type="hidden" name="typeId" value={category.id} />}
             <label className="sr-only" htmlFor="reactCategorySearch">
               在{title}中搜索

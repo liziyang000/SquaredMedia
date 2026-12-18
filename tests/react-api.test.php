@@ -109,14 +109,14 @@ $assertSame(['id', 'sourceId'], array_keys($compactHomeV2['hero'][0]['episodes']
 $topicResponse = $request('GET', 'topics');
 $series = $assertEnvelope($topicResponse, 200, 'Series topics');
 $assertSame('private, no-store', $topicResponse['headers']['Cache-Control'], 'Topics are scoped to the session.');
-$assertSame(2, $series['topics'][0]['count'], 'Series count reflects visible members.');
+$assertSame(2, $series['topics'][0]['total'], 'Series count reflects visible members.');
 $assertNoKeys($series, ['videos']);
-$topic = $assertEnvelope($request('GET', 'topics', [], ['topic_id' => '1']), 200, 'Series detail');
-$assertSame(['4', '1'], array_column($topic['topics'][0]['videos'], 'id'), 'Series must follow editorial order.');
+$topic = $assertEnvelope($request('GET', 'topic', [], ['topic_id' => '1']), 200, 'Series detail');
+$assertSame(['4', '1'], array_column($topic['topic']['videos'], 'id'), 'Series must follow editorial order.');
 $member = $assertEnvelope($request('GET', 'detail', [], ['compact' => '1', 'vod_id' => '1']), 200, 'Series member');
 $assertSame(['4'], array_column($member['series'][0]['videos'], 'id'), 'Related series exclude the current video.');
 $assertNoKeys($series, ['videoIds', 'url', 'src', 'episodes', 'playSources']);
-$assertEnvelope($request('GET', 'topics', [], ['topic_id' => '0']), 422, 'Invalid series ID');
+$assertEnvelope($request('GET', 'topic', [], ['topic_id' => '0']), 422, 'Invalid series ID');
 $assertEnvelope($request('POST', 'topics'), 405, 'Read-only series');
 $contentResponse = $request('GET', 'content');
 $content = $assertEnvelope($contentResponse, 200, 'Content');

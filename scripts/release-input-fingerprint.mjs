@@ -158,6 +158,7 @@ export function createReleaseFingerprint(root, kind) {
   if (kind === "next") {
     metadata.push(
       "target=linux-x64-glibc",
+      `SQUAREDMEDIA_REACT_PREVIEW=${process.env.SQUAREDMEDIA_REACT_PREVIEW || "0"}`,
       "NODE_ENV=production",
       "NEXT_PUBLIC_API_BASE_URL=/index.php/pingfangapi/index",
       "NEXT_PUBLIC_HOME_API_URL=/index.php/pingfangapi/index",

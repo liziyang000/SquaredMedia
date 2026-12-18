@@ -289,6 +289,20 @@ describe("React migration routes", () => {
     expectMigratedPage(container);
   });
 
+  it("keeps the movie and series links aligned with the server categories", async () => {
+    const categories = [
+      { id: "47", name: "电影" },
+      { id: "111", name: "电视剧" }
+    ];
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      requestAction(input) === "home_v2" ? jsonResponse({ code: 1, data: { ...homeV2FixtureResponse, categories } }) : apiFetch(input)
+    );
+    renderRoutes("/");
+    await screen.findByRole("navigation", { name: "频道快捷入口" });
+    expect(screen.getByRole("link", { name: "电影银幕精选" })).toHaveAttribute("href", "/category/47");
+    expect(screen.getByRole("link", { name: "电视剧追剧现场" })).toHaveAttribute("href", "/category/111");
+  });
+
   it("retries a transient session network failure before showing the account as anonymous", async () => {
     let sessionAttempts = 0;
     vi.mocked(fetch).mockImplementation(async (input) => {

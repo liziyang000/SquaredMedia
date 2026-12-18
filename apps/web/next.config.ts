@@ -17,9 +17,11 @@ const themeAssetVersion = createHash("sha256")
   .digest("hex")
   .slice(0, 12);
 
+const basePath = process.env.NODE_ENV === "production" && process.env.SQUAREDMEDIA_REACT_PREVIEW === "1" ? "/react-sync" : "";
 const nextConfig: NextConfig = {
+  basePath,
   output: "standalone",
-  env: { NEXT_PUBLIC_THEME_ASSET_VERSION: themeAssetVersion },
+  env: { NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_THEME_ASSET_VERSION: themeAssetVersion },
   outputFileTracingRoot: repositoryRoot,
   experimental: lowMemoryBuild ? { cpus: 1 } : undefined,
   async redirects() {

@@ -464,11 +464,10 @@ function react_api_series(array $catalog, string $topicId = '', string $vodId = 
             continue;
         }
         $item = ['id' => (string) $topic['id'], 'title' => $topic['title']];
-        if ($topicId === '' && $vodId === '') {
-            $item['poster'] = $videos[array_key_first($members)]['poster'];
-            $item['count'] = count($members);
-        } else {
-            $item['blurb'] = $topic['blurb'];
+        $item['description'] = $topic['blurb'];
+        $item['poster'] = $videos[array_key_first($members)]['poster'];
+        $item['total'] = count($members);
+        if ($topicId !== '' || $vodId !== '') {
             $item['videos'] = array_map(static fn ($id) => react_api_content_card($videos[$id]), array_keys($members));
         }
         $topics[] = $item;
@@ -1283,6 +1282,7 @@ function react_api_handle(array &$session, array $catalog, string $method, array
         'navigation' => ['GET'],
         'content' => ['GET'],
         'topics' => ['GET'],
+        'topic' => ['GET'],
         'detail' => ['GET'],
         'playback' => ['GET'],
         'session' => ['GET'],
@@ -1331,12 +1331,16 @@ function react_api_handle(array &$session, array $catalog, string $method, array
             return react_api_success(react_api_content_data($catalog, $query), '内容加载成功', 200, true);
         }
         if ($action === 'topics') {
-            $topicId = isset($query['topic_id']) ? react_api_page_query_value($query, 'topic_id', 2147483647) : 0;
+            return react_api_success(['siteName' => $catalog['siteName'], 'topics' => react_api_series($catalog)], '专题加载成功');
+        }
+        if ($action === 'topic') {
+            $topicId = react_api_page_query_value($query, 'topic_id', 2147483647);
             if ($topicId === null) {
                 return react_api_error(422, '专题编号无效');
             }
-            $topics = react_api_series($catalog, $topicId ? (string) $topicId : '');
-            return react_api_success(['siteName' => $catalog['siteName'], 'topics' => $topics], '专题加载成功');
+            $topics = react_api_series($catalog, (string) $topicId);
+            return $topics ? react_api_success(['siteName' => $catalog['siteName'], 'topic' => $topics[0]], '专题加载成功')
+                : react_api_error(404, '专题不存在或暂不可见');
         }
         if ($action === 'detail') {
             $vodId = react_api_identifier_value($query['vod_id'] ?? null);

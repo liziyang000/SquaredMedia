@@ -203,6 +203,10 @@ validate_artifact_root() {
     echo "Next.js standalone artifact is incomplete." >&2
     return 1
   fi
+  if [[ -n "$(find "$artifact_root/apps/web" \( -iname '*qixi*' -o -path '*/third-party/three' \) -print -quit)" ]]; then
+    echo "Archived event files must stay out of the Next.js artifact." >&2
+    return 1
+  fi
   if [[ -n "$(find "$artifact_root" -type l -print -quit)" ]]; then
     echo "Next.js artifact must not contain symbolic links." >&2
     return 1
@@ -916,7 +920,7 @@ wait_for_websocket_status() {
 }
 wait_for_websocket_status "https://invalid.example" 403
 wait_for_websocket_status "https://www.ping2.my" 401
-for route in / /status "/vod/$content_probe_vod_id" /games /qixi /favicon.ico "$asset_path"; do
+for route in / /status "/vod/$content_probe_vod_id" /games /favicon.ico "$asset_path"; do
   wait_for_http_status GET "$route" 200
 done
 for shared_asset in \
@@ -924,7 +928,7 @@ for shared_asset in \
   /template/pingfangvideo/css/fonts/fusion-pixel-12px-proportional-zh-hans.woff2 \
   /template/pingfangvideo/games/2048/js/application.js \
   /template/pingfangvideo/games/blockrain/blockrain.jquery.min.js \
-  /template/pingfangvideo/js/qixi-particle-rose.js \
+  /template/pingfangvideo/js/liquid-cinema.min.js \
   "$NEXT_MULTIPLAYER_RUNTIME_PATH"; do
   wait_for_http_status GET "$shared_asset" 200
 done
@@ -955,8 +959,7 @@ for legacy_game_spec in \
   "/index.php/label/game-blockrain.html|/games/blockrain" \
   "/index.php/label/game-bamboo-cicada.html|/games/bamboo-cicada" \
   "/index.php/label/game-gomoku.html|/games/gomoku" \
-  "/index.php/label/game-drawguess.html|/games/drawguess" \
-  "/index.php/label/qixi.html|/qixi"; do
+  "/index.php/label/game-drawguess.html|/games/drawguess"; do
   IFS='|' read -r legacy_game_route expected_game_location <<<"$legacy_game_spec"
   for method in GET HEAD; do
     wait_for_http_status "$method" "$legacy_game_route" 301

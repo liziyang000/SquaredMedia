@@ -15,8 +15,7 @@ export async function proxy(request: NextRequest) {
       ["GET", "HEAD"].includes(request.method) &&
       !request.headers.has("rsc") &&
       !/^\/(?:_next|api|index\.php|api\.php|react-api\.php|static|template|upload|preview|game-socket|healthz)(?:\/|$)/.test(pathname) &&
-      !/\.[^/]+$/.test(pathname) &&
-      pathname !== "/qixi";
+      !/\.[^/]+$/.test(pathname);
     let setCookies: string[] = [];
     if (pageRequest && bootstrapOrigin()) {
       try {

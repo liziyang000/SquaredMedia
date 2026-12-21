@@ -6,11 +6,10 @@
 
 | 路径 | 职责 | 是否进入生产主题包 |
 | --- | --- | --- |
-| `template/pingfangvideo/**` | MacCMS 生产主题、共享前端资源、内置游戏、七夕粒子页和播放器提示页 | 是，但打包脚本有实验原型排除项 |
+| `template/pingfangvideo/**` | MacCMS 生产主题、共享前端资源、内置游戏和播放器提示页 | 是，但打包脚本有实验原型排除项 |
 | `apps/web/**` | Next.js 前台、App Router、本地同源 rewrite、API 客户端与前端测试 | 独立发布到 staging，不进入 MacCMS 主题包 |
 | `maccms-player/**` | 独立的 HLS 性能版播放器源码 | 否；单独生成播放器归档 |
 | `preview/index.html` | 浏览器端路由与渲染的静态交互预览 | 否 |
-| `preview/qixi.html` | 直接加载生产 CSS 与七夕粒子脚本的专项静态预览 | 否 |
 | `preview/data.json` | 通用静态预览与 PHP 预览共用的样例数据 | 否 |
 | `preview/game-ticket.json` | 静态预览中的联机游戏失败桩，不签发真实票据 | 否 |
 | `server/**` | PHP 8.4 后端渲染预览，不是 MacCMS 模板引擎 | 否 |
@@ -30,10 +29,10 @@
 - `html/user/`、`comment/`、`gbook/`、`book/`：用户和反馈相关页面。
 - `html/topic/` 提供系列专题列表和详情，入口在主导航、移动菜单与视频分类页。
 - `html/art/`、`actor/`、`role/`、`plot/`、`website/`：标准模块的页面或兜底页面。
-- `html/label/`、`map/`、`rss/`：自定义入口、历史/榜单、会员游戏大厅、七夕粒子页、站点地图和订阅输出。
+- `html/label/`、`map/`、`rss/`：自定义入口、历史/榜单、会员游戏大厅、站点地图和订阅输出。
 - `css/ink-wash.css`：独立且按需加载的水墨映画主题，使用宣纸浅底、墨灰文字、少量朱砂选中态和轻量 SVG；页面样式限定在 `html[data-theme="ink-wash"]` 下；菜单色样位于 `base.css`。
 - `css/`：`base.css`、`style.css` 和 `responsive.css` 按原级联顺序组成全站基础样式；`themes-foundation.css` 与 `themes.css` 按原有主题按需加载，`games.css` 只在游戏路由加载。像素主题标题和控件使用本地 Fusion Pixel Font 12px 比例简体中文字形，字体及其 OFL-1.1 许可证位于 `css/fonts/`。
-- `js/app.js`：移动导航、主题切换、登录/退出、收藏、分页跳转、首页标签页、自动下一集、动态筛选、详情页线路检测与健康线路桥接、轮播，以及 GSAP 入场和区块渐入动效；像素主题切换时复用本地 `canvas-confetti` 1.9.4 浏览器构建生成一次性方形边缘粒子，ISC 许可证随文件保留；`js/multiplayer-games.js` 负责联机房间、棋盘和画布交互，并用标签页身份区分同账号多开、通过 `?room=` 邀请链接自动加入房间；`js/qixi-particle-bouquet.js` 负责七夕 Three.js 粒子花束及重播、分享和指针交互。
+- `js/app.js`：移动导航、主题切换、登录/退出、收藏、分页跳转、首页标签页、自动下一集、动态筛选、详情页线路检测与健康线路桥接、轮播，以及 GSAP 入场和区块渐入动效；像素主题切换时复用本地 `canvas-confetti` 1.9.4 浏览器构建生成一次性方形边缘粒子，ISC 许可证随文件保留；`js/multiplayer-games.js` 负责联机房间、棋盘和画布交互，并用标签页身份区分同账号多开、通过 `?room=` 邀请链接自动加入房间。
 - `games/`：2048 与 Blockrain.js 的本地游戏运行时及原始许可证，以及一方实现的竹知了三阶段节奏玩法；竹知了包含指针/键盘操作、动态共鸣区、竹风与反向事件、分项评级和 Web Audio 合成声音，不提供可匿名打开的独立 `index.html`。五子棋和你画我猜也是一方实现，浏览器协议位于 `js/multiplayer-games.js`。游戏模板同时保留会员、游客与延迟脚本标记，`app.js` 读取 `user_id` Cookie 后切换可见区块并按需加载脚本；真实联机票据仍由服务端接口校验登录态后签发。
 - `images/`：站点、品牌及敦煌/像素/水墨主题 SVG；生产模板通过 `{$maccms.path_tpl}` 或主题 CSS 相对路径引用。
 - `player/`：独立的预加载/缓冲提示页及其样式，不等同于启用自定义播放器。
@@ -125,7 +124,7 @@ HTTP GET /preview/index.html
 
 静态预览复用生产 CSS、`app.js` 和 `gsap.min.js`，但页面标记由 `preview/index.html` 自己生成。它会在主题或游戏路由切换时先加载对应可选 CSS，再提交本轮渲染，避免快速切换时应用过期结果。它不会解析 MacCMS 标签，也不加载 `home.js`、真实用户态、线路检测插件接口或原生播放器数据。游戏路由默认展示未登录拦截；追加 `member=1` 只模拟会员视觉。2048、俄罗斯方块和竹知了可本地操作，联机页面因没有真实 MacCMS 登录票据会显示未连接，不能把该参数当作联机鉴权。
 
-七夕专项预览是独立链路：`preview/qixi.html` 依次加载生产 `base.css`、`style.css`、`responsive.css`、七夕专项 CSS 和 `qixi-particle-bouquet.js`，不经过 `preview/index.html` 的路由渲染，也不经过 PHP `render_page()`。`preview/game-ticket.json` 只为静态游戏预览返回固定失败结果，不代表生产票据接口。
+七夕活动已移至[独立归档](../archive/qixi/README.md)，不参与生产打包和本地预览。`preview/game-ticket.json` 只为静态游戏预览返回固定失败结果，不代表生产票据接口。
 
 ### PHP 预览链
 
@@ -158,7 +157,7 @@ npm run dev:local
 
 访问 `http://127.0.0.1:5173/`。该命令同时在 `8084` 启动 PHP 预览后端；Next.js development rewrites 将 `/react-api.php` 指向本地 `server/react-api.php`，并代理保留的 PHP、模板和静态资源路径，所以 App Router 深层 URL 可直接刷新，`/index.php?route=home` 仍可用于核对旧 PHP 渲染链。退出命令会停止两个进程。此切换仅用于本地开发，生产主题选择和部署脚本保持不变。
 
-Next.js 本地前台已覆盖首页、目录、分类、搜索、榜单、详情、线路检测、剧情、下载授权入口、播放/试看外壳、既有会员登录、用户中心、收藏、记录、设备、评论、留言、报错、会员游戏、七夕沉浸式页面、挑战、状态与 `404` 页面。新会员注册和账号找回明确退场，新旧页面地址返回 HTTP `410`。页面导入 `template/pingfangvideo/css/style.css` 与品牌资源，但不加载 `template/pingfangvideo/js/app.js`；交互状态由 React 管理。React `SiteHeader` 已注册液态影院、极光夜幕、海报画廊、敦煌流光、数码粒子和像素蛙六套视觉，并在首帧前恢复已保存主题；像素蛙使用共享本地字体、SVG 和 `canvas-confetti`，切换动效遵循减少动态效果偏好。游戏大厅及五个游戏入口使用 `/games/**` 干净 URL；2048、俄罗斯方块和联机脚本只在登录分支的隔离文档中加载，竹知了直接打开作者官方试玩站且不在 Next 中加载本地运行时。`src/proxy.ts` 对已知旧公开 URL 返回单跳 `301`，对明确退场的模块返回真实 HTTP `410`，未知页面由 Next.js 返回真实 `404`。86 个旧模板逐项归属见 [React 模板迁移矩阵](react-template-migration-matrix.md)。
+Next.js 本地前台已覆盖首页、目录、分类、搜索、榜单、详情、线路检测、剧情、下载授权入口、播放/试看外壳、既有会员登录、用户中心、收藏、记录、设备、评论、留言、报错、会员游戏、挑战、状态与 `404` 页面。新会员注册和账号找回明确退场，新旧页面地址返回 HTTP `410`。页面导入 `template/pingfangvideo/css/style.css` 与品牌资源，但不加载 `template/pingfangvideo/js/app.js`；交互状态由 React 管理。React `SiteHeader` 已注册液态影院、沉浸黑、极光夜幕、赛博朋克、敦煌流光、复古终端、像素蛙和水墨映画八套主题，并在首帧前恢复已保存主题；像素蛙使用共享本地字体、SVG 和 `canvas-confetti`，切换动效遵循减少动态效果偏好。游戏大厅及五个游戏入口使用 `/games/**` 干净 URL；2048、俄罗斯方块和联机脚本只在登录分支的隔离文档中加载，竹知了直接打开作者官方试玩站且不在 Next 中加载本地运行时。`src/proxy.ts` 对已知旧公开 URL 返回单跳 `301`，对明确退场的模块返回真实 HTTP `410`，未知页面由 Next.js 返回真实 `404`。86 个旧模板逐项归属见 [React 模板迁移矩阵](react-template-migration-matrix.md)。
 
 `server/react-api.php` 是本地验收适配器，不是生产 MacCMS 接口。它从 `preview/data.json` 生成首页和内容白名单 DTO；列表、搜索和详情不返回 `episodes[].src`，只有 `playback` action 返回当前单集媒体描述。写操作只接受 JSON，使用真实 PHP session、HttpOnly/Lax Cookie 和 CSRF Token，并在 session 内保存收藏、记录、设备撤销、反馈、评论与评分。公开首页响应不携带用户历史：匿名记录来自经过 URL 与结构校验的浏览器存储，登录账号记录通过私有接口获取；收藏和账号历史支持选择、删除和清空。公开响应使用短 TTL，用户和播放响应为 `private, no-store`。本地账号为 `demo` / `demo123`。
 
@@ -176,7 +175,6 @@ php -S 127.0.0.1:8099 -t .
 
 ```text
 http://127.0.0.1:8099/preview/index.html?route=home
-http://127.0.0.1:8099/preview/qixi.html
 ```
 
 游戏权限与玩法可分别访问：
@@ -235,7 +233,6 @@ npm run verify:release
 - `preview/index.html` 通过绝对路径 `/preview/data.json` 取数，直接双击文件会解析到错误的文件系统根路径，并可能受浏览器模块/CORS 限制。
 - Docker 通过 `PINGFANG_PREVIEW_DATA` 指向 `/var/www/html/preview/data.json`；宿主机 PHP CLI 未设置该变量时，`load_data()` 默认读取仓库根目录的 `preview/data.json`。
 - `npm run verify:preview` 验证宿主机 PHP CLI 渲染链；修改 Compose 或容器路径时仍应额外执行 `docker compose config` 并访问容器入口。
-- `npm run verify:preview` 不执行 `preview/qixi.html` 的 Canvas 动画；七夕视觉、拖动、重播、分享和 reduced-motion 行为仍需浏览器验收。
 - 主题内未加载、未发布的实验播放器和 React 榜单脚本已移除；独立的 `maccms-player/` 只进入自己的播放器归档，仍需明确发布授权和线上播放验收才能启用。
 
 ## 历史文档状态

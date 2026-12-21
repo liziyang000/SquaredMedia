@@ -104,6 +104,7 @@ test("old public URLs redirect once and retired outputs return HTTP 410", async 
     }
   }
 
+  expect((await request.get("/qixi", { maxRedirects: 0 })).status()).toBe(404);
   for (const [path, target] of [
     ["/index.php/topic/index/page/1.html", "/topics"],
     ["/index.php/topic/detail/id/1.html", "/topics/1"],
@@ -112,8 +113,7 @@ test("old public URLs redirect once and retired outputs return HTTP 410", async 
     ["/index.php/label/game-blockrain.html", "/games/blockrain"],
     ["/index.php/label/game-bamboo-cicada.html", "/games/bamboo-cicada"],
     ["/index.php/label/game-gomoku.html?room=abc234", "/games/gomoku?room=ABC234"],
-    ["/index.php/label/game-drawguess.html?room=XYZ789", "/games/drawguess?room=XYZ789"],
-    ["/index.php/label/qixi.html", "/qixi"]
+    ["/index.php/label/game-drawguess.html?room=XYZ789", "/games/drawguess?room=XYZ789"]
   ]) {
     const legacy = await request.get(path, { maxRedirects: 0 });
     expect(legacy.status()).toBe(301);
@@ -327,7 +327,7 @@ test("detail poster matches the desktop panel height without manual rating contr
   expect(browserErrors).toEqual([]);
 });
 
-test("master themes, Qixi and member games keep their React behavior", async ({ page }) => {
+test("master themes and member games keep their React behavior", async ({ page }) => {
   await blockExternalResources(page);
   const browserErrors = observeBrowserErrors(page);
 
@@ -362,9 +362,6 @@ test("master themes, Qixi and member games keep their React behavior", async ({ 
   await expect(page.getByRole("link", { name: "官方项目 · GitHub" })).toHaveAttribute("href", "https://github.com/imsai-sh/zhuzhiliao");
   await expect(page.locator('iframe[data-game-runtime="bamboo-cicada"]')).toHaveCount(0);
 
-  await page.goto("/qixi");
-  await expect(page.getByTitle("七夕粒子玫瑰花束")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "主导航" })).toHaveCount(0);
   expect(browserErrors).toEqual([]);
 });
 

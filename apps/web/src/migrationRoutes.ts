@@ -60,7 +60,6 @@ export function resolveMigrationRoute(requestUrl: string, method = "GET"): Migra
   if (pathname === "/index.php/label/categories.html") return { status: 301, location: "/categories" };
   if (pathname === "/index.php/label/hot.html") return { status: 301, location: appendCatalogParams("/rankings/yearly", searchParams) };
   if (pathname === "/index.php/label/history.html") return { status: 301, location: "/history" };
-  if (/^\/index\.php\/label\/qixi(?:\.html)?$/.test(pathname)) return { status: 301, location: "/qixi" };
 
   if (/^\/index\.php\/topic\/index(?:\/page\/[1-9]\d*)?(?:\.html)?$/.test(pathname)) return { status: 301, location: "/topics" };
   const topic = pathname.match(/^\/index\.php\/topic\/detail\/id\/([1-9]\d*)(?:\.html)?$/);

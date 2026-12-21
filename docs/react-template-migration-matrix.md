@@ -39,8 +39,8 @@
 
 | 最终归属              | 数量 | 说明                                                    |
 | --------------------- | ---: | ------------------------------------------------------- |
-| React 页面            |   35 | 首页、视频、系列专题、既有会员账号、设备、评论、反馈、会员游戏和沉浸式页面。 |
-| React 共享组件        |   17 | 公共骨架、系统状态、列表片段、评分展示和用户 include。  |
+| React 页面            |   34 | 首页、视频、系列专题、既有会员账号、设备、评论、反馈、会员游戏。 |
+| React 共享组件        |   18 | 公共骨架、系统状态、列表片段、评分展示和用户 include。  |
 | MacCMS 后端直通或候选 |    5 | 1 个播放器内部页面；4 个仅在有消费者时保留的 RSS 输出。 |
 | `410` 退场            |   29 | 23 个无业务数据兜底、4 个 Sitemap 和 2 个账号流程页面。 |
 | 合计                  |   86 | 与当前目录文件数一致。                                  |
@@ -48,11 +48,11 @@
 ## 当前实现状态
 
 - 86 个模板或片段已经全部获得 React 页面、React 共享组件、MacCMS 后端直通候选或 `410` 退场归属；矩阵无遗漏。当前切流范围仅为 `www.ping2.my` staging，`www.ping2video.xyz` 主站保持原状。
-- Next.js Proxy 的代码和契约测试已覆盖已知旧公开 GET/HEAD 地址的单跳 `301`、参数保留，以及明确退场地址的真实 HTTP `410`。这些规则只用于迁移兼容，不实施 SEO；Sitemap、搜索引擎元数据和 SEO 切流均不在范围内。Nginx 模板现将两个数字形态旧播放地址、六个旧游戏地址、七夕旧地址和专题列表及详情旧地址的 GET/HEAD 交给 Next 迁移规则，其他方法仍交给 PHP；播放别名共享 1～2147483647 的参数上限，联机邀请只保留合法六位房间码。部署 smoke 会逐一核对这些地址及重定向目标。
+- Next.js Proxy 的代码和契约测试已覆盖已知旧公开 GET/HEAD 地址的单跳 `301`、参数保留，以及明确退场地址的真实 HTTP `410`。这些规则只用于迁移兼容，不实施 SEO；Sitemap、搜索引擎元数据和 SEO 切流均不在范围内。Nginx 模板现将两个数字形态旧播放地址、六个旧游戏地址和专题列表及详情旧地址的 GET/HEAD 交给 Next 迁移规则，其他方法仍交给 PHP；播放别名共享 1～2147483647 的参数上限，联机邀请只保留合法六位房间码。部署 smoke 会逐一核对这些地址及重定向目标。
 - App Router 的未匹配路由可进入框架级 `not-found`；但影片详情、下载、剧情等动态页面当前仍在客户端请求 API。API 404 只映射为 `MissingContentPage` UI，API 403 映射为现有权限 UI，尚未实现这些动态页面的真实服务端 HTTP 404/403 状态。
 - 匿名历史保存在经过结构和 URL 白名单校验的浏览器存储中。账号收藏和播放历史通过私有 session 接口以 24 条页码读取，DTO 用 `recordIds` 保留每条原生 `ulog_id`；全选只选择当前页，选择删除只按当前用户、日志类型和精确 `ulog_id` 删除，不按 `ulog_rid` 扩大到同一影片的其他记录，清空操作仍限制在当前用户对应的 type 2 或 type 4 范围内。
 - 影片库、分类、搜索和年度榜已统一使用服务端 scope、父子分类上下文、真实 facets 与 24 条分页；详情保留线路名称/提示和评分顶踩计数，并通过同源 `pingfangdevice/sourceQuality` 自动检测指定集、显示唯一推荐线路且把主播放入口指向推荐来源。播放器在启动超时、持续缓冲、致命 HLS 或原生视频错误时只向尚未尝试且同集可映射的下一条线路切换，并在当前标签页恢复进度；无候选时保留手动选线。下载与剧情分别读取原生 `vod_down_*` 和 `vod_plot_*`。下载 API 的 404/403 分别显示影片不存在/下载权限状态，剧情 API 的 404/403 分别显示影片不存在/详情权限状态；两者都是客户端 UI 分流。
-- 会员游戏大厅、2048、俄罗斯方块、联机五子棋和联机你画我猜已迁移到 `/games/**`。未登录页面只显示权限提示且不加载运行时；登录后站内游戏在隔离 iframe 内使用主题共享资源，联机页面继续通过设备插件短票据和独立房间服务鉴权。竹知了卡片直接打开作者官方站，兼容路由 `/games/bamboo-cicada` 返回 `308`，不复制或部署上游源码。七夕粒子玫瑰迁移到不等待导航数据的 `/qixi` 沉浸式路由。旧 `label/game*` 与 `label/qixi` GET/HEAD 地址单跳 `301`，写请求仍留给 PHP。
+- 会员游戏大厅、2048、俄罗斯方块、联机五子棋和联机你画我猜已迁移到 `/games/**`。未登录页面只显示权限提示且不加载运行时；登录后站内游戏在隔离 iframe 内使用主题共享资源，联机页面继续通过设备插件短票据和独立房间服务鉴权。竹知了卡片直接打开作者官方站，兼容路由 `/games/bamboo-cicada` 返回 `308`，不复制或部署上游源码。旧 `label/game*` GET/HEAD 地址单跳 `301`，写请求仍留给 PHP。
 - 账号前台只保留既有会员登录、会话、账号首页、收藏、播放记录、设备和退出登录；不提供新会员注册或账号找回。`/register`、`/forgot-password` 及两个旧 GET 页面地址的本地路由与 Nginx 模板均配置为对 GET/HEAD 返回 `410 Gone`，发布脚本会在 Nginx reload 后验证该状态码。
 - 留言、片源报错和评论已读取 MacCMS 的 `enabled`、登录、验证码和 `audit` 配置；关闭时前端不展示提交面板或不发起评论列表请求，PHP API 仍独立拒绝写入。接口返回 `pending`/`published` 后，前端明确区分“等待审核”和“已发布”，不把通用成功消息当作已公开。
 - production build 使用 Linux standalone、systemd 健康检查、版本目录、`current` 原子切换和 Nginx 反向代理，不携带 fixture、本地适配器或媒体样例地址。真实 MacCMS API 已保持同源直通；普通会员基础流程只有有限的 staging 验收证据，VIP、付费、试看、密码、版权等真实会员矩阵仍未完成验收，不能以代码或契约测试代替。
@@ -103,7 +103,6 @@
 | `template/pingfangvideo/html/label/game-bamboo-cicada.html` | 会员竹知了；action `label/game-bamboo-cicada`，默认 `/index.php/label/game-bamboo-cicada.html` | React 页面 | `/games/bamboo-cicada`，`308` 到 `https://imsai.top/` | 游戏大厅直接提供作者官方试玩与 GitHub 项目链接；Next 不复制、嵌入或部署 `imsai-sh/zhuzhiliao` 源码和素材 | `R2`；官方链接新窗口打开并保留安全 `rel`；兼容路由固定 `308`；旧地址先单跳 `301` 到兼容路由；Next 页面不创建竹知了 iframe |
 | `template/pingfangvideo/html/label/game-gomoku.html` | 会员联机五子棋；action `label/game-gomoku`，默认 `/index.php/label/game-gomoku.html` | React 页面 | `/games/gomoku?room=:code`，`GamePage`       | 登录后通过 `pingfangdevice/gameTicket` 获取短票据，以 WebSocket 子协议接入 `/game-socket`；六位房间码、邀请链接、轮流落子 | `R2`；游客/票据失败/断线/重连/胜负；房间码白名单；旧地址保留合法 `room` 后单跳 `301`    |
 | `template/pingfangvideo/html/label/game-drawguess.html` | 会员联机你画我猜；action `label/game-drawguess`，默认 `/index.php/label/game-drawguess.html` | React 页面 | `/games/drawguess?room=:code`，`GamePage`    | 登录后复用短票据和 WebSocket；2–8 人轮流作画、画手私有题目、实时猜词、回合和计分                                          | `R2`；游客/票据失败/断线/重连/房主与回合状态；答案不广播；旧地址保留合法 `room` 后单跳 `301` |
-| `template/pingfangvideo/html/label/qixi.html` | 七夕粒子玫瑰；action `label/qixi`，默认 `/index.php/label/qixi.html` | React 页面 | `/qixi`，`QixiPage` | 沉浸式隔离 iframe 复用生产 CSS 与粒子脚本；绽放、分享和拖动交互 | `R2`；旧地址单跳 `301`；不等待导航数据；离页销毁 iframe；动效和分享需浏览器验收 |
 | `template/pingfangvideo/html/label/history.html`    | 匿名浏览器本地观看记录；action `label/history`，默认 `/index.php/label/history.html` | React 页面 | `/history`，`LocalHistoryPage`               | `localStorage` 的 `pingfang_history` 或 `mac_history`；日期、时间、名称、继续播放 URL、海报、进度；不与登录账号记录混淆 | `R1`；无效 JSON、危险 URL、去重和空记录；登录账号记录仍走 `/account/history` |
 | `template/pingfangvideo/html/label/hot.html`        | 本年度热播榜；action `label/hot`，默认 `/index.php/label/hot.html`                   | React 页面 | `/rankings/yearly`，`YearlyRankingPage`      | 当前年份；固定视频范围；按 `hits` 倒序；视频卡片 DTO 和分页                                                             | `R1`；年份边界、排序和分页对照 MacCMS 数据                                   |
 | `template/pingfangvideo/html/label/videos.html`     | 全站最新影片；action `label/videos`，默认 `/index.php/label/videos.html`             | React 页面 | `/videos`，`VideoLibraryPage` 的默认最新视图 | 固定视频范围；按 `time` 倒序；视频卡片 DTO 和分页                                                                       | `R1`；与 `vod/show` 合并时每个旧地址分别单跳 `301`                           |
@@ -140,6 +139,7 @@
 | `template/pingfangvideo/html/public/digg.html`              | 详情页顶踩 include；无独立路由                                                     | React 共享组件 | `RatingActions`                                           | `vod_id`、`vod_up`、`vod_down`、`mid`；原 `.mac_digg` 由 `home.js` 发起请求                                                                           | `C1`、`R2`；一次性状态、重复投票、匿名策略和并发计数                                                 |
 | `template/pingfangvideo/html/public/foot.html`              | 关闭 `<main>`，提供计时钩子并加载 `app.js`；无独立路由                             | React 共享组件 | `AppShell` 和路由级 effect                                | 原 `.mac_timming`、`app.js` 初始化；迁移后按功能拆入 React hook，不加载旧 `app.js`                                                                    | `C1`；所有 React 路由无重复监听器，导航后计时和清理正确                                              |
 | `template/pingfangvideo/html/public/head.html`              | 全站 HTML 头、导航、搜索、主题、用户菜单和移动抽屉；无独立路由                     | React 共享组件 | `AppShell`、`SiteHeader`、`MobileDrawer`、`ThemeSwitcher` | 站点名、当前用户、父级分类、搜索词；主题 localStorage、登录或退出、抽屉焦点、搜索非空校验                                                             | `C1`、`R2`；键盘焦点循环、Escape、路由高亮、退出 POST 和移动端抽屉                                   |
+| `template/pingfangvideo/html/public/theme_options.html` | 桌面与手机主题选项 | React 共享组件 | `SiteHeader` 的 `ThemeOptions` | 共用八套主题的标识、名称和色样 | 切换主题后刷新，验证选中状态和样式恢复 |
 | `template/pingfangvideo/html/public/include.html`           | favicon、viewport、主题预加载、CSS、jQuery、全局 `maccms` 和 `home.js`；无独立路由 | React 共享组件 | React `index.html`、入口样式和 `AppProviders`             | 构建期品牌资源；运行期配置改由白名单 API；主题在首帧前恢复                                                                                            | `C1`；无闪烁主题；production 不加载 jQuery、`home.js` 或开发地址                                     |
 | `template/pingfangvideo/html/public/jump.html`              | 控制器通用成功跳转模板；没有独立稳定 URL，由触发 action 提供 `$msg`、`$url`        | React 共享组件 | `/status`，`StatusPage`；写请求结果优先留在所属页面       | 公开路由固定显示“系统提示 / 当前操作已完成”，忽略查询参数中的 `title`、`message`；只接受站内允许列表中的 `to`，倒计时限制为 0–10 秒且可取消或立即跳转 | `C1`、`R2`；外部、协议相对、反斜杠和非允许路径回退到 `/`；公开 URL 不能伪造成功或系统消息            |
 | `template/pingfangvideo/html/public/msg.html`               | 控制器通用系统提示模板；没有独立稳定 URL                                           | React 共享组件 | `StatusPage` 和各页面错误/权限边界                        | 直接访问 `/status` 只显示固定通用文案和安全恢复目标；真实业务错误、404、403 与超时由发起请求的页面边界根据 API 状态展示，不从公开查询参数读取消息     | `C1`；固定文案、防消息注入和安全回跳；动态内容 404/403 当前仅保证正确 UI，不声明真实服务端 HTTP 状态 |
@@ -220,8 +220,8 @@
 ## 矩阵完成门槛
 
 - 文件枚举脚本确认 86 个模板路径在本矩阵中各出现一次，没有遗漏或重复。
-- 35 个 React 页面模板均有路由及对应状态测试；涉及数据、权限或写操作的页面按契约补充成功、空、无权限、404、后端失败、安全与会话测试。
-- 17 个共享组件不再依赖 jQuery、`home.js` 或全局 `maccms` 对象；React 页面不加载旧 `app.js`。
+- 34 个 React 页面模板均有路由及对应状态测试；涉及数据、权限或写操作的页面按契约补充成功、空、无权限、404、后端失败、安全与会话测试。
+- 18 个共享组件不再依赖 jQuery、`home.js` 或全局 `maccms` 对象；React 页面不加载旧 `app.js`。
 - `vod/player` 和保留的 RSS 端点不经过 SPA，且 Nginx 顺序不会让 `/api.php/**`、后台、上传和插件端点落入 React。
 - Next.js 直达的 29 个退场项返回 `410`；其中 `/register`、`/forgot-password` 及对应旧 GET 页面地址必须覆盖 GET/HEAD。staging 中仍由 MacCMS 接管的其他 `/index.php/**` 不纳入该断言。未匹配路由不得统一跳首页；动态内容不存在当前仅有客户端 404 UI，若上线门槛要求真实 HTTP 404，仍需单独完成服务端数据判定。
 - 完成全仓门禁：`npm test`、`npm run lint`、`npm run lint:template`、`npm run verify:compat`、`npm run verify:preview`、React lint、类型检查、测试、Playwright E2E 和生产构建。

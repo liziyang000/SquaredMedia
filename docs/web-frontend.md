@@ -63,7 +63,7 @@ flowchart LR
 
 ## 页面与路由面
 
-当前工作区有 36 个 `page.tsx`：
+当前工作区有 35 个 `page.tsx`：
 
 | 页面族     | 路由                                                                                       | 数量 |
 | ---------- | ------------------------------------------------------------------------------------------ | ---: |
@@ -73,7 +73,6 @@ flowchart LR
 | 账号与历史 | `/login`、`/account`、收藏、账号历史、设备、匿名 `/history`                                |    6 |
 | 互动与状态 | 评论、留言、报错、状态页                                                                   |    4 |
 | 会员游戏   | 大厅、2048、俄罗斯方块、竹知了、五子棋、你画我猜                                           |    6 |
-| 沉浸式页面 | 七夕粒子玫瑰                                                                               |    1 |
 
 另有：
 
@@ -81,7 +80,7 @@ flowchart LR
 - `src/app/healthz/route.ts`：Next release 健康与版本响应。
 - 两个 `/api/native-playback-*` Route Handler：仅用于当前 staging 的原生媒体兼容桥。
 
-[React 模板迁移矩阵](react-template-migration-matrix.md) 中的“35 个 React 页面”是 86 个 MacCMS 模板的归属统计，不等同于当前文件系统的 36 个 `page.tsx`，两种口径不能混用。
+[React 模板迁移矩阵](react-template-migration-matrix.md) 中的“34 个 React 页面”是 86 个 MacCMS 模板的归属统计，不等同于当前文件系统的 35 个 `page.tsx`，两种口径不能混用。
 
 ## 渲染与首屏边界
 
@@ -199,13 +198,13 @@ React `SiteHeader` 当前注册并管理八套主题：
 1. 液态影院。
 2. 沉浸黑。
 3. 极光夜幕。
-4. 海报画廊。
+4. 赛博朋克。
 5. 敦煌流光。
-6. 数码粒子。
+6. 复古终端。
 7. 像素蛙。
 8. 水墨映画。
 
-React 复用 `template/pingfangvideo/css/style.css`、品牌和游戏资源，但不加载旧主题 `app.js`。默认页面仅打包基础、页面和响应式 CSS；可选主题 CSS 按需从已有同源 `/template/pingfangvideo/css/` 加载，首帧恢复时设置 `blocking="render"`，切换时等待样式就绪再应用。主题选择器的色样留在基础包中。CSS 内容哈希进入资源 URL，Next 构建缓存指纹覆盖所有主题 CSS；后续发布必须同步与 Next 构建匹配的主题资源。主题恢复发生在首帧前，像素主题动效遵循 `prefers-reduced-motion`。当前界面打磨包括两行标题、海报加载/失败状态、评分与更新标签、榜单和水墨样式；已在 hydration 前加载成功的图片不会滞留加载提示。移动搜索与导航共用抽屉，打开后隔离背景焦点，关闭或切换桌面尺寸时恢复。
+React 复用 `template/pingfangvideo/css/style.css`、品牌和游戏资源，但不加载旧主题 `app.js`。默认页面打包基础、页面、响应式和液态影院 CSS。支持硬件加速且用户未开启减少动效时，液态影院按需加载玻璃效果。可选主题 CSS 按需从已有同源 `/template/pingfangvideo/css/` 加载，首帧恢复时设置 `blocking="render"`，切换时等待样式就绪再应用。主题选择器的色样留在基础包中。CSS 内容哈希进入资源 URL，Next 构建缓存指纹覆盖所有主题 CSS；后续发布必须同步与 Next 构建匹配的主题资源。主题恢复发生在首帧前，像素主题动效遵循 `prefers-reduced-motion`。当前界面打磨包括两行标题、海报加载/失败状态、评分与更新标签、榜单和水墨样式；已在 hydration 前加载成功的图片不会滞留加载提示。移动搜索与导航共用抽屉，打开后隔离背景焦点，关闭或切换桌面尺寸时恢复。
 
 首页的 `DunhuangCaisson` 仅在敦煌主题可见且未开启“减少动态效果”时加载同源 Two.js 0.8.24。藻井入场动画持续 4.2 秒后保留静态图形；切换主题、隐藏页面或离开首页会取消动画并释放实例。其他主题和减少动态效果模式不加载该运行时。
 
@@ -213,7 +212,7 @@ React 复用 `template/pingfangvideo/css/style.css`、品牌和游戏资源，�
 
 游戏专用样式由 `/games` layout 引入，首页、片库和详情的冷启动不再下载这部分 CSS；游戏页面继续复用完整游戏样式及原有响应式规则。
 
-游戏大厅要求登录后展示；2048、俄罗斯方块、五子棋和你画我猜只在登录分支创建隔离 iframe。竹知了主按钮直接在新窗口打开作者官方站 `https://imsai.top/`，`/games/bamboo-cicada` 仅作为 `308` 兼容跳转，不加载本地游戏运行时，也不复制或部署 `imsai-sh/zhuzhiliao` 源码和素材。五子棋与你画我猜先从 `pingfangdevice` 获取 60 秒、游戏和 `client_id` 绑定的 HMAC 票据，再连接同源 `/game-socket`。房间、票据防重放和战局仅存在单个游戏进程内存中；服务重启会结束房间，当前不能直接做多实例水平扩容。`/qixi` 在独立沉浸式 iframe 中复用主题粒子玫瑰，离开路由即销毁动画和监听器。
+游戏大厅要求登录后展示；2048、俄罗斯方块、五子棋和你画我猜只在登录分支创建隔离 iframe。竹知了主按钮直接在新窗口打开作者官方站 `https://imsai.top/`，`/games/bamboo-cicada` 仅作为 `308` 兼容跳转，不加载本地游戏运行时，也不复制或部署 `imsai-sh/zhuzhiliao` 源码和素材。五子棋与你画我猜先从 `pingfangdevice` 获取 60 秒、游戏和 `client_id` 绑定的 HMAC 票据，再连接同源 `/game-socket`。房间、票据防重放和战局仅存在单个游戏进程内存中；服务重启会结束房间，当前不能直接做多实例水平扩容。
 
 ## 本地开发、构建与发布
 

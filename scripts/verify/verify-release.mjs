@@ -17,7 +17,9 @@ const assetVersionPlaceholders = [
   "__PINGFANG_THEMES_VERSION__",
   "__PINGFANG_GAMES_STYLE_VERSION__",
   "__PINGFANG_RESPONSIVE_STYLE_VERSION__",
+  "__PINGFANG_LIQUID_CINEMA_STYLE_VERSION__",
   "__PINGFANG_APP_VERSION__",
+  "__PINGFANG_LIQUID_CINEMA_VERSION__",
   "__PINGFANG_PROMPT_VERSION__",
   "__PINGFANG_GAME_VERSION__",
   "__PINGFANG_BLOCKRAIN_VERSION__",
@@ -34,6 +36,9 @@ const requiredEntries = [
   "pingfangvideo/css/style.css.gz",
   "pingfangvideo/css/responsive.css.gz",
   "pingfangvideo/js/app.js.gz",
+  "pingfangvideo/css/liquid-cinema.css.gz",
+  "pingfangvideo/js/liquid-cinema.min.js.gz",
+  "pingfangvideo/images/liquid-cinema/rain-lit-street.webp",
   "pingfangvideo/css/base.css",
   "pingfangvideo/css/style.css",
   "pingfangvideo/css/ink-wash.css",
@@ -48,6 +53,7 @@ const requiredEntries = [
   "pingfangvideo/css/themes.css",
   "pingfangvideo/css/games.css",
   "pingfangvideo/css/responsive.css",
+  "pingfangvideo/css/liquid-cinema.css",
   "pingfangvideo/css/qixi-bouquet.css",
   "pingfangvideo/games/2048/LICENSE.txt",
   "pingfangvideo/games/2048/js/application.js",
@@ -60,6 +66,9 @@ const requiredEntries = [
   "pingfangvideo/games/init.js",
   "pingfangvideo/js/gsap.min.js",
   "pingfangvideo/js/app.js",
+  "pingfangvideo/js/liquid-cinema.min.js",
+  "pingfangvideo/js/LIQUID-GLASS-MIT.txt",
+  "pingfangvideo/js/REACT-MIT.txt",
   "pingfangvideo/js/multiplayer-games.js",
   "pingfangvideo/js/qixi-particle-bouquet.js",
   "pingfangvideo/js/third-party/three/three.module.min.js",
@@ -310,6 +319,11 @@ assert.match(includeHtml, /css\/ink-wash\.css\?v=[a-f0-9]{12}/);
 
 const footHtml = execFileSync("tar", ["-xOf", archive, "pingfangvideo/html/public/foot.html"], { encoding: "utf8" });
 assert.match(footHtml, new RegExp(`js/app\\.js${assetVersionPattern.source}`));
+for (const [asset, html] of [["css/liquid-cinema.css", includeHtml], ["js/liquid-cinema.min.js", footHtml]]) {
+  const content = execFileSync("tar", ["-xOf", archive, `pingfangvideo/${asset}`]);
+  const version = createHash("sha256").update(content).digest("hex").slice(0, 12);
+  assert.ok(html.includes(`${asset}?v=${version}"`), `${asset} must use its content hash`);
+}
 const blockrainHtml = execFileSync("tar", ["-xOf", archive, "pingfangvideo/html/label/game-blockrain.html"], { encoding: "utf8" });
 const blockrainJs = execFileSync("tar", ["-xOf", archive, "pingfangvideo/games/blockrain/blockrain.jquery.min.js"]);
 const blockrainVersion = createHash("sha256").update(blockrainJs).digest("hex").slice(0, 12);

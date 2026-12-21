@@ -287,282 +287,174 @@ body.theme-aurora-glass .brand:hover .brand-logo {
   filter: drop-shadow(0 10px 20px rgba(5, 8, 28, 0.54)) drop-shadow(0 0 10px rgba(56, 189, 248, 0.4)) drop-shadow(0 0 16px rgba(244, 114, 182, 0.32));
 }
 
+/* Cyberpunk */
+@font-face {
+  font-family: Orbitron;
+  src: url("fonts/orbitron-latin.woff2") format("woff2");
+  font-weight: 500 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 html[data-theme="poster-magazine"] {
-  --pm-ink: #050613;
-  --pm-paper: #f8f3ff;
-  --pm-cyan: #38bdf8;
-  --pm-pink: #ff4fd8;
-  --pm-violet: #8b5cf6;
-  --pm-lime: #b6ff6a;
-  --bg: var(--pm-ink);
-  --panel: rgba(9, 12, 31, 0.72);
-  --panel-soft: rgba(25, 17, 52, 0.76);
-  --text: var(--pm-paper);
-  --muted: #d7cbe8;
-  --line: rgba(248, 243, 255, 0.16);
-  --line-hairline: rgba(248, 243, 255, 0.075);
-  --line-soft: rgba(248, 243, 255, 0.1);
-  --line-muted: rgba(248, 243, 255, 0.13);
-  --line-strong: rgba(255, 79, 216, 0.42);
-  --line-accent-soft: rgba(56, 189, 248, 0.28);
-  --line-accent: rgba(255, 79, 216, 0.46);
-  --line-accent-strong: rgba(56, 189, 248, 0.56);
-  --line-warm: rgba(255, 79, 216, 0.5);
-  --line-warm-strong: rgba(255, 79, 216, 0.62);
-  --line-gold: rgba(182, 255, 106, 0.36);
-  --accent: var(--pm-pink);
-  --accent-2: var(--pm-cyan);
-  --gold: var(--pm-lime);
-  --surface: rgba(255, 255, 255, 0.07);
-  --surface-strong: rgba(255, 255, 255, 0.13);
-  --surface-elevated: linear-gradient(145deg, rgba(255, 255, 255, 0.15), rgba(56, 189, 248, 0.07) 42%, rgba(255, 79, 216, 0.06));
-  --selected-bg: rgba(255, 79, 216, 0.16);
-  --selected-bg-strong: rgba(56, 189, 248, 0.19);
-  --selected-compact-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.18), 0 0 20px rgba(255, 79, 216, 0.16);
-  --selected-shadow: 0 0 0 1px rgba(255, 79, 216, 0.28), 0 18px 42px rgba(56, 189, 248, 0.12), 0 0 32px rgba(255, 79, 216, 0.12);
-  --focus-field-shadow: 0 0 0 1px rgba(56, 189, 248, 0.34), 0 0 0 4px rgba(255, 79, 216, 0.14);
-  --shadow: 0 32px 96px rgba(0, 0, 0, 0.52), 0 0 52px rgba(255, 79, 216, 0.16);
-  --shadow-soft: 0 20px 56px rgba(0, 0, 0, 0.38), 0 0 32px rgba(56, 189, 248, 0.1);
-  --brand-2: var(--pm-cyan);
-  --focus-ring: 0 0 0 3px rgba(56, 189, 248, 0.34), 0 0 0 6px rgba(255, 79, 216, 0.14);
+  --bg: #0a0a12;
+  --panel: #10121e;
+  --panel-soft: #181b29;
+  --text: #f6f8ff;
+  --muted: #aebbd1;
+  --accent: #ff2bd6;
+  --accent-2: #00f0ff;
+  --gold: #fcee09;
+  --line: rgba(0, 240, 255, 0.25);
+  --line-hairline: rgba(0, 240, 255, 0.1);
+  --line-soft: rgba(0, 240, 255, 0.14);
+  --line-muted: rgba(0, 240, 255, 0.2);
+  --line-strong: rgba(0, 240, 255, 0.48);
+  --line-accent-soft: var(--line);
+  --line-accent: rgba(0, 240, 255, 0.5);
+  --line-accent-strong: var(--accent-2);
+  --line-warm: rgba(255, 43, 214, 0.42);
+  --line-warm-strong: var(--accent);
+  --line-gold: rgba(252, 238, 9, 0.48);
+  --surface: rgba(0, 240, 255, 0.045);
+  --surface-strong: rgba(0, 240, 255, 0.1);
+  --surface-elevated: var(--panel-soft);
+  --selected-bg: rgba(0, 240, 255, 0.11);
+  --selected-bg-strong: rgba(0, 240, 255, 0.2);
+  --selected-compact-shadow: inset 0 0 12px rgba(0, 240, 255, 0.12);
+  --selected-shadow: var(--selected-compact-shadow);
+  --focus-field-shadow: inset 0 0 0 1px var(--accent-2);
+  --focus-ring: inset 0 0 0 2px var(--accent-2);
+  --radius: 0;
+  --radius-sm: 0;
   --cinema-canvas:
-    linear-gradient(126deg, rgba(56, 189, 248, 0.13) 0%, transparent 29%, rgba(255, 79, 216, 0.13) 66%, transparent 88%),
-    radial-gradient(circle at 10% 14%, rgba(56, 189, 248, 0.12), transparent 28%),
-    radial-gradient(circle at 88% 10%, rgba(255, 79, 216, 0.14), transparent 31%),
-    linear-gradient(180deg, #030512 0%, #0b071c 54%, #050613 100%);
-  --cinema-glass:
-    linear-gradient(108deg, rgba(56, 189, 248, 0.09), transparent 31%, rgba(255, 79, 216, 0.1) 78%, transparent),
-    linear-gradient(145deg, rgba(15, 24, 51, 0.76), rgba(15, 11, 37, 0.78) 48%, rgba(32, 10, 43, 0.74));
-  --cinema-glass-soft: linear-gradient(145deg, rgba(13, 24, 48, 0.7), rgba(20, 10, 38, 0.72));
-  --cinema-header-wash: linear-gradient(180deg, rgba(3, 5, 18, 0.28), rgba(5, 6, 19, 0.06) 74%, transparent);
-  --cinema-glass-border: rgba(235, 242, 255, 0.25);
-  --cinema-glass-border-left: rgba(56, 189, 248, 0.58);
-  --cinema-glass-border-right: rgba(255, 79, 216, 0.56);
-  --cinema-header-shadow: 0 20px 60px rgba(0, 0, 0, 0.38), -10px 0 34px rgba(56, 189, 248, 0.1), 12px 0 38px rgba(255, 79, 216, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  --login-canvas:
-    radial-gradient(ellipse at 50% 108%, rgba(139, 92, 246, 0.34), transparent 50%),
-    radial-gradient(circle at 12% 34%, rgba(56, 189, 248, 0.18), transparent 34%),
-    radial-gradient(circle at 86% 28%, rgba(255, 79, 216, 0.2), transparent 36%),
-    linear-gradient(180deg, #030512 0%, #0b071c 58%, #050613 100%);
+    radial-gradient(ellipse at 14% 0%, rgba(0, 240, 255, 0.15), transparent 44%),
+    radial-gradient(ellipse at 94% 92%, rgba(255, 43, 214, 0.09), transparent 36%),
+    var(--bg);
+  --cinema-glass: var(--panel);
+  --cinema-glass-soft: var(--panel-soft);
+  --cinema-header-wash: transparent;
+  --login-canvas: var(--cinema-canvas);
+  --theme-action: var(--gold);
+  --theme-mono: "JetBrains Mono", ui-monospace, "PingFang SC", "Microsoft YaHei", monospace;
+  --theme-screen:
+    repeating-linear-gradient(180deg, rgba(0, 240, 255, 0.045) 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.06) 0 1px, transparent 1px) 0 0 / 72px 100%;
+  --cyber-display: Orbitron, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --cyber-title-shadow: -2px 0 var(--accent), 2px 0 var(--accent-2), 0 0 14px rgba(0, 240, 255, 0.27);
+  --cyber-cut: 13px;
+  --cyber-frame: linear-gradient(135deg, var(--accent-2), var(--accent) 65%, var(--gold));
 }
 
-html[data-theme="poster-magazine"] body {
-  background: var(--cinema-canvas);
-  background-attachment: fixed;
+html[data-theme="poster-magazine"] .brand-emblem {
+  --cyber-cut: 7px;
+  border-color: var(--accent-2);
+  border-radius: 0;
+  background: var(--selected-bg);
+  box-shadow: none;
 }
 
-html[data-theme="poster-magazine"] .site-header,
-html[data-theme="poster-magazine"] .mobile-drawer {
-  border-color: rgba(248, 243, 255, 0.16);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36), inset 0 -1px 0 rgba(56, 189, 248, 0.1);
-  -webkit-backdrop-filter: blur(24px) saturate(1.35);
-  backdrop-filter: blur(24px) saturate(1.35);
+html[data-theme="poster-magazine"] .brand-emblem::before {
+  background: var(--accent-2);
+  filter: drop-shadow(0 0 5px var(--accent-2));
 }
 
-html[data-theme="poster-magazine"] .site-header {
-  background: var(--cinema-header-wash);
-}
-
-html[data-theme="poster-magazine"] .mobile-drawer {
-  background: var(--cinema-glass);
-}
-
-html[data-theme="poster-magazine"] .header-search,
-html[data-theme="poster-magazine"] .theme-switcher-menu,
-html[data-theme="poster-magazine"] .user-dropdown,
-html[data-theme="poster-magazine"] .banner-controls,
-html[data-theme="poster-magazine"] .category-filter,
-html[data-theme="poster-magazine"] .detail-panel,
-html[data-theme="poster-magazine"] .episode-box,
-html[data-theme="poster-magazine"] .player-shell,
-html[data-theme="poster-magazine"] .favorite-toolbar,
-html[data-theme="poster-magazine"] .system-box {
-  background: rgba(9, 12, 31, 0.6);
-  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  -webkit-backdrop-filter: blur(22px) saturate(1.36);
-  backdrop-filter: blur(22px) saturate(1.36);
-}
-
-html[data-theme="poster-magazine"] .hero {
-  position: relative;
-  min-height: auto;
-  overflow: hidden;
-  background: linear-gradient(118deg, rgba(56, 189, 248, 0.08) 0%, transparent 32%), linear-gradient(242deg, rgba(255, 79, 216, 0.09) 0%, transparent 38%), #050613;
-}
-
-html[data-theme="poster-magazine"] .hero::before {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(248, 243, 255, 0.05) 0 1px, transparent 1px 84px), linear-gradient(180deg, rgba(248, 243, 255, 0.045) 0 1px, transparent 1px 84px);
-  content: "";
-  opacity: 0.24;
-  pointer-events: none;
+html[data-theme="poster-magazine"] :is(.brand-wordmark small, .rank-heading small, .shelf-title small) {
+  font-family: var(--cyber-display);
 }
 
 html[data-theme="poster-magazine"] .hero-grid {
-  position: relative;
-  z-index: 1;
-  display: grid;
+  align-items: stretch;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
-  align-items: center;
   gap: 20px;
-  min-height: auto;
-  padding: clamp(34px, 4vw, 52px) 0 clamp(42px, 4vw, 58px);
+  padding: clamp(24px, 3vw, 42px) 0 28px;
 }
 
 html[data-theme="poster-magazine"] .hero-carousel {
   min-height: clamp(480px, 56vh, 610px);
-  margin-right: 0;
-  border-color: rgba(56, 189, 248, 0.28);
-  border-radius: var(--radius);
-  background: rgba(5, 6, 19, 0.72);
-  box-shadow: 0 28px 76px rgba(0, 0, 0, 0.46), 0 0 34px rgba(56, 189, 248, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-html[data-theme="poster-magazine"] .hero-carousel::before {
-  position: absolute;
-  inset: 1px;
-  z-index: 2;
-  border-radius: inherit;
-  background: linear-gradient(112deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04) 22%, transparent 46%, rgba(56, 189, 248, 0.16) 72%, rgba(255, 79, 216, 0.18));
-  content: "";
-  mix-blend-mode: screen;
-  opacity: 0.48;
-  pointer-events: none;
 }
 
 html[data-theme="poster-magazine"] .hero-slide {
-  grid-template-columns: minmax(0, 790px);
+  --banner-bg: radial-gradient(ellipse at 82% 20%, #12313a, #181124 49%, var(--bg) 80%);
   min-height: clamp(480px, 56vh, 610px);
-  padding: clamp(38px, 4.6vw, 62px) clamp(28px, 4.8vw, 64px) clamp(80px, 6.4vw, 100px);
-}
-
-html[data-theme="poster-magazine"] .banner-bg {
-  background-image: linear-gradient(90deg, rgba(5, 6, 19, 0.94) 0%, rgba(5, 6, 19, 0.68) 38%, rgba(5, 6, 19, 0.2) 74%), linear-gradient(180deg, rgba(5, 6, 19, 0.04), rgba(5, 6, 19, 0.86)), var(--banner-bg);
-  filter: saturate(1.32) contrast(1.12);
-  transform: scale(1.04);
+  padding: clamp(38px, 4.6vw, 62px) clamp(28px, 4.8vw, 64px) 88px;
 }
 
 html[data-theme="poster-magazine"] .banner-bg::after {
-  background: linear-gradient(180deg, rgba(5, 6, 19, 0.08) 0%, rgba(5, 6, 19, 0.16) 34%, rgba(5, 6, 19, 0.88) 100%);
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 240, 255, 0.045) 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, #0a0a12e8 0%, #0a0a12ac 48%, transparent 91%),
+    linear-gradient(0deg, #0a0a12 0%, #0a0a1226 67%);
 }
 
 html[data-theme="poster-magazine"] .banner-content {
+  max-width: min(700px, 100%);
   align-content: end;
-  gap: 18px;
 }
 
-html[data-theme="poster-magazine"] .banner-copy {
-  max-width: 760px;
-  gap: 14px;
-}
-
-html[data-theme="poster-magazine"] .hero-carousel .eyebrow {
-  width: max-content;
-  max-width: 100%;
-  border: 1px solid rgba(56, 189, 248, 0.34);
-  border-radius: 999px;
-  background: rgba(5, 6, 19, 0.42);
-  color: var(--pm-paper);
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.18);
-  padding: 8px 12px;
-  -webkit-backdrop-filter: blur(14px) saturate(1.28);
-  backdrop-filter: blur(14px) saturate(1.28);
+html[data-theme="poster-magazine"] :is(.banner-copy strong, .page-title h1, .detail-main h1, .player-head h1, .login-panel h1) {
+  color: var(--text);
+  font-family: var(--cyber-display);
+  text-shadow: var(--cyber-title-shadow);
 }
 
 html[data-theme="poster-magazine"] .banner-copy strong {
-  max-width: 720px;
-  color: var(--pm-paper);
   font-size: clamp(38px, 4.8vw, 68px);
-  line-height: 1.02;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.54), 0 0 22px rgba(255, 79, 216, 0.12);
+  line-height: 1.08;
 }
 
-html[data-theme="poster-magazine"] .banner-copy small {
-  max-width: min(620px, 100%);
-  color: rgba(248, 243, 255, 0.82);
-  font-size: 17px;
+html[data-theme="poster-magazine"] :is(.hero-carousel .eyebrow, .login-kicker) {
+  color: var(--accent-2);
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.55);
 }
 
-html[data-theme="poster-magazine"] .banner-meta i {
-  border-color: rgba(248, 243, 255, 0.16);
-  background: rgba(248, 243, 255, 0.08);
-  color: rgba(248, 243, 255, 0.86);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+html[data-theme="poster-magazine"] .hero-carousel .eyebrow {
+  border-color: var(--line-accent);
+  border-left: 3px solid var(--accent-2);
+  background: var(--bg);
 }
 
-html[data-theme="poster-magazine"] .banner-actions .primary-btn,
-html[data-theme="poster-magazine"] .header-search button,
-html[data-theme="poster-magazine"] .hero-search button,
-html[data-theme="poster-magazine"] .channel-search button,
-html[data-theme="poster-magazine"] .hero-rank .rank-item:first-of-type .rank-index,
-html[data-theme="poster-magazine"] :is(.poster, .home-shelf-poster) .score-badge {
-  background: linear-gradient(135deg, var(--pm-cyan) 0%, var(--pm-pink) 48%, var(--pm-violet) 100%);
-  color: #050613;
-  box-shadow: 0 14px 34px rgba(255, 79, 216, 0.22), 0 0 24px rgba(56, 189, 248, 0.16);
+html[data-theme="poster-magazine"] :is(.primary-btn, .ghost-btn, .hero-carousel .eyebrow) {
+  --cyber-cut: 8px;
 }
 
-html[data-theme="poster-magazine"] .banner-actions .ghost-btn,
-html[data-theme="poster-magazine"] .mobile-drawer-links a,
-html[data-theme="poster-magazine"] .mobile-drawer-user a,
-html[data-theme="poster-magazine"] .mobile-drawer-cats a,
-html[data-theme="poster-magazine"] .vod-card,
-html[data-theme="poster-magazine"] .home-shelf-card,
-html[data-theme="poster-magazine"] .category-tile,
-html[data-theme="poster-magazine"] .timeline-card,
-html[data-theme="poster-magazine"] .list-item,
-html[data-theme="poster-magazine"] .download-list a,
-html[data-theme="poster-magazine"] .comment-item,
-html[data-theme="poster-magazine"] .plot-item,
-html[data-theme="poster-magazine"] .device-card,
-html[data-theme="poster-magazine"] .record-toolbar,
-html[data-theme="poster-magazine"] .record-item,
-html[data-theme="poster-magazine"] .favorite-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(56, 189, 248, 0.05) 44%, rgba(255, 79, 216, 0.045));
-  box-shadow: var(--shadow-soft);
-  -webkit-backdrop-filter: blur(16px) saturate(1.24);
-  backdrop-filter: blur(16px) saturate(1.24);
+html[data-theme="poster-magazine"]
+  :is(.brand-emblem, .primary-btn, .ghost-btn, .hero-carousel .eyebrow, .hero-carousel, .hero-rank, .home-shelf-card, .vod-card .poster, .detail-poster, .genre-chip, .login-panel) {
+  clip-path: polygon(var(--cyber-cut) 0, 100% 0, 100% calc(100% - var(--cyber-cut)), calc(100% - var(--cyber-cut)) 100%, 0 100%, 0 var(--cyber-cut));
 }
 
-html[data-theme="poster-magazine"] .banner-controls {
-  bottom: 30px;
-  left: clamp(30px, 6vw, 84px);
-  transform: none;
-}
-
-html[data-theme="poster-magazine"] .banner-controls::before {
-  border-color: rgba(248, 243, 255, 0.18);
-  background: rgba(5, 6, 19, 0.54);
-}
-
-html[data-theme="poster-magazine"] .banner-dot.is-active {
-  background: var(--pm-paper);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.34), 0 0 18px rgba(255, 79, 216, 0.24);
+html[data-theme="poster-magazine"] :is(.hero-carousel, .hero-rank, .login-panel)::after {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  height: auto;
+  border: 1px solid transparent;
+  border-image: var(--cyber-frame) 1;
+  border-radius: 0;
+  background:
+    linear-gradient(135deg, var(--accent-2) 50%, transparent 0) top left,
+    linear-gradient(315deg, var(--gold) 50%, transparent 0) bottom right;
+  background-repeat: no-repeat;
+  background-size: calc(var(--cyber-cut) + 1px) calc(var(--cyber-cut) + 1px);
+  box-shadow: none;
+  mix-blend-mode: normal;
+  content: "";
+  opacity: 1;
+  pointer-events: none;
 }
 
 html[data-theme="poster-magazine"] .hero-rank {
   position: relative;
   right: auto;
   bottom: auto;
-  z-index: 5;
   width: auto;
-  align-self: center;
-  border-color: rgba(248, 243, 255, 0.18);
-  border-radius: var(--radius);
-  background: rgba(9, 12, 31, 0.72);
-  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.4), 0 0 24px rgba(56, 189, 248, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(22px) saturate(1.35);
-  backdrop-filter: blur(22px) saturate(1.35);
-}
-
-html[data-theme="poster-magazine"] .hero-rank::before {
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.1), transparent 58%);
-  opacity: 0.44;
-}
-
-html[data-theme="poster-magazine"] .hero-rank::after {
-  display: none;
+  align-self: stretch;
 }
 
 html[data-theme="poster-magazine"] .rank-list {
@@ -570,35 +462,33 @@ html[data-theme="poster-magazine"] .rank-list {
 }
 
 html[data-theme="poster-magazine"] .rank-item {
-  background: rgba(255, 255, 255, 0.045);
+  border-left: 2px solid var(--accent-2);
 }
 
-html[data-theme="poster-magazine"] .rank-item:hover {
-  border-color: rgba(56, 189, 248, 0.36);
-  background: rgba(255, 255, 255, 0.078);
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24), 0 0 18px rgba(56, 189, 248, 0.1);
+html[data-theme="poster-magazine"] .rank-item:nth-of-type(even) {
+  border-left-color: var(--accent);
+}
+
+html[data-theme="poster-magazine"] .rank-score {
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.55);
+}
+
+html[data-theme="poster-magazine"] .banner-controls {
+  bottom: 22px;
+  left: clamp(30px, 5vw, 64px);
+  transform: none;
+}
+
+html[data-theme="poster-magazine"] .banner-dot.is-active::after {
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(255, 43, 214, 0.65);
 }
 
 html[data-theme="poster-magazine"] .page-title::after {
-  background: linear-gradient(90deg, var(--pm-cyan), var(--pm-pink), var(--pm-violet), transparent);
-  box-shadow: 0 0 20px rgba(255, 79, 216, 0.3);
-}
-
-html[data-theme="poster-magazine"] .home-shelf {
-  position: relative;
-}
-
-html[data-theme="poster-magazine"] .home-shelf-head {
-  border-bottom: 1px solid rgba(248, 243, 255, 0.12);
-  padding-bottom: 16px;
-}
-
-html[data-theme="poster-magazine"] .home-shelf-head h2 {
-  font-size: clamp(28px, 3.2vw, 44px);
+  background: linear-gradient(90deg, var(--accent-2), var(--accent), transparent);
 }
 
 html[data-theme="poster-magazine"] .home-shelf-rail {
-  display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-flow: row;
   grid-auto-columns: auto;
@@ -607,21 +497,14 @@ html[data-theme="poster-magazine"] .home-shelf-rail {
   padding-bottom: 0;
 }
 
-html[data-theme="poster-magazine"] .home-shelf-rail[hidden] {
-  display: none;
-}
-
 html[data-theme="poster-magazine"] .home-shelf-card {
   width: auto;
   grid-template-rows: clamp(178px, 14vw, 230px) minmax(54px, auto) minmax(0, 1fr) auto;
   min-height: 360px;
-  border-color: rgba(248, 243, 255, 0.14);
-  border-radius: var(--radius);
 }
 
 html[data-theme="poster-magazine"] .home-shelf-card:first-child {
   grid-column: span 2;
-  grid-row: auto;
 }
 
 html[data-theme="poster-magazine"] .home-shelf-poster {
@@ -629,28 +512,14 @@ html[data-theme="poster-magazine"] .home-shelf-poster {
   aspect-ratio: auto;
 }
 
-html[data-theme="poster-magazine"] .home-shelf-card:first-child .home-shelf-body strong {
-  font-size: clamp(20px, 2.1vw, 28px);
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="poster-magazine"] .hero-slide.is-active .banner-copy strong {
+    animation: cyberpunk-glitch 560ms ease-out both;
+  }
 }
 
-html[data-theme="poster-magazine"] .home-shelf-card::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(115deg, transparent 0%, rgba(255, 255, 255, 0.2) 42%, transparent 60%);
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-38%);
-  transition: opacity 0.22s ease, transform 0.42s ease;
-}
-
-html[data-theme="poster-magazine"] .home-shelf-card:hover::after {
-  opacity: 0.55;
-  transform: translateX(38%);
-}
-
-html[data-theme="poster-magazine"] .detail-hero,
-html[data-theme="poster-magazine"] .player-page {
-  background: linear-gradient(130deg, rgba(56, 189, 248, 0.14), transparent 34%), linear-gradient(245deg, rgba(255, 79, 216, 0.15), transparent 38%), #050613;
+@keyframes cyberpunk-glitch {
+  14% { text-shadow: -4px 1px var(--accent), 3px -1px var(--accent-2); }
+  24%, 42% { text-shadow: var(--cyber-title-shadow); }
+  36% { text-shadow: 3px -1px var(--accent), -2px 1px var(--accent-2); }
 }

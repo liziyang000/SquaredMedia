@@ -194,10 +194,18 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
   }, [theme, themeHydrated]);
 
   useEffect(() => {
-    if (!themeHydrated || theme !== "default" || glassSupported !== undefined || !window.WebGL2RenderingContext || prefersReducedMotion()) return;
-    const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    setGlassSupported(Boolean(gl));
+    if (!themeHydrated || theme !== "default" || glassSupported !== undefined || !window.WebGL2RenderingContext) return;
+    // Keep the CSS glass on compact and touch layouts, including devices with WebGL2.
+    const desktop = window.matchMedia("(min-width: 761px) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const checkGlass = () => {
+      if (!desktop.matches) return;
+      const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      setGlassSupported(Boolean(gl));
+    };
+    checkGlass();
+    desktop.addEventListener("change", checkGlass);
+    return () => desktop.removeEventListener("change", checkGlass);
   }, [theme, themeHydrated, glassSupported]);
 
   useEffect(

@@ -123,37 +123,42 @@ function SearchTypeRow({ content, params }: { content: ContentData; params: URLS
 function FilterPanel({ children, summary, search = false }: { children: ReactNode; summary: string; search?: boolean }) {
   const mobile = useMobileLayout();
   const drawer = useRef<HTMLDialogElement>(null);
-  if (!mobile)
-    return <section className={search ? "wrap filter-panel category-filter search-filter-panel" : "wrap filter-panel category-filter"}>{children}</section>;
+
+  const filters = mobile && (
+    <dialog
+      className="filter-drawer-sheet"
+      ref={drawer}
+      aria-label="筛选内容"
+      onClick={(event) => {
+        if (event.target === event.currentTarget || (event.target as Element).closest("a")) drawer.current!.close();
+      }}
+    >
+      <div className="filter-drawer-head">
+        <div>
+          <span>快速查找</span>
+          <h2>筛选内容</h2>
+        </div>
+        <button type="button" aria-label="关闭筛选" onClick={() => drawer.current!.close()}>
+          ×
+        </button>
+      </div>
+      <div className="filter-drawer-body">{children}</div>
+    </dialog>
+  );
 
   return (
-    <section className="wrap filter-panel category-filter is-filter-drawer-ready">
-      <div className="filter-mobile-toolbar">
-        <button className="filter-mobile-trigger" type="button" aria-haspopup="dialog" onClick={() => drawer.current!.showModal()}>
-          筛选
-        </button>
-        <span className="filter-mobile-summary">{summary}</span>
-      </div>
-      <dialog
-        className="filter-drawer-sheet"
-        ref={drawer}
-        aria-label="筛选内容"
-        onClick={(event) => {
-          if (event.target === event.currentTarget || (event.target as Element).closest("a")) drawer.current!.close();
-        }}
-      >
-        <div className="filter-drawer-head">
-          <div>
-            <span>快速查找</span>
-            <h2>筛选内容</h2>
-          </div>
-          <button type="button" aria-label="关闭筛选" onClick={() => drawer.current!.close()}>
-            ×
+    <>
+      {!mobile && <section className={`wrap filter-panel category-filter${search ? " search-filter-panel" : ""}`}>{children}</section>}
+      <section className="wrap filter-panel category-filter is-filter-drawer-ready">
+        <div className="filter-mobile-toolbar">
+          <button className="filter-mobile-trigger" type="button" disabled={!mobile} aria-haspopup="dialog" onClick={() => drawer.current!.showModal()}>
+            筛选
           </button>
+          <span className="filter-mobile-summary">{summary}</span>
         </div>
-        <div className="filter-drawer-body">{children}</div>
-      </dialog>
-    </section>
+        {filters}
+      </section>
+    </>
   );
 }
 
@@ -275,8 +280,8 @@ function CatalogContent({ content, typeId, params }: { content: ContentData; typ
       </FilterPanel>
       <section className="wrap content-section">
         <div className={`vod-grid${result.items.length === 0 ? " is-empty" : ""}`}>
-          {result.items.map((video) => (
-            <VodCard key={video.id} video={video} />
+          {result.items.map((video, index) => (
+            <VodCard key={video.id} video={video} priority={index === 0} />
           ))}
           {result.items.length === 0 && (
             <EmptyState title="暂无符合条件的影片" description="试试清除筛选条件，或浏览其他频道。" actionHref={pathname} actionLabel="重置筛选" />

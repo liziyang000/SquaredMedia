@@ -90,9 +90,43 @@ test("home, catalog, and detail content is visible before JavaScript", async ({ 
       await expect(page.locator(selector)).toBeVisible();
       await expect(page.locator(selector)).toHaveText(title);
     }
+    await page.setViewportSize({ width: 412, height: 823 });
+    await page.goto("/videos");
+    await expect(page.locator(".filter-mobile-toolbar")).toBeHidden();
+    await expect(page.getByRole("link", { name: "重置筛选" })).toBeVisible();
+    await expectNoOverflow(page);
   } finally {
     await context.close();
   }
+});
+
+test("mobile catalog keeps the first film in place during hydration", async ({ page }) => {
+  await blockExternalResources(page);
+  await page.setViewportSize({ width: 412, height: 823 });
+  let resumeScripts!: () => void;
+  const scripts = new Promise<void>((resolve) => {
+    resumeScripts = resolve;
+  });
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  const filter = page.getByRole("button", { name: "筛选", exact: true });
+  const film = page.locator("#mainContent .vod-card").first();
+  const top = () => film.evaluate((card) => card.getBoundingClientRect().top);
+  let initialTop: number;
+  try {
+    await page.goto("/videos", { waitUntil: "commit" });
+    await expect(filter).toBeDisabled();
+    await expect(film).toBeInViewport();
+    await expect(film.locator("img")).toHaveAttribute("fetchpriority", "high");
+    await expect(page.locator("#mainContent .vod-card img").nth(1)).toHaveAttribute("loading", "lazy");
+    initialTop = await top();
+  } finally {
+    resumeScripts();
+  }
+  await expect(filter).toBeEnabled();
+  expect(await top()).toBeCloseTo(initialTop, 0);
 });
 
 test("old public URLs redirect once and retired outputs return HTTP 410", async ({ request }) => {

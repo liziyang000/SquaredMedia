@@ -466,6 +466,19 @@ body:has(.react-app dialog[open]) {
   overflow: hidden;
 }
 
+/* Keep the film grid in place before hydration moves the inline filters into the dialog. */
+@media (max-width: 760px) and (scripting: enabled) {
+  .react-app .category-filter:not(.is-filter-drawer-ready) {
+    display: none;
+  }
+}
+
+@media (min-width: 761px), (scripting: none) {
+  .react-app .category-filter.is-filter-drawer-ready {
+    display: none;
+  }
+}
+
 .react-app dialog:is(.filter-drawer-sheet, .is-episode-drawer-ready) {
   top: auto;
   width: 100%;

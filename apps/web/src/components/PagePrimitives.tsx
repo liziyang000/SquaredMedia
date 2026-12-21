@@ -155,14 +155,15 @@ export function ScoreBadge({ score, className = "score-badge" }: { score: number
   );
 }
 
-export function VodCard({ video }: { video: VodCardItem }) {
+export function VodCard({ video, priority = false }: { video: VodCardItem; priority?: boolean }) {
   return (
     <Link className="vod-card" title={video.title} aria-label={"查看" + video.title + "详情"} to={`/vod/${video.id}`}>
       <Artwork
         containerClassName="poster"
         src={video.poster}
         alt={video.title}
-        loading="lazy"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         decoding="async"
         width={300}
         height={450}

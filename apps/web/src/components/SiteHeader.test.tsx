@@ -23,7 +23,7 @@ describe("SiteHeader themes", () => {
       vi.fn(
         (query: string) =>
           ({
-            matches: false,
+            matches: query.includes("(pointer: fine)"),
             media: query,
             onchange: null,
             addEventListener: vi.fn(),
@@ -56,6 +56,17 @@ describe("SiteHeader themes", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("skips even the WebGL probe on touch layouts", async () => {
+    vi.stubGlobal("WebGL2RenderingContext", class {});
+    const media = window.matchMedia("(pointer: coarse)");
+    vi.mocked(window.matchMedia).mockReturnValue(media);
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    await act(async () => {
+      renderHeader();
+    });
+    expect(getContext).not.toHaveBeenCalled();
   });
 
   it("keeps the CSS theme when the browser reports a major WebGL performance caveat", async () => {

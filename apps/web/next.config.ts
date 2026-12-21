@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
   output: "standalone",
   env: { NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_THEME_ASSET_VERSION: themeAssetVersion },
   outputFileTracingRoot: repositoryRoot,
-  experimental: lowMemoryBuild ? { cpus: 1 } : undefined,
+  experimental: {
+    ...(lowMemoryBuild ? { cpus: 1 } : {}),
+    // Webpack otherwise splits the shared root stylesheet into three blocking requests.
+    ...(process.env.TURBOPACK ? {} : { cssChunking: false })
+  },
   async redirects() {
     return [
       {

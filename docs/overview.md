@@ -1,6 +1,6 @@
 # SquaredMedia 项目总览
 
-最后核验：2026-08-12
+本页涵盖 MacCMS 模板与 Next.js 前台的整合版本。
 
 ## 项目定位
 
@@ -13,6 +13,7 @@
 - 登录设备插件：`addons/pingfangdevice/`
 - 生产 API 插件：`addons/pingfangapi/`
 - 视频数据中心插件（含豆瓣模块）：`addons/vodops/`
+- 影片整理与资源审核插件：`addons/vodmerge/`
 - 插件发布包：`dist/pingfangdevice.tar.gz`、`dist/pingfangapi.tar.gz`、`dist/vodops.tar.gz`
 
 这些名称会参与 MacCMS 配置、远端目录、路由、数据库表和部署脚本，不应仅因仓库名称不同而单独重命名。若要迁移运行时标识，需要同时核对模板配置、插件钩子、数据库、发布脚本和线上安装状态。
@@ -25,13 +26,22 @@ SquaredMedia/
 ├── addons/                       # MacCMS 插件源码
 │   ├── pingfangapi/              # React 生产 API 与 MacCMS 数据适配
 │   ├── pingfangdevice/           # 登录设备与会话管理
-│   └── vodops/                   # 质量扫描/修复与豆瓣匹配/同步
+│   ├── vodops/                   # 质量扫描/修复与豆瓣匹配/同步
+│   └── vodmerge/                 # 影片审核工作台与资源合并
 ├── apps/web/                     # Next.js App Router 前台、API 客户端、单元/E2E 测试与构建配置
 ├── docker/                       # PHP 8.4 + Apache 开发镜像
-├── docs/                         # 规范、模块说明、运维文档和历史方案
+├── docs/                         # 规范、模块说明与文档导航
+│   ├── runbooks/                 # 部署、恢复和数据维护操作手册
+│   ├── audits/                   # 带日期的历史审计快照
+│   └── superpowers/              # 历史设计与实施方案
 ├── ops/                          # 安全规则快照及 Next.js 的 Nginx/systemd 配置
 ├── preview/                      # 浏览器预览页面及模拟数据
-├── scripts/                      # 校验、打包、部署、回滚和数据维护脚本
+├── scripts/                      # 工程脚本与分类导航
+│   ├── build/                    # 主题、插件、播放器与服务打包
+│   ├── verify/                   # 模板、兼容、预览与发布包检查
+│   ├── deploy/                   # 部署、回滚与非密码环境参数
+│   ├── data/                     # 分类一致性与海报修复
+│   └── figma-product-baseline/    # 独立的设计基线工具源码
 ├── server/                       # PHP 预览渲染器与本地 React API 验收适配器
 ├── services/game-server/         # 五子棋与你画我猜 WebSocket 房间服务
 ├── template/pingfangvideo/       # 可部署的 MacCMS 主题源码
@@ -43,7 +53,7 @@ SquaredMedia/
 └── README.md                     # 安装、发布与部署使用说明
 ```
 
-`dist/` 是 `npm run package` 生成且被 Git 忽略的发布目录，不是源码。`.worktrees/`、依赖目录、缓存、日志及 `.DS_Store` 也不属于项目交付内容。
+`dist/` 是 `npm run package` 生成的发布目录，`output/` 保存本地验证截图和临时报告；两者均被 Git 忽略，不是源码。`.worktrees/`、依赖目录、缓存、日志及 `.DS_Store` 也不属于项目交付内容。
 
 ## 模块职责
 
@@ -58,6 +68,7 @@ SquaredMedia/
 | `addons/pingfangdevice/` | 管理设备会话，并为主题提供动态筛选、线路检测和联机游戏短票据 | 是，打包并由部署脚本安装 | [MacCMS 插件](addons.md) |
 | `scripts/figma-product-baseline/` | 维护代码对齐的 Figma 产品基准、主题说明、组件状态和受保护 Raw Evidence | 否，本地设计工具，不进入生产包 | 目录内 `README.md` |
 | `addons/vodops/` | 通用质量扫描、CSV、显式单条修复；完整吸收豆瓣 ID 匹配、资料/评分同步、任务、校准、专项体检、AI 复核和日志，并兼容原 `douban_*` 数据及 `admin/douban/*` 路由 | 是，作为一个插件独立打包并由部署脚本安装 | [MacCMS 插件](addons.md) |
+| `addons/vodmerge/` | 跨轮次影片审核、资源预览、处理历史和条件回滚；保留采集暂存合并 | 独立版本化 ZIP，CLI 安装；不随主题发布 | [VodMerge 使用说明](../addons/vodmerge/README.md) |
 | `ops/security/` | 保存需人工审核和应用的防火墙规则数据，不参与主题或插件发布 | 否 | 本文 |
 | `scripts/`、`tests/`、`.github/` | 本地与 CI 验证、发布包构建、部署回滚、分类维护和海报修复 | 工程支撑 | [开发、发布与运维](development-and-operations.md) |
 | `docs/` | 保存当前规范、模块上下文、操作手册和历史设计记录 | 不进入生产包 | 本文与各模块文档 |
@@ -70,7 +81,7 @@ SquaredMedia/
 1. 以 `template/pingfangvideo/` 为生产事实源。
 2. 修改模板前遵循 [MacCMS 主题开发规范](maccms-theme-development-spec.md)，并阅读对应的 MacCMS 官方主题文档。
 3. `preview/` 和 `server/` 只用于本地验证；禁止把本地路径、Docker、localhost 或 npm 命令写入生产主题。
-4. 七夕页面由 `html/label/qixi.html` 与 `js/qixi-particle-rose.js` 组成，可通过 `preview/qixi.html` 独立验收；它不经过通用静态路由或 PHP renderer。
+4. 七夕页面由 `html/label/qixi.html` 与 `js/qixi-particle-bouquet.js` 组成，可通过 `preview/qixi.html` 独立验收；它不经过通用静态路由或 PHP renderer。
 5. 页面、标签或路由变化应同步更新测试和兼容性校验。
 
 ### Next.js 前台基座
@@ -109,6 +120,8 @@ npm run verify:release
 
 当前打包脚本生成 `pingfangvideo` 主题、`pingfangdevice`、`pingfangapi`、`vodops`、独立播放器和联机游戏服务六个归档。`npm run deploy` 安装主题与三个生产插件，并更新联机游戏进程；独立播放器仍需单独授权和安装。Next.js standalone 由 `npm run deploy:web` 走独立 staging 链路，不混入这些 MacCMS 归档。部署与回滚边界见 [开发、发布与运维](development-and-operations.md)。
 
+VodMerge 通过 `npm run package:vodmerge` 单独生成 `dist/vodmerge-1.8.0.zip` 与 SHA-256 文件，常规主题发布不会安装该插件。
+
 GitHub Actions 只执行验证、打包并上传这六个发布单元，不连接生产服务器，也不修改数据库。
 
 ### 数据维护
@@ -117,10 +130,10 @@ GitHub Actions 只执行验证、打包并上传这六个发布单元，不连�
 
 - `vodops` 的扫描过程只生成插件自有审计快照；任务结束后，管理员可逐条确认父分类、年份、地区、语言和海报修复。每次写入保留字段原值并条件复检，但不替代数据库完整备份和写入授权。
 - `vodops` 内的豆瓣模块继续使用原 `douban_*` 表；匹配、同步、校准和任务执行是显式写入流程，普通安装、打包与发布验证不会运行真实同步。同步不会覆盖现有 `vod_pic`。
-- `scripts/sql/maccms-vod-category-maintenance.sql` 只修正分类父子关系，不根据片名猜测分类。
-- `scripts/repair-vod-posters.php` 默认预演，按本地文件存在性和确定性匹配修复海报，并保留应用报告与备份表。
+- `scripts/data/maccms-vod-category-maintenance.sql` 只修正分类父子关系，不根据片名猜测分类。
+- `scripts/data/repair-vod-posters.php` 默认预演，按本地文件存在性和确定性匹配修复海报，并保留应用报告与备份表。
 
-执行前分别阅读 [视频分类整理](maccms-vod-category-maintenance.md) 与 [视频海报修复](maccms-vod-poster-repair.md)。生产数据快照类文档只用于审计，不应当作长期不变的代码配置。
+执行前分别阅读 [视频分类整理](runbooks/maccms-vod-category-maintenance.md) 与 [视频海报修复](runbooks/maccms-vod-poster-repair.md)。生产数据快照类文档只用于审计，不应当作长期不变的代码配置。
 
 ## 文档使用约定
 
@@ -128,9 +141,9 @@ GitHub Actions 只执行验证、打包并上传这六个发布单元，不连�
 - [知识库](knowledge-base/README.md) 保存当前项目深度总览、带日期快照和可复用的商业、产品、架构与治理研究；其中已明确区分当前代码、未提交工作区、外部参考和生产证据。
 - `docs/private-video-product-optimization.md` 是 2026-07-23 的产品审查快照，评分、性能样本和“尚未实现”清单可能已经过时；当前实现事实应回到本文、[Next.js 前台](web-frontend.md)、[生产 API](pingfangapi.md)和迁移矩阵。根目录 `TODOList.md` 只记录可独立完成的小迭代。
 - `docs/maccms-theme-development-spec.md` 是主题修改的仓库内规范。
-- `docs/maccms-vod-*.md` 是数据维护操作手册。
+- `docs/runbooks/` 保存部署、恢复和数据维护操作手册；入口见 [文档导航](README.md)。
 - `docs/superpowers/` 保存仍有追溯价值的带日期设计，以及未进入当前实现的历史计划；其中的路径和预期结果不自动代表当前实现。
-- `docs/vod-poster-provider-matches-20260716.md` 是特定日期的生产数据审计快照，可能随持续采集或人工修复失效。
+- `docs/audits/vod-poster-provider-matches-20260716.md` 是特定日期的生产数据审计快照，可能随持续采集或人工修复失效。
 - `scripts/figma-product-baseline/` 当前维护的是以 MacCMS 源码为事实源的 Figma 基准，并把旧 Next.js 映射标为 archive。合入本轮 `apps/web/` 后，必须先扩展其 source roots、页面/组件映射和验证契约，才能宣称 Figma 已覆盖当前 React 实现；现有 Raw Evidence 仍保持只读。
 - `项目管理/` 保存 Obsidian 项目记录和带时间点的 Codex 历史快照；理解当前实现时仍应以源码、测试和本目录中的现行文档为准。
 
@@ -142,5 +155,5 @@ GitHub Actions 只执行验证、打包并上传这六个发布单元，不连�
 - `preview/qixi.html` 直接加载生产 CSS 与七夕粒子脚本；`npm run verify:preview` 不执行该 Canvas 动画，视觉与交互仍需浏览器验收。
 - Docker 通过 `PINGFANG_PREVIEW_DATA` 显式指向容器内挂载的样例数据；自动路由验证仍以 `npm run verify:preview` 为准，浏览器静态预览需通过 HTTP 服务访问 `/preview/index.html`。
 - `ops/security/gptbot-ip-rules.json` 是独立规则数据文件，仓库内没有自动应用它的脚本；使用前需要在目标防火墙或面板中再次核对格式、来源和有效期。
-- `scripts/figma-product-baseline/` 是手工运行的历史设计基线工具，不在 `package.json` 或 CI 发布链中；其中固定的提交和审批短语不代表当前分支。
-- `output/playwright/` 是被忽略的 Playwright 截图、跟踪和报告目录，可随时重建；`output/` 下的其他内容没有稳定用途，长期资料应放入职责明确的 `docs/`。
+- `scripts/figma-product-baseline/` 是手工运行的历史设计基线工具，不在 `package.json` 或 CI 发布链中；其中固定的提交和审批短语不代表当前 `master`。
+- `output/` 只保存可重新生成的本地截图和临时报告；需要长期追溯的审计资料放入 `docs/audits/`，不依赖本地生成目录。

@@ -58,6 +58,14 @@ describe("SiteHeader themes", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps the CSS theme when the browser reports a major WebGL performance caveat", async () => {
+    vi.stubGlobal("WebGL2RenderingContext", class {});
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    renderHeader();
+    await waitFor(() => expect(getContext).toHaveBeenCalledWith("webgl2", { failIfMajorPerformanceCaveat: true }));
+    expect(document.querySelector('script[src*="liquid-cinema"]')).toBeNull();
+  });
+
   it("restores immersive dark and includes series navigation on both layouts", async () => {
     localStorage.setItem("pingfang_theme", "immersive-dark");
     renderHeader();
@@ -94,6 +102,7 @@ describe("SiteHeader themes", () => {
   });
 
   it.each([
+    { id: "poster-magazine", label: "赛博朋克" },
     { id: "dunhuang-caisson", label: "敦煌流光" },
     { id: "ink-wash", label: "水墨映画" }
   ])("offers, applies, and restores the $label theme", async ({ id, label }) => {
@@ -113,14 +122,14 @@ describe("SiteHeader themes", () => {
     expect(document.documentElement).toHaveAttribute("data-theme", id);
   });
 
-  it("offers, applies, and restores the Digital Particles theme", async () => {
+  it("offers, applies, and restores the Retro Terminal theme", async () => {
     const firstRender = renderHeader();
     fireEvent.click(screen.getByRole("button", { name: "主题" }));
-    const digitalOptions = screen.getAllByRole("button", { name: "数码粒子", hidden: true });
+    const digitalOptions = screen.getAllByRole("button", { name: "复古终端", hidden: true });
 
     expect(digitalOptions).toHaveLength(1);
     digitalOptions.forEach((option) => expect(option).toHaveAttribute("data-theme-option", "digital-particles"));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "数码粒子" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "复古终端" })));
 
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "digital-particles"));
     expect(localStorage.getItem("pingfang_theme")).toBe("digital-particles");
@@ -129,7 +138,7 @@ describe("SiteHeader themes", () => {
     renderHeader();
     fireEvent.click(screen.getByRole("button", { name: "主题" }));
 
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "数码粒子", hidden: true })[0]).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "复古终端", hidden: true })[0]).toHaveAttribute("aria-pressed", "true"));
     expect(document.documentElement).toHaveAttribute("data-theme", "digital-particles");
   });
 

@@ -14,12 +14,13 @@
 <link rel="stylesheet" href="{$maccms.path_tpl}css/games.css?v=__PINGFANG_GAMES_STYLE_VERSION__">
 {/if}
 <link rel="stylesheet" href="{$maccms.path_tpl}css/responsive.css?v=__PINGFANG_RESPONSIVE_STYLE_VERSION__">
+<link rel="stylesheet" href="{$maccms.path_tpl}css/liquid-cinema.css?v=__PINGFANG_LIQUID_CINEMA_STYLE_VERSION__">
 <link data-ink-theme-stylesheet data-href="{$maccms.path_tpl}css/ink-wash.css?v=__PINGFANG_INK_WASH_VERSION__">
 <script>
 (function(){
   try {
     var theme = window.localStorage.getItem("pingfang_theme");
-    var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash";
+    var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash" || theme === "immersive-dark";
     var foundationTheme = theme === "blue-pink-purple" || theme === "poster-magazine";
     var activate = function(selector) {
       var stylesheet = document.querySelector(selector);
@@ -37,8 +38,8 @@
   } catch (error) {}
 })();
 </script>
-<script src="{$maccms.path}static/js/jquery.js"></script>
+<script{if condition="!isset($pingfang_sync_core_scripts)"} defer{/if} src="{$maccms.path}static/js/jquery.js?v={:substr(hash_file('sha256', ROOT_PATH . 'static/js/jquery.js'), 0, 12)}"></script>
 <script>
 var maccms={"path":"{:rtrim($maccms['path'], '/')}","mid":"{$maccms.mid}","aid":"{$maccms.aid}","url":"{$maccms.site_url}","wapurl":"{$maccms.site_wapurl}","mob_status":"{$maccms.mob_status}"};
 </script>
-<script src="{$maccms.path}static/js/home.js"></script>
+<script{if condition="!isset($pingfang_sync_core_scripts)"} defer{/if} src="{$maccms.path}static/js/home.js?v={:substr(hash_file('sha256', ROOT_PATH . 'static/js/home.js'), 0, 12)}"></script>

@@ -6,6 +6,21 @@ function e(mixed $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function format_score(mixed $value): string
+{
+    if (!is_numeric($value)) {
+        return '';
+    }
+
+    $score = (float) $value;
+    if (!is_finite($score) || $score <= 0 || $score > 10) {
+        return '';
+    }
+
+    $formatted = number_format($score, 1, '.', '');
+    return (float) $formatted > 0 ? $formatted : '';
+}
+
 function path_for(string $route, array $params = []): string
 {
     $query = http_build_query(['route' => $route] + $params);
@@ -14,8 +29,10 @@ function path_for(string $route, array $params = []): string
 
 function render_layout(array $data, string $title, string $content, bool $loadGameStyles = false): string
 {
+    $themeOptions = file_get_contents(dirname(__DIR__, 2) . '/template/pingfangvideo/html/public/theme_options.html');
     $nav = '<a href="' . e(path_for('home')) . '" data-nav-section="home">首页</a>';
     $nav .= '<a href="' . e(path_for('categories')) . '" data-nav-section="videos">视频</a>';
+    $nav .= '<a href="' . e(path_for('topics')) . '" data-nav-section="topics">专题</a>';
     $nav .= '<a href="' . e(path_for('games')) . '" data-nav-section="games">游戏</a>';
     $drawerCategories = implode('', array_map(
         static fn (string $category): string => '<a href="' . e(path_for('category', ['name' => $category])) . '">' . e($category) . '</a>',
@@ -37,12 +54,13 @@ function render_layout(array $data, string $title, string $content, bool $loadGa
   <link rel="stylesheet" href="/template/pingfangvideo/css/style.css">
   <link data-theme-stylesheet data-href="/template/pingfangvideo/css/themes.css">
 ' . $gameStylesheet . '  <link rel="stylesheet" href="/template/pingfangvideo/css/responsive.css">
+  <link rel="stylesheet" href="/template/pingfangvideo/css/liquid-cinema.css">
 ' . $gameStylesheet . '  <link data-ink-theme-stylesheet data-href="/template/pingfangvideo/css/ink-wash.css">
   <script>
   (function(){
     try {
       var theme = window.localStorage.getItem("pingfang_theme");
-      var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash";
+      var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash" || theme === "immersive-dark";
       var foundationTheme = theme === "blue-pink-purple" || theme === "poster-magazine";
       var activate = function(selector) {
         var stylesheet = document.querySelector(selector);
@@ -79,34 +97,7 @@ function render_layout(array $data, string $title, string $content, bool $loadGa
     <div class="theme-switcher" data-theme-switcher>
       <button class="theme-switcher-trigger" type="button" data-theme-switcher-trigger aria-expanded="false" aria-controls="themeSwitcherMenu">主题</button>
       <div class="theme-switcher-menu" id="themeSwitcherMenu" data-theme-switcher-menu hidden>
-        <button class="theme-option is-active" type="button" data-theme-option="default" aria-pressed="true">
-          <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
-          <span>液态影院</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>
-          <span>极光夜幕</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="poster-magazine" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-poster" aria-hidden="true"></span>
-          <span>海报画廊</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="dunhuang-caisson" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-dunhuang" aria-hidden="true"></span>
-          <span>敦煌流光</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="digital-particles" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-digital" aria-hidden="true"></span>
-          <span>数码粒子</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="pixel-frog" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-pixel" aria-hidden="true"></span>
-          <span>像素蛙</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="ink-wash" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-ink" aria-hidden="true"></span>
-          <span>水墨映画</span>
-        </button>
+        <div data-theme-switcher-options>' . $themeOptions . '</div>
       </div>
     </div>
     <a class="history-link" href="' . e(path_for('history')) . '">观看记录</a>
@@ -124,46 +115,20 @@ function render_layout(array $data, string $title, string $content, bool $loadGa
   <nav class="mobile-drawer-links" aria-label="移动端快捷导航">
     <a href="' . e(path_for('home')) . '" data-nav-section="home">首页</a>
     <a href="' . e(path_for('categories')) . '" data-nav-section="videos">视频</a>
+    <a href="' . e(path_for('topics')) . '" data-nav-section="topics">专题</a>
     <a href="' . e(path_for('games')) . '" data-nav-section="games">游戏</a>
   </nav>
   <div class="mobile-drawer-section mobile-drawer-account"><span>账号</span><div class="mobile-drawer-user"><a class="mobile-drawer-login" href="' . e(path_for('login')) . '">登录</a></div></div>
   <div class="mobile-drawer-section mobile-theme-section" data-theme-switcher-mobile>
     <span>主题</span>
     <div class="theme-option-grid">
-      <button class="theme-option is-active" type="button" data-theme-option="default" aria-pressed="true">
-        <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
-        <span>液态影院</span>
-      </button>
-      <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
-        <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>
-        <span>极光夜幕</span>
-      </button>
-      <button class="theme-option" type="button" data-theme-option="poster-magazine" aria-pressed="false">
-        <span class="theme-option-swatch theme-option-swatch-poster" aria-hidden="true"></span>
-        <span>海报画廊</span>
-      </button>
-      <button class="theme-option" type="button" data-theme-option="dunhuang-caisson" aria-pressed="false">
-        <span class="theme-option-swatch theme-option-swatch-dunhuang" aria-hidden="true"></span>
-        <span>敦煌流光</span>
-      </button>
-      <button class="theme-option" type="button" data-theme-option="digital-particles" aria-pressed="false">
-        <span class="theme-option-swatch theme-option-swatch-digital" aria-hidden="true"></span>
-        <span>数码粒子</span>
-      </button>
-      <button class="theme-option" type="button" data-theme-option="pixel-frog" aria-pressed="false">
-        <span class="theme-option-swatch theme-option-swatch-pixel" aria-hidden="true"></span>
-        <span>像素蛙</span>
-      </button>
-      <button class="theme-option" type="button" data-theme-option="ink-wash" aria-pressed="false">
-        <span class="theme-option-swatch theme-option-swatch-ink" aria-hidden="true"></span>
-        <span>水墨映画</span>
-      </button>
+      ' . $themeOptions . '
     </div>
   </div>
   <div class="mobile-drawer-section"><span>影片分类</span><div class="mobile-drawer-cats">' . $drawerCategories . '</div></div>
 </aside>
 <main id="mainContent" tabindex="-1">' . $content . '</main>
-<script src="/template/pingfangvideo/js/app.js" data-pixel-confetti-src="/template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4"></script>
+<script defer src="/template/pingfangvideo/js/app.js" data-pixel-confetti-src="/template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4" data-dunhuang-two-src="/template/pingfangvideo/js/two.min.js?v=0.8.24" data-liquid-cinema-src="/template/pingfangvideo/js/liquid-cinema.min.js"></script>
 </body>
 </html>';
 }
@@ -171,10 +136,14 @@ function render_layout(array $data, string $title, string $content, bool $loadGa
 function render_cards(array $videos): string
 {
     return implode('', array_map(static function (array $video): string {
-        return '<a class="vod-card" href="' . e(path_for('detail', ['id' => $video['id']])) . '">
-  <span class="poster"><img src="' . e($video['poster']) . '" alt="' . e($video['title']) . '" loading="lazy" decoding="async" width="300" height="450" sizes="(max-width: 560px) 46vw, (max-width: 920px) 30vw, 180px"><em class="quality-badge">' . e($video['remark']) . '</em><span class="score-badge">' . e($video['score']) . '</span></span>
+        $score = format_score($video['score'] ?? null);
+        $remark = trim((string) ($video['remark'] ?? ''));
+        $year = trim((string) ($video['year'] ?? ''));
+        $meta = array_filter([$year !== '0' ? $year : '', $video['category'] ?? ''], static fn ($value): bool => trim((string) $value) !== '');
+        return '<a class="vod-card" href="' . e(path_for('detail', ['id' => $video['id']])) . '" title="' . e($video['title']) . '">
+  <span class="poster"><img src="' . e($video['poster']) . '" alt="' . e($video['title']) . '" loading="lazy" decoding="async" width="300" height="450" sizes="(max-width: 560px) 46vw, (max-width: 920px) 30vw, 180px">' . ($remark !== '' ? '<em class="quality-badge">' . e($remark) . '</em>' : '') . ($score !== '' ? '<span class="score-badge">' . $score . '</span>' : '') . '</span>
   <strong>' . e($video['title']) . '</strong>
-  <span class="card-meta"><span>' . e($video['category']) . '</span><span>' . e($video['year']) . '</span></span>
+  <span class="card-meta">' . implode('', array_map(static fn ($value): string => '<span>' . e($value) . '</span>', $meta)) . '</span>
 </a>';
     }, $videos));
 }
@@ -183,13 +152,14 @@ function render_home_shelf_card(array $video, bool $featured = false): string
 {
     $image = $featured ? ($video['backdrop'] ?? $video['poster']) : $video['poster'];
     $cardClass = $featured ? 'home-shelf-card is-featured' : 'home-shelf-card';
-    $badge = $featured ? ($video['category'] ?? '热播') : ($video['remark'] ?? '高清');
-    $meta = $featured ? ($video['remark'] ?? '更新中') : ((string) $video['year'] . ' · ' . (string) ($video['class'] ?? $video['category']));
+    $remark = trim((string) ($video['remark'] ?? ''));
+    $score = format_score($video['score'] ?? null);
+    $year = trim((string) ($video['year'] ?? ''));
+    $meta = implode(' · ', array_filter([$year !== '0' ? $year : '', $video['category'] ?? ''], static fn ($value): bool => trim((string) $value) !== ''));
 
     return '<a class="' . e($cardClass) . '" href="' . e(path_for('detail', ['id' => $video['id']])) . '" title="' . e($video['title']) . '">
-  <span class="home-shelf-poster"><img src="' . e($image) . '" alt="' . e($video['title']) . '" loading="lazy" decoding="async" width="300" height="450" sizes="(max-width: 760px) 50vw, (max-width: 1020px) 33vw, 180px"><em>' . e($badge) . '</em></span>
+  <span class="home-shelf-poster"><img src="' . e($image) . '" alt="' . e($video['title']) . '" loading="lazy" decoding="async" width="300" height="450" sizes="(max-width: 760px) 50vw, (max-width: 1020px) 33vw, 180px">' . ($remark !== '' ? '<em class="quality-badge">' . e($remark) . '</em>' : '') . ($score !== '' ? '<span class="home-shelf-score score-badge">' . $score . '</span>' : '') . '</span>
   <span class="home-shelf-body"><strong>' . e($video['title']) . '</strong><small>' . e($meta) . '</small></span>
-  <span class="home-shelf-score">' . e($video['score']) . '</span>
 </a>';
 }
 
@@ -237,20 +207,21 @@ function render_hero_carousel(array $data, array $videos): string
 
     foreach ($banners as $index => $video) {
         $active = $index === 0 ? ' is-active' : '';
-        $backdrop = $video['backdrop'] ?? $video['poster'];
+        $backdrop = !empty($video['backdrop']) ? $video['backdrop'] : $video['poster'];
         $duration = $video['duration'] ?? '时长待定';
-        $version = $video['version'] ?? ($video['remark'] ?? '高清');
+        $version = trim((string) ($video['version'] ?? '')) ?: trim((string) ($video['remark'] ?? ''));
         $priorityImage = $index === 0
             ? '<img class="banner-priority-image" src="' . e($backdrop) . '" alt="" aria-hidden="true" width="1920" height="1080" loading="eager" decoding="async" fetchpriority="high" data-banner-priority-image>'
             : '';
         $priorityClass = $index === 0 ? ' has-priority-image' : '';
-        $slides .= '<article class="hero-slide' . $active . $priorityClass . '" data-carousel-slide data-banner-bg="' . e($backdrop) . '">
+        $layout = !empty($video['backdrop']) ? 'backdrop' : 'poster';
+        $slides .= '<article class="hero-slide' . $active . $priorityClass . '" data-carousel-slide data-banner-layout="' . $layout . '" data-banner-bg="' . e($backdrop) . '">
   <span class="banner-bg">' . $priorityImage . '</span>
   <span class="banner-content">
     <span class="banner-copy">
       <em class="eyebrow">热播推荐</em>
       <strong>' . e($video['title']) . '</strong>
-      <span class="banner-meta"><i>' . e($video['year']) . '</i><i>' . e($video['class'] ?? $video['category']) . '</i><i>' . e($duration) . '</i><i>' . e($version) . '</i></span>
+      <span class="banner-meta"><i>' . e($video['year']) . '</i><i>' . e($video['class'] ?? $video['category']) . '</i><i>' . e($duration) . '</i>' . ($version !== '' ? '<i>' . e($version) . '</i>' : '') . '</span>
       <small>' . e($video['summary']) . '</small>
     </span>
     <span class="banner-actions"><a class="primary-btn" href="' . e(path_for('play', ['id' => $video['id'], 'episode' => 1])) . '">立即播放</a><a class="ghost-btn" href="' . e(path_for('detail', ['id' => $video['id']])) . '">详情介绍</a></span>
@@ -337,7 +308,7 @@ function render_player_preview(array $data, array $video, array $episode, string
         $episodeSection = '<section class="wrap content-section" id="episodeList" aria-label="选集列表" data-episode-drawer><div class="episode-drawer-head"><div><span>正在播放</span><h2 id="episodeDrawerTitle">选择剧集</h2></div><button type="button" data-episode-drawer-close aria-label="关闭选集">×</button></div><div class="episode-box"><div class="section-head compact"><h2>在线播放</h2><span>' . count($video['episodes']) . ' 集</span></div><div class="episode-grid">' . $episodeLinks . '</div></div></section>';
     }
 
-    $content = '<section class="player-page"><div class="wrap"><div class="player-head"><div><span class="eyebrow">' . e($eyebrow) . '</span><h1>' . e($video['title']) . ' - ' . e($episode['name']) . '</h1></div><a class="ghost-btn" href="' . e(path_for('detail', ['id' => $video['id']])) . '">返回详情</a></div><div class="player-shell" role="region" aria-label="' . $playerLabel . '"><video controls preload="metadata" playsinline poster="' . e($video['poster']) . '"><source src="' . e($episode['src']) . '" type="video/mp4"></video></div><div class="player-toolbar" role="group" aria-label="播放控制"><span>' . e($video['title']) . ' / ' . e($episode['name']) . '</span><div class="player-toolbar-actions">' . $actions . '</div></div></div></section>' . $episodeSection;
+    $content = '<section class="player-page"><div class="wrap"><div class="player-head"><div><span class="eyebrow">' . e($eyebrow) . '</span><h1>' . e($video['title']) . ' <span class="player-episode-name">' . e($episode['name']) . '</span></h1></div><a class="ghost-btn" href="' . e(path_for('detail', ['id' => $video['id']])) . '">返回详情</a></div><div class="player-shell" role="region" aria-label="' . $playerLabel . '"><video controls preload="metadata" playsinline poster="' . e($video['poster']) . '"><source src="' . e($episode['src']) . '" type="video/mp4"></video></div><div class="player-toolbar" role="group" aria-label="播放控制"><span>' . e($video['title']) . ' / ' . e($episode['name']) . '</span><div class="player-toolbar-actions">' . $actions . '</div></div></div></section>' . $episodeSection;
 
     return render_layout($data, $video['title'], $content);
 }
@@ -540,6 +511,20 @@ function render_game_drawguess_preview(): string
 <script src="/template/pingfangvideo/js/multiplayer-games.js"></script>';
 }
 
+function series_topics(array $data): array
+{
+    $videos = array_column($data['videos'], null, 'id');
+    $topics = [];
+    foreach ($data['topics'] ?? [] as $topic) {
+        $members = array_filter(array_map(static fn ($id) => $videos[$id] ?? null, $topic['videoIds']));
+        if ($members) {
+            $topic['videos'] = array_values($members);
+            $topics[$topic['id']] = $topic;
+        }
+    }
+    return $topics;
+}
+
 function render_page(array $data, string $route, array $query): string
 {
     if ($route === 'login') {
@@ -634,7 +619,32 @@ function render_page(array $data, string $route, array $query): string
             return '<article class="category-tile"><a class="category-hit" href="' . $href . '" aria-label="进入' . e($category) . '"></a><div class="category-main"><span>' . e($category) . '</span><em>' . $count . ' 部</em></div><div class="category-children"><a class="category-sort sort-latest" href="' . $latestHref . '">最新</a><a class="category-sort sort-hot" href="' . $hotHref . '">最热</a><a class="category-sort sort-score" href="' . $scoreHref . '">评分</a></div></article>';
         }, $categories));
 
-        return render_layout($data, '视频分类', '<section class="wrap page-title"><span class="eyebrow">视频</span><h1>视频分类</h1><p>从这里进入当前站点的全部视频分类。</p></section><section class="wrap category-index">' . $tiles . '</section>' . render_pagination('categories', [], $page, $totalPages));
+        $topicTile = '<a class="category-tile" href="' . e(path_for('topics')) . '"><span class="category-main"><span>专题</span><em>查看全部</em></span><span class="category-children card-meta">系列电影与多季剧集</span></a>';
+        return render_layout($data, '视频分类', '<section class="wrap page-title"><span class="eyebrow">视频</span><h1>视频分类</h1><p>从这里进入当前站点的全部视频分类。</p></section><section class="wrap category-index">' . $topicTile . $tiles . '</section>' . render_pagination('categories', [], $page, $totalPages));
+    }
+
+    if ($route === 'topics') {
+        $cards = '';
+        foreach (series_topics($data) as $topic) {
+            $loading = $cards === '' ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+            $cards .= '<a class="vod-card" href="' . e(path_for('topic', ['id' => $topic['id']])) . '">'
+                . '<span class="poster"><img src="' . e($topic['videos'][0]['poster']) . '" alt="" width="300" height="450" ' . $loading . ' decoding="async"></span>'
+                . '<strong>' . e($topic['title']) . '</strong><span class="card-meta">可见 ' . count($topic['videos']) . ' 部</span></a>';
+        }
+        $list = $cards ? '<div class="vod-grid">' . $cards . '</div>'
+            : '<div class="content-empty-state" role="status"><strong>暂无可浏览的系列专题</strong><a href="' . e(path_for('videos')) . '">浏览影片库</a></div>';
+        return render_layout($data, '专题', '<section class="wrap page-title page-heading-compact"><h1 id="topicsTitle">系列专题</h1></section>'
+            . '<section class="wrap content-section" aria-labelledby="topicsTitle">' . $list . '</section>');
+    }
+
+    if ($route === 'topic') {
+        $topic = series_topics($data)[$query['id'] ?? 0] ?? ['title' => '专题详情', 'videos' => []];
+        $blurb = !empty($topic['blurb']) ? '<p>' . e($topic['blurb']) . '</p>' : '';
+        $list = $topic['videos'] ? '<div class="vod-grid">' . render_cards($topic['videos']) . '</div>'
+            : '<div class="content-empty-state" role="status"><strong>暂无可浏览的影片</strong></div>';
+        return render_layout($data, $topic['title'], '<section class="wrap page-title page-heading-compact"><h1>' . e($topic['title']) . '</h1>' . $blurb . '</section>'
+            . '<section class="wrap content-section" aria-labelledby="topicMembers"><div class="section-head compact"><h2 id="topicMembers">专题影片 · 可见 ' . count($topic['videos']) . ' 部</h2>'
+            . '<a href="' . e(path_for('topics')) . '">全部专题</a></div>' . $list . '</section>');
     }
 
     if ($route === 'games') {
@@ -740,17 +750,18 @@ function render_page(array $data, string $route, array $query): string
         $sortLinks .= '<a' . ($sort === 'score' ? ' class="is-active"' : '') . ' href="' . e(path_for($routeName, ['name' => $name, 'area' => $area, 'year' => $year, 'class' => $class, 'lang' => $lang, 'letter' => $letter, 'sort' => 'score'])) . '">评分</a>';
         $filter = '<section class="wrap filter-panel category-filter" data-filter-drawer>' . $channelSearch
             . '<div class="filter-row"><strong>类型</strong><div class="filter-options">' . $typeLinks . '</div></div>'
-            . '<div class="filter-row"><strong>地区</strong><div class="filter-options">' . $areaLinks . '</div></div>'
-            . '<div class="filter-row"><strong>年份</strong><div class="filter-options">' . $yearLinks . '</div></div>'
-            . '<div class="filter-row"><strong>语言</strong><div class="filter-options">' . $langLinks . '</div></div>'
-            . '<div class="filter-row"><strong>字母</strong><div class="filter-options letter-options">' . $letterLinks . '</div></div>'
+            . '<div class="filter-row" data-filter-kind="area"><strong>地区</strong><div class="filter-options">' . $areaLinks . '</div></div>'
+            . '<div class="filter-row" data-filter-kind="year"><strong>年份</strong><div class="filter-options">' . $yearLinks . '</div></div>'
             . '<div class="filter-row"><strong>排序</strong><div class="filter-options">' . $sortLinks . '</div></div>'
+            . '<details class="filter-advanced"' . ($lang !== '' || $letter !== '' ? ' open' : '') . '><summary>更多筛选</summary>'
+            . '<div class="filter-row"><strong>语言</strong><div class="filter-options">' . $langLinks . '</div></div>'
+            . '<div class="filter-row"><strong>字母</strong><div class="filter-options letter-options">' . $letterLinks . '</div></div></details>'
             . '<div class="filter-actions"><a class="filter-reset" href="' . e(path_for($routeName, $name !== '' ? ['name' => $name] : [])) . '">重置筛选</a></div>'
             . '</section>';
         $pagination = render_pagination($routeName, ['name' => $name, 'area' => $area, 'year' => $year, 'class' => $class, 'lang' => $lang, 'letter' => $letter, 'sort' => $sort], $page, $totalPages);
         $pageTitle = $name !== '' ? $name : $defaultTitle;
         $emptyState = '<div class="content-empty-state" data-empty-state hidden role="status"><strong>暂无符合条件的影片</strong><span>试试清除筛选条件，或浏览其他频道。</span><a href="' . e(path_for($routeName, $name !== '' ? ['name' => $name] : [])) . '">重置筛选</a></div>';
-        return render_layout($data, $pageTitle, '<section class="wrap page-title filter-page-title"><span class="eyebrow">分类浏览</span><h1>' . e($pageTitle) . '</h1><p>按' . e(sort_label($sort)) . '排序，共 ' . $totalCount . ' 部内容。</p></section>' . $filter . '<section class="wrap content-section"><div class="vod-grid" data-empty-container data-empty-item=".vod-card">' . render_cards($pagedVideos) . $emptyState . '</div>' . $pagination . '</section>');
+        return render_layout($data, $pageTitle, '<section class="wrap page-title filter-page-title page-heading-compact"><span class="eyebrow">分类浏览</span><h1>' . e($pageTitle) . '</h1><p>按' . e(sort_label($sort)) . '排序，共 ' . $totalCount . ' 部内容。</p></section>' . $filter . '<section class="wrap content-section"><div class="vod-grid" data-empty-container data-empty-item=".vod-card">' . render_cards($pagedVideos) . $emptyState . '</div>' . $pagination . '</section>');
     }
 
     if ($route === 'search') {
@@ -788,7 +799,10 @@ function render_page(array $data, string $route, array $query): string
         }
         $filter .= '</section>';
         $list = implode('', array_map(static function (array $video): string {
-            return '<a class="list-item" href="' . e(path_for('detail', ['id' => $video['id']])) . '"><img src="' . e($video['poster']) . '" alt="' . e($video['title']) . '" loading="lazy" decoding="async" width="96" height="144" sizes="96px"><span><strong>' . e($video['title']) . '</strong><small>' . e($video['actor']) . '</small><span class="card-meta"><span>' . e($video['category']) . '</span><span>' . e($video['year']) . '</span><span>' . e($video['score']) . ' 分</span></span><em>' . e($video['summary']) . '</em></span></a>';
+            $score = format_score($video['score'] ?? null);
+            $year = trim((string) ($video['year'] ?? ''));
+            $meta = array_filter([$year !== '0' ? $year : '', $video['category'] ?? ''], static fn ($value): bool => trim((string) $value) !== '');
+            return '<a class="list-item" href="' . e(path_for('detail', ['id' => $video['id']])) . '" title="' . e($video['title']) . '"><img src="' . e($video['poster']) . '" alt="' . e($video['title']) . '" loading="lazy" decoding="async" width="96" height="144" sizes="96px"><span><strong>' . e($video['title']) . '</strong><small>' . e($video['actor']) . '</small><span class="card-meta">' . implode('', array_map(static fn ($value): string => '<span>' . e($value) . '</span>', $meta)) . ($score !== '' ? '<span>' . $score . ' 分</span>' : '') . '</span><em>' . e($video['summary']) . '</em></span></a>';
         }, $videos));
         $sectionHead = $type !== '' ? '<div class="section-head compact"><h2>' . e($type) . '</h2><span>搜索结果</span></div>' : '';
         $emptyState = '<div class="content-empty-state" data-empty-state hidden role="status"><strong>没有找到相关影片</strong><span>换个关键词或清除频道筛选后再试。</span><a href="' . e(path_for('videos')) . '">浏览影片库</a></div>';
@@ -797,6 +811,8 @@ function render_page(array $data, string $route, array $query): string
 
     if ($route === 'detail') {
         $video = find_video($data, (int) ($query['id'] ?? 1));
+        $score = format_score($video['score'] ?? null);
+        $remark = trim((string) ($video['remark'] ?? ''));
         $episodes = implode('', array_map(static function (array $episode) use ($video): string {
             return '<a href="' . e(path_for('play', ['id' => $video['id'], 'episode' => $episode['no']])) . '">' . e($episode['name']) . '</a>';
         }, $video['episodes']));
@@ -808,19 +824,30 @@ function render_page(array $data, string $route, array $query): string
         $detailHero = '<section class="detail-hero">'
             . '<span class="detail-backdrop" aria-hidden="true"><img src="' . e($video['poster']) . '" alt="" width="380" height="570" decoding="async"></span>'
             . '<div class="wrap detail-grid">'
-            . '<div class="detail-poster"><img src="' . e($video['poster']) . '" alt="' . e($video['title']) . '" width="380" height="570" loading="eager" decoding="async" fetchpriority="high" sizes="(max-width: 760px) 116px, 250px"><span>' . e($video['remark']) . '</span></div>'
+            . '<div class="detail-poster"><img src="' . e($video['poster']) . '" alt="' . e($video['title']) . '" width="380" height="570" loading="eager" decoding="async" fetchpriority="high" sizes="(max-width: 760px) 116px, 250px">' . ($remark !== '' ? '<span>' . e($remark) . '</span>' : '') . '</div>'
             . '<div class="detail-main detail-panel"><div class="detail-primary">'
             . '<span class="eyebrow">' . e($video['category']) . '</span>'
             . '<h1>' . e($video['title']) . '</h1>'
-            . '<p class="detail-meta" aria-label="影片信息"><span>' . e($video['year']) . '</span><span>' . e($video['area']) . '</span><span>' . e($video['class']) . '</span><span>' . e($video['lang']) . '</span></p>'
+            . '<p class="detail-meta" aria-label="影片信息"><span>' . e($video['year'] ?: '年份未知') . '</span><span>' . e($video['area']) . '</span><span>' . e($video['class']) . '</span><span>' . e($video['lang']) . '</span></p>'
             . '<div class="detail-actions"><a class="primary-btn" href="' . e(path_for('play', ['id' => $video['id'], 'episode' => 1])) . '">立即播放</a><a class="ghost-btn" href="' . e(path_for('down', ['id' => $video['id']])) . '">下载</a><a class="ghost-btn" href="' . e(path_for('report', ['id' => $video['id']])) . '">报错</a><a class="ghost-btn" href="' . e(path_for('category', ['name' => $video['category']])) . '">同类影片</a></div></div>'
             . '<p class="summary">' . e($video['summary']) . '</p>'
-            . '<div class="detail-interactions" aria-label="评分与反馈"><div class="interaction-panel score-panel"><span class="interaction-label">豆瓣评分</span><strong>' . e($video['score']) . '</strong><em>/ 10</em></div><div class="interaction-panel digg-panel"><span class="interaction-label">影片反馈</span><button class="ghost-btn" type="button">顶 <em aria-live="polite">' . e($video['up'] ?? 0) . '</em></button><button class="ghost-btn" type="button">踩 <em aria-live="polite">' . e($video['down'] ?? 0) . '</em></button></div></div>'
+            . '<div class="detail-interactions" aria-label="评分与反馈"><div class="interaction-panel score-panel"><span class="interaction-label">评分</span><strong' . ($score !== '' ? '' : ' class="score-unrated"') . '>' . ($score !== '' ? $score : '暂无评分') . '</strong>' . ($score !== '' ? '<em>/ 10</em>' : '') . '</div><div class="interaction-panel digg-panel"><span class="interaction-label">影片反馈</span><button class="ghost-btn" type="button">顶 <em aria-live="polite">' . e($video['up'] ?? 0) . '</em></button><button class="ghost-btn" type="button">踩 <em aria-live="polite">' . e($video['down'] ?? 0) . '</em></button></div></div>'
             . '<dl class="detail-data"><div><dt>导演</dt><dd>' . e($video['director']) . '</dd></div><div class="detail-data-cast"><dt>主演</dt><dd>' . $actorDetail . '</dd></div><div><dt>热度</dt><dd>' . e($video['hits']) . ' 次</dd></div><div><dt>更新</dt><dd>' . e($video['updated']) . '</dd></div></dl>'
             . '</div></div></section>';
         $episodeSection = '<section class="wrap content-section"><div class="episode-box"><div class="section-head compact"><h2>在线播放</h2><span>' . count($video['episodes']) . ' 集</span></div><div class="episode-grid">' . $episodes . '</div></div></section>';
 
-        return render_layout($data, $video['title'], $detailHero . $episodeSection);
+        $series = '';
+        foreach (series_topics($data) as $topic) {
+            if (count($topic['videos']) < 2 || !in_array($video['id'], $topic['videoIds'], true)) {
+                continue;
+            }
+            $siblings = array_filter($topic['videos'], static fn ($item) => $item['id'] !== $video['id']);
+            $heading = 'series-' . $topic['id'];
+            $series .= '<section class="wrap content-section detail-related" aria-labelledby="' . e($heading) . '">'
+                . '<div class="section-head"><h2 id="' . e($heading) . '">同系列影片</h2><a href="' . e(path_for('topic', ['id' => $topic['id']])) . '">' . e($topic['title']) . '</a></div>'
+                . '<div class="vod-grid compact-grid">' . render_cards($siblings) . '</div></section>';
+        }
+        return render_layout($data, $video['title'], $detailHero . $episodeSection . $series);
     }
 
     if ($route === 'copyright') {
@@ -860,8 +887,10 @@ function render_page(array $data, string $route, array $query): string
     $currentYearData['videos'] = $currentYearVideos;
     $rankVideos = array_slice(sort_videos($currentYearVideos, 'hot'), 0, 5);
     $rank = implode('', array_map(static function (array $video, int $index): string {
-        $meta = $video['year'] . ' · ' . ($video['class'] ?? $video['category']);
-        return '<a class="rank-item" href="' . e(path_for('detail', ['id' => $video['id']])) . '" data-rank-item data-rank-title="' . e($video['title']) . '" data-rank-meta="' . e($meta) . '" data-rank-score="' . e($video['score']) . '" data-rank-pic="' . e($video['poster']) . '"><span class="rank-thumb"><img src="' . e($video['poster']) . '" alt="' . e($video['title']) . '" width="112" height="84" loading="lazy" decoding="async" sizes="72px"><span class="rank-index">' . ($index + 1) . '</span></span><span class="rank-body"><strong>' . e($video['title']) . '</strong><em class="rank-meta">' . e($meta) . '</em></span><span class="rank-score">' . e($video['score']) . '</span></a>';
+        $score = format_score($video['score'] ?? null);
+        $year = trim((string) ($video['year'] ?? ''));
+        $meta = implode(' · ', array_filter([$year !== '0' ? $year : '', $video['category'] ?? ''], static fn ($value): bool => trim((string) $value) !== ''));
+        return '<a class="rank-item" href="' . e(path_for('detail', ['id' => $video['id']])) . '" title="' . e($video['title']) . '" data-rank-item data-rank-title="' . e($video['title']) . '" data-rank-meta="' . e($meta) . '" data-rank-score="' . $score . '" data-rank-pic="' . e($video['poster']) . '"><span class="rank-thumb"><img src="' . e($video['poster']) . '" alt="' . e($video['title']) . '" width="112" height="84" loading="lazy" decoding="async" sizes="72px"><span class="rank-index">' . ($index + 1) . '</span></span><span class="rank-body"><strong>' . e($video['title']) . '</strong><em class="rank-meta">' . e($meta) . '</em></span>' . ($score !== '' ? '<span class="rank-score">' . $score . '</span>' : '') . '</a>';
     }, $rankVideos, array_keys($rankVideos)));
 
     $preferredTabs = ['电影', '剧集', '电视剧', '综艺', '动漫', '纪录', '纪录片', '直播'];

@@ -2444,8 +2444,8 @@ npm run deploy:api
 可用空间，打印实际目标、`backend`/`api` 范围和判定原因。确认目标正确且当前
 MacCMS 数据库备份已经完成后，再执行第二条命令并按提示输入 `deploy`。
 
-部署入口会自动读取 `scripts/deploy-ping2.env`，不要求 `node_modules`，也不执行
-`npm ci`；确认后由 `scripts/deploy-theme.sh` 运行 `test:backend`、组包和归档校验。
+部署入口会自动读取 `scripts/deploy/deploy-ping2.env`，不要求 `node_modules`，也不执行
+`npm ci`；确认后由 `scripts/deploy/deploy-theme.sh` 运行 `test:backend`、组包和归档校验。
 它不发布主题、Next 或联机游戏服务。已经完成审批、目标复核和数据库备份的非交互
 任务可执行：
 
@@ -2500,7 +2500,7 @@ API_ROLLBACK_BACKUP=<id> npm run rollback:api
 保存该 ID 后，回滚时执行：
 
 ```bash
-source scripts/deploy-ping2.env
+source scripts/deploy/deploy-ping2.env
 API_ROLLBACK_BACKUP=<id> npm run rollback:api
 ```
 

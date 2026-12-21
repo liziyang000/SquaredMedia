@@ -83,7 +83,7 @@ node -e '
 npm run deploy:api -- --check
 ```
 
-该命令会自动读取 `scripts/deploy-ping2.env`，通过 SSH 检查目标 MacCMS 路径、API
+该命令会自动读取 `scripts/deploy/deploy-ping2.env`，通过 SSH 检查目标 MacCMS 路径、API
 安装状态、设备服务和 Hook 摘要、API 控制器配对状态及 `app_begin` 登记，再检查
 PHP CLI 扩展、数据库连接、必要字段、部署用户目录权限和可用磁盘空间，然后打印：
 
@@ -194,8 +194,8 @@ Pingfangapi deployment completed with scope backend.
 ```bash
 npm run test:backend
 # 以下 scope 由入口自动判断；api 只组包 API，backend 另含设备插件。
-DEPLOY_SCOPE=api node scripts/package-theme.mjs
-DEPLOY_SCOPE=api node scripts/verify-release.mjs
+DEPLOY_SCOPE=api node scripts/build/package-theme.mjs
+DEPLOY_SCOPE=api node scripts/verify/verify-release.mjs
 ```
 
 这些步骤由入口执行，不需要操作员逐条重复。`test:backend` 包括生产 API、控制器、
@@ -210,7 +210,7 @@ DEPLOY_SCOPE=api node scripts/verify-release.mjs
 
 ### 3.3 自动执行远端事务
 
-底层 `scripts/deploy-theme.sh` 会：
+底层 `scripts/deploy/deploy-theme.sh` 会：
 
 1. 只上传当前范围需要的受控归档；
 2. 在替换前验证归档和 PHP，并用归档中的同一体检实现复查环境、权限和数据库；
@@ -514,7 +514,7 @@ API_ROLLBACK_BACKUP=<id> npm run rollback:api
 立即把 ID 写入发布记录。回滚时执行：
 
 ```bash
-source scripts/deploy-ping2.env
+source scripts/deploy/deploy-ping2.env
 API_ROLLBACK_BACKUP=<id> npm run rollback:api
 ```
 
@@ -713,9 +713,9 @@ HTTP 验收或真实账号权限验收。
 
 - `scripts/deploy-pingfangapi.sh`
 - [`DeploymentCheck.php`](../addons/pingfangapi/service/DeploymentCheck.php)
-- [`scripts/deploy-theme.sh`](../scripts/deploy-theme.sh)
+- [`scripts/deploy/deploy-theme.sh`](../scripts/deploy/deploy-theme.sh)
 - [`scripts/rollback-api.sh`](../scripts/rollback-api.sh)
-- [`scripts/deploy-ping2.env`](../scripts/deploy-ping2.env)
+- [`scripts/deploy/deploy-ping2.env`](../scripts/deploy/deploy-ping2.env)
 - [PingFang API 详细说明](pingfangapi.md)
 - [开发、发布与数据运维](development-and-operations.md)
 - [主题与插件手动部署手册](manual-theme-addon-deployment.md)

@@ -13,7 +13,7 @@ Usage: npm run deploy:api -- [--check] [--backend] [--yes]
   --yes      Confirm the detected production deployment without an interactive prompt.
   --help     Show this help.
 
-The command loads scripts/deploy-ping2.env by default. Set
+The command loads scripts/deploy/deploy-ping2.env by default. Set
 PINGFANGAPI_DEPLOY_ENV_FILE to use another trusted deployment environment file.
 USAGE
 }
@@ -45,7 +45,7 @@ while [[ "$#" -gt 0 ]]; do
   shift
 done
 
-env_file="${PINGFANGAPI_DEPLOY_ENV_FILE:-$repo_root/scripts/deploy-ping2.env}"
+env_file="${PINGFANGAPI_DEPLOY_ENV_FILE:-$repo_root/scripts/deploy/deploy-ping2.env}"
 if [[ "$env_file" != /* ]]; then
   env_file="$repo_root/$env_file"
 fi
@@ -78,7 +78,7 @@ done
 
 device_session_file="$repo_root/addons/pingfangdevice/service/DeviceSession.php"
 device_hook_file="$repo_root/addons/pingfangdevice/Pingfangdevice.php"
-deploy_script="$repo_root/scripts/deploy-theme.sh"
+deploy_script="$repo_root/scripts/deploy/deploy-theme.sh"
 deployment_check_file="$repo_root/addons/pingfangapi/service/DeploymentCheck.php"
 for required_file in "$device_session_file" "$device_hook_file" "$deploy_script" "$deployment_check_file"; do
   if [[ ! -f "$required_file" || -L "$required_file" ]]; then

@@ -28,11 +28,12 @@
 - `html/index/index.html`：首页入口，包含沉浸式热播轮播、年度热度榜、频道快捷入口和本年最新上线分类标签页。
 - `html/vod/`：视频分类、筛选、搜索、详情、播放、试看、下载、版权、密码和剧情页面。
 - `html/user/`、`comment/`、`gbook/`、`book/`：用户和反馈相关页面。
-- `html/art/`、`topic/`、`actor/`、`role/`、`plot/`、`website/`：标准模块的页面或兜底页面。
+- `html/topic/` 提供系列专题列表和详情，入口在主导航、移动菜单与视频分类页。
+- `html/art/`、`actor/`、`role/`、`plot/`、`website/`：标准模块的页面或兜底页面。
 - `html/label/`、`map/`、`rss/`：自定义入口、历史/榜单、会员游戏大厅、七夕粒子页、站点地图和订阅输出。
 - `css/ink-wash.css`：独立且按需加载的水墨映画主题，使用宣纸浅底、墨灰文字、少量朱砂选中态和轻量 SVG；页面样式限定在 `html[data-theme="ink-wash"]` 下；菜单色样位于 `base.css`。
 - `css/`：`base.css`、`style.css` 和 `responsive.css` 按原级联顺序组成全站基础样式；`themes-foundation.css` 与 `themes.css` 按原有主题按需加载，`games.css` 只在游戏路由加载。像素主题标题和控件使用本地 Fusion Pixel Font 12px 比例简体中文字形，字体及其 OFL-1.1 许可证位于 `css/fonts/`。
-- `js/app.js`：移动导航、主题切换、登录/退出、收藏、分页跳转、首页标签页、自动下一集、动态筛选、详情页线路检测与健康线路桥接、轮播，以及 GSAP 入场和区块渐入动效；像素主题切换时复用本地 `canvas-confetti` 1.9.4 浏览器构建生成一次性方形边缘粒子，ISC 许可证随文件保留；`js/multiplayer-games.js` 负责联机房间、棋盘和画布交互，并用标签页身份区分同账号多开、通过 `?room=` 邀请链接自动加入房间；`js/qixi-particle-rose.js` 负责七夕 Canvas 点云花束及重播、分享和拖动交互。
+- `js/app.js`：移动导航、主题切换、登录/退出、收藏、分页跳转、首页标签页、自动下一集、动态筛选、详情页线路检测与健康线路桥接、轮播，以及 GSAP 入场和区块渐入动效；像素主题切换时复用本地 `canvas-confetti` 1.9.4 浏览器构建生成一次性方形边缘粒子，ISC 许可证随文件保留；`js/multiplayer-games.js` 负责联机房间、棋盘和画布交互，并用标签页身份区分同账号多开、通过 `?room=` 邀请链接自动加入房间；`js/qixi-particle-bouquet.js` 负责七夕 Three.js 粒子花束及重播、分享和指针交互。
 - `games/`：2048 与 Blockrain.js 的本地游戏运行时及原始许可证，以及一方实现的竹知了三阶段节奏玩法；竹知了包含指针/键盘操作、动态共鸣区、竹风与反向事件、分项评级和 Web Audio 合成声音，不提供可匿名打开的独立 `index.html`。五子棋和你画我猜也是一方实现，浏览器协议位于 `js/multiplayer-games.js`。游戏模板同时保留会员、游客与延迟脚本标记，`app.js` 读取 `user_id` Cookie 后切换可见区块并按需加载脚本；真实联机票据仍由服务端接口校验登录态后签发。
 - `images/`：站点、品牌及敦煌/像素/水墨主题 SVG；生产模板通过 `{$maccms.path_tpl}` 或主题 CSS 相对路径引用。
 - `player/`：独立的预加载/缓冲提示页及其样式，不等同于启用自定义播放器。
@@ -41,7 +42,14 @@
 
 ### 公共骨架
 
+- 普通页面按 `jquery.js → home.js → app.js` 的依赖顺序使用 `defer`，不阻塞正文解析；`maccms` 配置和主题恢复脚本保持同步。
+- 播放与试看页在公共头部前设置 `pingfang_sync_core_scripts`，保留动态播放器的同步依赖；会员收藏和播放记录初始化等待 `DOMContentLoaded`。
+- 首屏已经绘制时，晚到的 GSAP 不再重新隐藏首屏执行入场动画；其他动效和客户端路由的入场行为继续保留。
+- 播放和试看路由跳过 Redis/文件整页 HTML 缓存，避免把访客的空播放器返回给已登录用户；首页和数据查询缓存保留。收藏反馈同时识别 MacCMS 的 POST 参数及原有 URL 参数。
+- 设备插件在会话校验后，为 HTML GET 文档追加三份基础 CSS 的版本化 HTTP `Link` 预加载头；版本来自发布包的 `asset-preloads.json`，旧主题无清单时跳过。
+
 - `html/public/include.html` 在首屏绘制前读取 `localStorage` 中的 `pingfang_theme`、设置根主题并激活所需主题 CSS；游戏模板通过页面标记额外请求 `games.css`。随后加载 jQuery、MacCMS `maccms` 配置和 `home.js`。
+- `html/public/theme_options.html` 保存桌面与移动端共用的主题菜单，PHP 预览直接读取同一片段。
 - `html/public/head.html` 输出页面头部、搜索、用户状态、主题切换器和移动抽屉，并打开 `<main>`。
 - `html/public/foot.html` 关闭页面结构、保留隐藏计时钩子并加载共享 `app.js`；前台不再输出可见页脚。
 - 普通页面通过 `{include file="public/head" /}` 与 `{include file="public/foot" /}` 复用骨架；修改公共 include 后，生产环境需要清理 MacCMS 模板缓存。
@@ -50,9 +58,16 @@
 
 - 首页数据由 `maccms:vod` 和 `maccms:type` 在 MacCMS 运行时查询，内部字段使用 `$vo`，链接使用 `mac_url_vod_detail`、`mac_url_vod_play` 等 helper。
 - `vod/type.html` 和 `vod/show.html` 复用 `public/vod_filter_common.html`、`public/vod_grid_results.html`、`public/vod_card.html` 和 `public/paging.html`。
+- 分类与片库标题使用紧凑布局；语言、字母筛选收在原生“更多筛选”折叠区，已有对应条件时默认展开，移动端仍复用筛选抽屉。
 - 排序只走 `time`、`hits`、`score` 三个固定分支，避免把原始请求参数直接放入查询形状。
 - 主题的评分排序与展示读取 MacCMS 原生 `vod_score`；`vodops` 内的豆瓣模块把已校验的 `vod_douban_score` 镜像到该字段，未同步影片使用 `0`，本地预览不能证明线上评分已完成校准。
 - `app.js` 会向 `pingfangdevice/filters` 请求动态可用筛选项；失败时保留服务端输出的筛选，不阻断页面。
+
+### 系列专题
+
+- 原站通过 MacCMS 专题管理维护类型为「系列」的已启用专题，按关联影片顺序展示。专题沿用原站的 `application/common/util/SeriesTopics.php` 和控制器，主题包不包含这些核心扩展。
+- 专题目录读取 `series_topics`，详情读取 `series_topic.videos`。封面与数量均来自权限过滤后的成员。影片详情的 `series_topics` 已排除当前影片和没有其他可见成员的系列。不要用原始关联 ID 或未过滤的影片列表补齐。
+- 本地两套预览共用 `preview/data.json` 的 `topics` 示例，路由为 `?route=topics` 和 `?route=topic&id=1`。线上影片访问仍由会员权限决定。
 
 ### 详情与播放
 
@@ -67,13 +82,20 @@
 
 ## 当前视觉与动效
 
+- 敦煌流光首页按需加载本地 Two.js 0.8.24，在轮播右上角生成一次莲瓣与联珠藻井 SVG。CSS 控制 4.2 秒的展开和旋转，轮播离开视口或标签页隐藏时暂停，回来后接着播放。开启减少动态效果时保留静态装饰。MIT 许可证保存在 `js/TWO-MIT.txt`，静态与 PHP 预览共用同一运行时。
+- 首页轮播的按钮进度环使用 Web Animations API，5.2 秒走完后触发切换。悬停、键盘聚焦、触摸、切到后台或滚出视口会暂停计时，用户也能主动暂停和继续。不支持该 API 时沿用定时器。开启减少动态效果后关闭自动轮播，仍可手动切换。
+- 点击“本年最新上线”分类时，片单按标签顺序从左或右轻移淡入。键盘操作、浏览器前进后退和减少动态效果模式直接切换，重复点击当前分类不会新增历史记录。
+
 - 默认主题使用深夜蓝黑星空底色、紫蓝液态玻璃表面和高亮青色状态色；首页以全宽海报舞台和横向内容货架为主要视觉结构。
-- `blue-pink-purple`、`poster-magazine`、`dunhuang-caisson`、`digital-particles`、`pixel-frog` 和 `ink-wash` 通过根元素 `data-theme` 切换，选择保存在 `pingfang_theme`。
-- `poster-magazine` 只在对应主题选择器下改变首页舞台、榜单和卡片布局，登录页使用左对齐的杂志排版、硬边色块和偏移阴影；默认主题不共用这套重排。
-- 七套主题共用登录表单结构和交互，但视觉按主题适配：默认主题保留紫蓝液态玻璃，`blue-pink-purple` 使用青粉双辉光玻璃，`poster-magazine` 使用编辑设计，敦煌和像素青蛙延续各自既有样式，`digital-particles` 使用蓝色网格终端面板。
+- 默认主题的榜单、频道入口、筛选和影片资料区降低彩色玻璃与阴影强度，导航保留玻璃材质；可选主题各自定义表面样式。
+- 首页继续优先读取影片横图 `vod_pic_slide`，缺失时使用海报；默认主题将竖图完整放在舞台右侧。首张原生优先图片与后续背景加载后均按实际宽高修正构图，首张无 JavaScript 时仍有图片。
+- 可选主题通过根元素 `data-theme` 切换，选择保存在 `pingfang_theme`。
+- `immersive-dark` 显示为「沉浸黑」，在主题菜单中选择。首页使用满幅海报和深色遮罩，导航与分类标签以白色短线标记选中态，主按钮使用玫红，榜首使用黄色标记。影片卡片和播放页外围沿用同一套深色表面。
+- `poster-magazine` 显示为「赛博朋克」。首页轮播、榜单和登录面板使用黑底扫描线、霓虹描边和 45° 切角，黄色突出主要操作。标题及数字使用本地 Orbitron 和 JetBrains Mono 拉丁字形。
+- 各主题共用登录表单结构和交互。默认主题保留紫蓝液态玻璃，`blue-pink-purple` 使用青粉双辉光玻璃。
 - `ink-wash` 显示为「水墨映画」：以国画山水长卷为主视觉，首页用有皴纹、松树和云雾层次的山水画衬托左侧标题，影片海报保留在内容列表中。分类页标题、登录背景和页面底部沿用山水画面，宣纸和枯笔 SVG 补充质感；正文使用系统字体，标题适度使用系统宋体。移动端将山水收在主视觉下半部，省略轮播简介以维持原有高度。绘画资源为带透明通道的 WebP，文件名含内容摘要，仅选择水墨主题后加载；原有 6 个 SVG 保留。播放、搜索、关闭等继续沿用通用图标，主题切换保持辅助入口。
 - `pixel-frog` 使用深森林绿、亮青蛙绿、奶油白和少量珊瑚红，复用原创像素 SVG；标题、导航、按钮和标签使用本地中文像素字体，播放/搜索/关闭等功能符号使用独立像素 SVG。徽章跳动和四边向内的方形粒子只在用户主动切换时触发，并遵循 `prefers-reduced-motion`。
-- `digital-particles` 使用近黑蓝画布、4–10px 微圆角和冷蓝辉光表面；方块粒子按远、中、近三组使用不同尺寸与漂移距离，移动端减少粒子密度，粒子层不接收指针事件，并在 `prefers-reduced-motion` 下停止漂浮。
+- `digital-particles` 显示为「复古终端」。界面使用黑绿配色、琥珀高亮、本地 IBM Plex Mono 拉丁字形、方角面板和命令行光标。两款主题保留原有存储 ID，标题故障动效和光标闪烁遵循 `prefers-reduced-motion`。
 - `gsap.min.js` 仅在首页、桌面精细指针且未启用 `prefers-reduced-motion` 时由 `app.js` 按需加载。GSAP 负责首页入场时间线和轮播切换；其他设备使用 CSS 轮播回退，卡片 hover 保持为 CSS。
 - 轮播背景只在图片预加载成功后写入 CSS；海报或背景请求失败时切换到主题内置玻璃渐变，避免破图图标和动态层重复请求。
 

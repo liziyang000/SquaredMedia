@@ -14,6 +14,7 @@ const themeAssetVersion = createHash("sha256")
       .map((name) => readFileSync(new URL(`../../template/pingfangvideo/css/${name}.css`, import.meta.url), "utf8"))
       .join("\n")
   )
+  .update(readFileSync(new URL("../../template/pingfangvideo/js/liquid-cinema.min.js", import.meta.url)))
   .digest("hex")
   .slice(0, 12);
 

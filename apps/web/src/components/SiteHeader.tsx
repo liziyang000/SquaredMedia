@@ -1,3 +1,4 @@
+import Script from "next/script";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "../app/routing";
 
@@ -9,9 +10,9 @@ const themes = [
   { id: "default", label: "液态影院", swatch: "theme-option-swatch-default" },
   { id: "immersive-dark", label: "沉浸黑", swatch: "theme-option-swatch-immersive" },
   { id: "blue-pink-purple", label: "极光夜幕", swatch: "theme-option-swatch-aurora" },
-  { id: "poster-magazine", label: "海报画廊", swatch: "theme-option-swatch-poster" },
+  { id: "poster-magazine", label: "赛博朋克", swatch: "theme-option-swatch-cyberpunk" },
   { id: "dunhuang-caisson", label: "敦煌流光", swatch: "theme-option-swatch-dunhuang" },
-  { id: "digital-particles", label: "数码粒子", swatch: "theme-option-swatch-digital" },
+  { id: "digital-particles", label: "复古终端", swatch: "theme-option-swatch-terminal" },
   { id: "pixel-frog", label: "像素蛙", swatch: "theme-option-swatch-pixel" },
   { id: "ink-wash", label: "水墨映画", swatch: "theme-option-swatch-ink" }
 ] as const;
@@ -151,6 +152,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeId>("default");
   const [themeHydrated, setThemeHydrated] = useState(false);
+  const [glassSupported, setGlassSupported] = useState<boolean>();
   const themeMenuId = useId();
   const drawerRef = useRef<HTMLElement>(null);
   const drawerToggleRef = useRef<HTMLButtonElement>(null);
@@ -190,6 +192,13 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
     applyThemeToDocument(theme);
     persistTheme(theme);
   }, [theme, themeHydrated]);
+
+  useEffect(() => {
+    if (!themeHydrated || theme !== "default" || glassSupported !== undefined || !window.WebGL2RenderingContext || prefersReducedMotion()) return;
+    const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    setGlassSupported(Boolean(gl));
+  }, [theme, themeHydrated, glassSupported]);
 
   useEffect(
     () => () => {
@@ -413,6 +422,12 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
 
   return (
     <>
+      {glassSupported && theme === "default" && (
+        <Script
+          src={`${process.env.NEXT_PUBLIC_BASE_PATH ? process.env.NEXT_PUBLIC_BASE_PATH + "/react-theme" : "/template/pingfangvideo"}/js/liquid-cinema.min.js?v=${process.env.NEXT_PUBLIC_THEME_ASSET_VERSION}`}
+          strategy="lazyOnload"
+        />
+      )}
       <header className="site-header">
         <div className="wrap header-inner">
           <Link className="brand" to="/" aria-label={siteName}>
@@ -485,6 +500,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
           <div className="theme-switcher" ref={themeSwitcherRef}>
             <button
               className="theme-switcher-trigger"
+              data-theme-switcher-trigger=""
               ref={themeTriggerRef}
               type="button"
               aria-expanded={themeMenuOpen}
@@ -493,8 +509,8 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
             >
               主题
             </button>
-            <div className="theme-switcher-menu" ref={themeMenuRef} id={themeMenuId} hidden={!themeMenuOpen}>
-              {themeMenuOpen && <ThemeOptions theme={theme} onChange={chooseTheme} />}
+            <div className="theme-switcher-menu" data-theme-switcher-menu="" ref={themeMenuRef} id={themeMenuId} hidden={!themeMenuOpen}>
+              <div data-theme-switcher-options="">{themeMenuOpen && <ThemeOptions theme={theme} onChange={chooseTheme} />}</div>
             </div>
           </div>
           <div className="user-menu">

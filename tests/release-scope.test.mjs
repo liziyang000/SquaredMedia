@@ -5,8 +5,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
-const packageScript = path.join(root, "scripts", "package-theme.mjs");
-const verifyScript = path.join(root, "scripts", "verify-release.mjs");
+const packageScript = path.join(root, "scripts", "build/package-theme.mjs");
+const verifyScript = path.join(root, "scripts", "verify/verify-release.mjs");
 
 function run(script, cwd, scope) {
   return spawnSync(process.execPath, [script], {

@@ -156,10 +156,10 @@ Next 部署脚本实际读取以下连接参数：
 | `DEPLOY_IDENTITY_FILE` | 推荐     | 本机私钥的绝对路径                           |
 | `DEPLOY_PASSWORD`      | 否       | 仅兼容 `sshpass`；不要写入仓库，优先使用密钥 |
 
-仓库当前用 `scripts/deploy-ping2.env` 统一保存非秘密连接配置。发布前检查该文件指向的确实是目标服务器，但不要把密码、私钥内容或 Token 写入文件。也可以在当前终端临时导出这些变量。
+仓库当前用 `scripts/deploy/deploy-ping2.env` 统一保存非秘密连接配置。发布前检查该文件指向的确实是目标服务器，但不要把密码、私钥内容或 Token 写入文件。也可以在当前终端临时导出这些变量。
 
 ```bash
-source scripts/deploy-ping2.env
+source scripts/deploy/deploy-ping2.env
 
 printf 'host=%s user=%s port=%s\n' "$DEPLOY_HOST" "$DEPLOY_USER" "${DEPLOY_PORT:-22}"
 test -f "$DEPLOY_IDENTITY_FILE"
@@ -199,7 +199,7 @@ git rev-parse HEAD
 在仓库根目录运行：
 
 ```bash
-source scripts/deploy-ping2.env
+source scripts/deploy/deploy-ping2.env
 npm run deploy:web
 ```
 
@@ -218,7 +218,7 @@ npm run deploy:web
 需要忽略已有产物缓存、强制重新构建时使用：
 
 ```bash
-source scripts/deploy-ping2.env
+source scripts/deploy/deploy-ping2.env
 NEXT_DEPLOY_FORCE_REBUILD=1 npm run deploy:web
 ```
 
@@ -300,7 +300,7 @@ nginx -t
 优先使用发布成功后输出并保存的精确命令：
 
 ```bash
-source scripts/deploy-ping2.env
+source scripts/deploy/deploy-ping2.env
 NEXT_ROLLBACK_RELEASE=<previous-release-id> npm run rollback:web
 ```
 
@@ -317,7 +317,7 @@ YYYYMMDDTHHMMSSZ-12位归档摘要
 没有显式 release ID 时：
 
 ```bash
-source scripts/deploy-ping2.env
+source scripts/deploy/deploy-ping2.env
 npm run rollback:web
 ```
 

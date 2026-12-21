@@ -333,7 +333,7 @@ test("master themes, Qixi and member games keep their React behavior", async ({ 
 
   await page.goto("/");
   await page.getByRole("button", { name: "主题" }).click();
-  await page.getByRole("button", { name: "数码粒子" }).click();
+  await page.getByRole("button", { name: "复古终端" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "digital-particles");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "digital-particles");

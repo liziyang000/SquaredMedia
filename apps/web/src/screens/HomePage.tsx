@@ -473,6 +473,7 @@ function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] 
               className={tab.id === currentTab.id ? "is-active" : undefined}
               key={tab.id}
               id={`latest-tab-${tab.id}`}
+              data-home-tab={tab.id}
               ref={(node) => {
                 if (node) tabRefs.current.set(tab.id, node);
                 else tabRefs.current.delete(tab.id);

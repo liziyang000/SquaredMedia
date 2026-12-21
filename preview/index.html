@@ -12,12 +12,13 @@
   <link data-theme-stylesheet data-href="../template/pingfangvideo/css/themes.css?v=__PINGFANG_THEMES_VERSION__">
   <link data-game-stylesheet data-href="../template/pingfangvideo/css/games.css?v=__PINGFANG_GAMES_STYLE_VERSION__">
   <link rel="stylesheet" href="../template/pingfangvideo/css/responsive.css?v=__PINGFANG_RESPONSIVE_STYLE_VERSION__">
+  <link rel="stylesheet" href="../template/pingfangvideo/css/liquid-cinema.css?v=__PINGFANG_LIQUID_CINEMA_STYLE_VERSION__">
   <link data-ink-theme-stylesheet data-href="../template/pingfangvideo/css/ink-wash.css?v=__PINGFANG_INK_WASH_VERSION__">
   <script>
   (function(){
     try {
       var theme = window.localStorage.getItem("pingfang_theme");
-      var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash";
+      var validTheme = theme === "blue-pink-purple" || theme === "poster-magazine" || theme === "dunhuang-caisson" || theme === "digital-particles" || theme === "pixel-frog" || theme === "ink-wash" || theme === "immersive-dark";
       var foundationTheme = theme === "blue-pink-purple" || theme === "poster-magazine";
       var activate = function(selector) {
         var stylesheet = document.querySelector(selector);
@@ -60,34 +61,40 @@
     <div class="theme-switcher" data-theme-switcher>
       <button class="theme-switcher-trigger" type="button" data-theme-switcher-trigger aria-expanded="false" aria-controls="themeSwitcherMenu">主题</button>
       <div class="theme-switcher-menu" id="themeSwitcherMenu" data-theme-switcher-menu hidden>
-        <button class="theme-option is-active" type="button" data-theme-option="default" aria-pressed="true">
-          <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
-          <span>液态影院</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>
-          <span>极光夜幕</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="poster-magazine" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-poster" aria-hidden="true"></span>
-          <span>海报画廊</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="dunhuang-caisson" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-dunhuang" aria-hidden="true"></span>
-          <span>敦煌流光</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="digital-particles" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-digital" aria-hidden="true"></span>
-          <span>数码粒子</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="pixel-frog" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-pixel" aria-hidden="true"></span>
-          <span>像素蛙</span>
-        </button>
-        <button class="theme-option" type="button" data-theme-option="ink-wash" aria-pressed="false">
-          <span class="theme-option-swatch theme-option-swatch-ink" aria-hidden="true"></span>
-          <span>水墨映画</span>
-        </button>
+        <div data-theme-switcher-options>
+          <button class="theme-option is-active" type="button" data-theme-option="default" aria-pressed="true">
+            <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
+            <span>液态影院</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="immersive-dark" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-immersive" aria-hidden="true"></span>
+            <span>沉浸黑</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>
+            <span>极光夜幕</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="poster-magazine" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-cyberpunk" aria-hidden="true"></span>
+            <span>赛博朋克</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="dunhuang-caisson" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-dunhuang" aria-hidden="true"></span>
+            <span>敦煌流光</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="digital-particles" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-terminal" aria-hidden="true"></span>
+            <span>复古终端</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="pixel-frog" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-pixel" aria-hidden="true"></span>
+            <span>像素蛙</span>
+          </button>
+          <button class="theme-option" type="button" data-theme-option="ink-wash" aria-pressed="false">
+            <span class="theme-option-swatch theme-option-swatch-ink" aria-hidden="true"></span>
+            <span>水墨映画</span>
+          </button>
+        </div>
       </div>
     </div>
     <a class="history-link" href="?route=history">观看记录</a>
@@ -107,6 +114,7 @@
   <nav class="mobile-drawer-links" aria-label="移动端快捷导航">
     <a href="?route=home" data-route="home" data-nav-section="home">首页</a>
     <a href="?route=categories" data-route="categories" data-nav-section="videos">视频</a>
+    <a href="?route=topics" data-route="topics" data-nav-section="topics">专题</a>
     <a href="?route=games" data-route="games" data-nav-section="games">游戏</a>
   </nav>
   <div class="mobile-drawer-section mobile-drawer-account">
@@ -122,21 +130,25 @@
         <span class="theme-option-swatch theme-option-swatch-default" aria-hidden="true"></span>
         <span>液态影院</span>
       </button>
+      <button class="theme-option" type="button" data-theme-option="immersive-dark" aria-pressed="false">
+        <span class="theme-option-swatch theme-option-swatch-immersive" aria-hidden="true"></span>
+        <span>沉浸黑</span>
+      </button>
       <button class="theme-option" type="button" data-theme-option="blue-pink-purple" aria-pressed="false">
         <span class="theme-option-swatch theme-option-swatch-aurora" aria-hidden="true"></span>
         <span>极光夜幕</span>
       </button>
       <button class="theme-option" type="button" data-theme-option="poster-magazine" aria-pressed="false">
-        <span class="theme-option-swatch theme-option-swatch-poster" aria-hidden="true"></span>
-        <span>海报画廊</span>
+        <span class="theme-option-swatch theme-option-swatch-cyberpunk" aria-hidden="true"></span>
+        <span>赛博朋克</span>
       </button>
       <button class="theme-option" type="button" data-theme-option="dunhuang-caisson" aria-pressed="false">
         <span class="theme-option-swatch theme-option-swatch-dunhuang" aria-hidden="true"></span>
         <span>敦煌流光</span>
       </button>
       <button class="theme-option" type="button" data-theme-option="digital-particles" aria-pressed="false">
-        <span class="theme-option-swatch theme-option-swatch-digital" aria-hidden="true"></span>
-        <span>数码粒子</span>
+        <span class="theme-option-swatch theme-option-swatch-terminal" aria-hidden="true"></span>
+        <span>复古终端</span>
       </button>
       <button class="theme-option" type="button" data-theme-option="pixel-frog" aria-pressed="false">
         <span class="theme-option-swatch theme-option-swatch-pixel" aria-hidden="true"></span>
@@ -166,7 +178,7 @@
   <span data-route="detail"></span>
   <span data-route="play"></span>
 </template>
-<script src="../template/pingfangvideo/js/app.js?v=__PINGFANG_APP_VERSION__" data-pixel-confetti-src="../template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4"></script>
+<script defer src="../template/pingfangvideo/js/app.js?v=__PINGFANG_APP_VERSION__" data-pixel-confetti-src="../template/pingfangvideo/js/canvas-confetti.min.js?v=1.9.4" data-dunhuang-two-src="../template/pingfangvideo/js/two.min.js?v=0.8.24" data-liquid-cinema-src="../template/pingfangvideo/js/liquid-cinema.min.js?v=__PINGFANG_LIQUID_CINEMA_VERSION__"></script>
 <script type="module">
 const response = await fetch("/preview/data.json");
 const store = await response.json();
@@ -179,6 +191,7 @@ const videoPageSize = 4;
 const gameStylesheet = document.querySelector("[data-game-stylesheet]");
 let gameStylePromise = null;
 let renderSequence = 0;
+let carouselEvents;
 
 function url(route, params = {}) {
   const next = new URL(window.location.href);
@@ -286,6 +299,15 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+function formatScore(value) {
+  if ((typeof value !== "number" && typeof value !== "string") || String(value).trim() === "") return "";
+  if (typeof value === "string" && !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) return "";
+  const score = Number(value);
+  if (!Number.isFinite(score) || score <= 0 || score > 10) return "";
+  const formatted = (Math.round(score * 10) / 10).toFixed(1);
+  return Number(formatted) > 0 ? formatted : "";
+}
+
 function videoById(id) {
   return store.videos.find((video) => String(video.id) === String(id)) || store.videos[0];
 }
@@ -303,15 +325,19 @@ function filterVideos(category, area, year, genre, lang = "", letter = "") {
 }
 
 function card(video) {
+  const score = formatScore(video.score);
+  const remark = String(video.remark || "").trim();
+  const year = String(video.year ?? "").trim();
+  const meta = [year !== "0" ? year : "", video.category].filter((value) => String(value ?? "").trim()).map(escapeHtml);
   return `
-    <a class="vod-card" href="${url("detail", { id: video.id })}" data-route="detail">
+    <a class="vod-card" href="${url("detail", { id: video.id })}" title="${escapeHtml(video.title)}" data-route="detail">
       <span class="poster">
         <img src="${escapeHtml(video.poster)}" alt="${escapeHtml(video.title)}" loading="lazy" decoding="async" width="300" height="450" sizes="(max-width: 560px) 46vw, (max-width: 920px) 30vw, 180px">
-        <em class="quality-badge">${escapeHtml(video.remark)}</em>
-        <span class="score-badge">${escapeHtml(video.score)}</span>
+        ${remark ? `<em class="quality-badge">${escapeHtml(remark)}</em>` : ""}
+        ${score ? `<span class="score-badge">${score}</span>` : ""}
       </span>
       <strong>${escapeHtml(video.title)}</strong>
-      <span class="card-meta"><span>${escapeHtml(video.category)}</span><span>${escapeHtml(video.year)}</span></span>
+      <span class="card-meta">${meta.map((value) => `<span>${value}</span>`).join("")}</span>
     </a>`;
 }
 
@@ -333,34 +359,39 @@ function homeShelfPanel(tab) {
 function homeShelfCard(video, featured = false) {
   const image = featured ? (video.backdrop || video.poster) : video.poster;
   const cardClass = featured ? "home-shelf-card is-featured" : "home-shelf-card";
-  const badge = featured ? video.category : (video.remark || "高清");
-  const meta = featured ? (video.remark || "更新中") : `${video.year} · ${video.class || video.category}`;
+  const remark = String(video.remark || "").trim();
+  const score = formatScore(video.score);
+  const year = String(video.year ?? "").trim();
+  const meta = [year !== "0" ? year : "", video.category].filter((value) => String(value ?? "").trim()).join(" · ");
   return `
     <a class="${cardClass}" href="${url("detail", { id: video.id })}" title="${escapeHtml(video.title)}" data-route="detail">
       <span class="home-shelf-poster">
         <img src="${escapeHtml(image)}" alt="${escapeHtml(video.title)}" loading="lazy" decoding="async" width="300" height="450" sizes="(max-width: 760px) 50vw, (max-width: 1020px) 33vw, 180px">
-        <em>${escapeHtml(badge)}</em>
+        ${remark ? `<em class="quality-badge">${escapeHtml(remark)}</em>` : ""}
+        ${score ? `<span class="home-shelf-score score-badge">${score}</span>` : ""}
       </span>
       <span class="home-shelf-body">
         <strong>${escapeHtml(video.title)}</strong>
         <small>${escapeHtml(meta)}</small>
       </span>
-      <span class="home-shelf-score">${escapeHtml(video.score)}</span>
     </a>`;
 }
 
 function rankItem(video, index) {
+  const score = formatScore(video.score);
+  const year = String(video.year ?? "").trim();
+  const meta = [year !== "0" ? year : "", video.category].filter((value) => String(value ?? "").trim()).join(" · ");
   return `
-    <a class="rank-item" href="${url("detail", { id: video.id })}" data-route="detail" data-rank-item data-rank-title="${escapeHtml(video.title)}" data-rank-meta="${escapeHtml(video.year)} · ${escapeHtml(video.class || video.category)}" data-rank-score="${escapeHtml(video.score)}" data-rank-pic="${escapeHtml(video.poster)}">
+    <a class="rank-item" href="${url("detail", { id: video.id })}" title="${escapeHtml(video.title)}" data-route="detail" data-rank-item data-rank-title="${escapeHtml(video.title)}" data-rank-meta="${escapeHtml(meta)}" data-rank-score="${score}" data-rank-pic="${escapeHtml(video.poster)}">
       <span class="rank-thumb">
         <img src="${escapeHtml(video.poster)}" alt="${escapeHtml(video.title)}" width="112" height="84" loading="lazy" decoding="async" sizes="72px">
         <span class="rank-index">${index + 1}</span>
       </span>
       <span class="rank-body">
         <strong>${escapeHtml(video.title)}</strong>
-        <em class="rank-meta">${escapeHtml(video.year)} · ${escapeHtml(video.class || video.category)}</em>
+        <em class="rank-meta">${escapeHtml(meta)}</em>
       </span>
-      <span class="rank-score">${escapeHtml(video.score)}</span>
+      ${score ? `<span class="rank-score">${score}</span>` : ""}
     </a>`;
 }
 
@@ -368,18 +399,18 @@ function bannerSlide(video, index) {
   const active = index === 0 ? " is-active" : "";
   const backdrop = video.backdrop || video.poster;
   const duration = video.duration || "时长待定";
-  const version = video.version || video.remark || "高清";
+  const version = String(video.version || "").trim() || String(video.remark || "").trim();
   const priorityImage = index === 0
     ? `<img class="banner-priority-image" src="${escapeHtml(backdrop)}" alt="" aria-hidden="true" width="1920" height="1080" loading="eager" decoding="async" fetchpriority="high" data-banner-priority-image>`
     : "";
   return `
-    <article class="hero-slide${active}${index === 0 ? " has-priority-image" : ""}" data-carousel-slide data-banner-bg="${escapeHtml(backdrop)}">
+    <article class="hero-slide${active}${index === 0 ? " has-priority-image" : ""}" data-carousel-slide data-banner-layout="${video.backdrop ? "backdrop" : "poster"}" data-banner-bg="${escapeHtml(backdrop)}">
       <span class="banner-bg">${priorityImage}</span>
       <span class="banner-content">
         <span class="banner-copy">
           <em class="eyebrow">热播推荐</em>
           <strong>${escapeHtml(video.title)}</strong>
-          <span class="banner-meta"><i>${escapeHtml(video.year)}</i><i>${escapeHtml(video.class || video.category)}</i><i>${escapeHtml(duration)}</i><i>${escapeHtml(version)}</i></span>
+          <span class="banner-meta"><i>${escapeHtml(video.year)}</i><i>${escapeHtml(video.class || video.category)}</i><i>${escapeHtml(duration)}</i>${version ? `<i>${escapeHtml(version)}</i>` : ""}</span>
           <small>${escapeHtml(video.summary)}</small>
         </span>
         <span class="banner-actions">
@@ -394,6 +425,7 @@ function renderNav() {
   nav.innerHTML = [
     `<a href="${url("home")}" data-route="home" data-nav-section="home">首页</a>`,
     `<a href="${url("categories")}" data-route="categories" data-nav-section="videos">视频</a>`,
+    `<a href="${url("topics")}" data-route="topics" data-nav-section="topics">专题</a>`,
     `<a href="${url("games")}" data-route="games" data-nav-section="games">游戏</a>`
   ].join("");
 }
@@ -458,6 +490,10 @@ function renderCategoriesPage(page = 1) {
       <p>从这里进入当前站点的全部视频分类。</p>
     </section>
     <section class="wrap category-index">
+      <a class="category-tile" href="${url("topics")}" data-route="topics">
+        <span class="category-main"><span>专题</span><em>查看全部</em></span>
+        <span class="category-children card-meta">系列电影与多季剧集</span>
+      </a>
       ${pagedCategories.map((category) => `
         <article class="category-tile">
           <a class="category-hit" href="${url("category", { name: category })}" data-route="category" aria-label="进入${escapeHtml(category)}"></a>
@@ -1014,7 +1050,7 @@ function renderCategory(name, sort = "latest", area = "", year = "", genre = "",
   if (!pageParams.letter) delete pageParams.letter;
   if (!pageParams.sort || pageParams.sort === "latest") delete pageParams.sort;
   app.innerHTML = `
-    <section class="wrap page-title">
+    <section class="wrap page-title filter-page-title page-heading-compact">
       <span class="eyebrow">筛选</span>
       <h1>${escapeHtml(name || "影片库")}</h1>
       <p>按分类、地区、年份和排序方式查找内容。</p>
@@ -1036,32 +1072,18 @@ function renderCategory(name, sort = "latest", area = "", year = "", genre = "",
           ${store.categories.map((category) => `<a class="${category === name ? "is-active" : ""}" href="${filterUrl({ name: category })}">${escapeHtml(category)}</a>`).join("")}
         </div>
       </div>
-      <div class="filter-row">
+      <div class="filter-row" data-filter-kind="area">
         <strong>地区</strong>
         <div class="filter-options">
           <a class="${area ? "" : "is-active"}" href="${filterUrl({ area: "" })}">全部</a>
           ${areas.map((item) => `<a class="${item === area ? "is-active" : ""}" href="${filterUrl({ area: item })}">${escapeHtml(item)}</a>`).join("")}
         </div>
       </div>
-      <div class="filter-row">
+      <div class="filter-row" data-filter-kind="year">
         <strong>年份</strong>
         <div class="filter-options">
           <a class="${year ? "" : "is-active"}" href="${filterUrl({ year: "" })}">全部</a>
           ${years.map((item) => `<a class="${item === year ? "is-active" : ""}" href="${filterUrl({ year: item })}">${escapeHtml(item)}</a>`).join("")}
-        </div>
-      </div>
-      <div class="filter-row">
-        <strong>语言</strong>
-        <div class="filter-options">
-          <a class="${lang ? "" : "is-active"}" href="${filterUrl({ lang: "" })}">全部</a>
-          ${langs.map((item) => `<a class="${item === lang ? "is-active" : ""}" href="${filterUrl({ lang: item })}">${escapeHtml(item)}</a>`).join("")}
-        </div>
-      </div>
-      <div class="filter-row">
-        <strong>字母</strong>
-        <div class="filter-options letter-options">
-          <a class="${letter ? "" : "is-active"}" href="${filterUrl({ letter: "" })}">全部</a>
-          ${letters.map((item) => `<a class="${item === letter ? "is-active" : ""}" href="${filterUrl({ letter: item })}">${escapeHtml(item)}</a>`).join("")}
         </div>
       </div>
       <div class="filter-row">
@@ -1070,6 +1092,23 @@ function renderCategory(name, sort = "latest", area = "", year = "", genre = "",
           ${sorts.map(([value, label]) => `<a class="${value === currentSort ? "is-active" : ""}" href="${filterUrl({ sort: value })}">${escapeHtml(label)}</a>`).join("")}
         </div>
       </div>
+      <details class="filter-advanced"${lang || letter ? " open" : ""}>
+        <summary>更多筛选</summary>
+        <div class="filter-row">
+          <strong>语言</strong>
+          <div class="filter-options">
+            <a class="${lang ? "" : "is-active"}" href="${filterUrl({ lang: "" })}">全部</a>
+            ${langs.map((item) => `<a class="${item === lang ? "is-active" : ""}" href="${filterUrl({ lang: item })}">${escapeHtml(item)}</a>`).join("")}
+          </div>
+        </div>
+        <div class="filter-row">
+          <strong>字母</strong>
+          <div class="filter-options letter-options">
+            <a class="${letter ? "" : "is-active"}" href="${filterUrl({ letter: "" })}">全部</a>
+            ${letters.map((item) => `<a class="${item === letter ? "is-active" : ""}" href="${filterUrl({ letter: item })}">${escapeHtml(item)}</a>`).join("")}
+          </div>
+        </div>
+      </details>
       <div class="filter-actions">
         <a class="filter-reset" href="${url(routeName, name ? { name } : {})}">重置筛选</a>
       </div>
@@ -1135,16 +1174,20 @@ function renderSearch(keyword, type = "", genre = "") {
     <section class="wrap content-section">
       ${selectedType ? `<div class="section-head compact"><h2>${escapeHtml(selectedType)}</h2><span>搜索结果</span></div>` : ""}
       <div class="vod-list" data-empty-container data-empty-item=".list-item">
-        ${list.map((video) => `
-          <a class="list-item" href="${url("detail", { id: video.id })}" data-route="detail">
+        ${list.map((video) => {
+          const score = formatScore(video.score);
+          const year = String(video.year ?? "").trim();
+          return `
+          <a class="list-item" href="${url("detail", { id: video.id })}" title="${escapeHtml(video.title)}" data-route="detail">
             <img src="${escapeHtml(video.poster)}" alt="${escapeHtml(video.title)}" loading="lazy" decoding="async" width="96" height="144" sizes="96px">
             <span>
               <strong>${escapeHtml(video.title)}</strong>
               <small>${escapeHtml(video.actor)}</small>
-              <span class="card-meta"><span>${escapeHtml(video.category)}</span><span>${escapeHtml(video.year)}</span><span>${escapeHtml(video.score)} 分</span></span>
+              <span class="card-meta">${[year !== "0" ? year : "", video.category].filter((value) => String(value ?? "").trim()).map((value) => `<span>${escapeHtml(value)}</span>`).join("")}${score ? `<span>${score} 分</span>` : ""}</span>
               <em>${escapeHtml(video.summary)}</em>
             </span>
-          </a>`).join("")}
+          </a>`;
+        }).join("")}
         <div class="content-empty-state" data-empty-state hidden role="status">
           <strong>没有找到相关影片</strong>
           <span>换个关键词或清除频道筛选后再试。</span>
@@ -1154,8 +1197,46 @@ function renderSearch(keyword, type = "", genre = "") {
     </section>`;
 }
 
+function seriesTopics() {
+  const videos = new Map(store.videos.map((video) => [video.id, video]));
+  return store.topics.map((topic) => ({
+    ...topic,
+    videos: topic.videoIds.map((id) => videos.get(id)).filter(Boolean)
+  })).filter((topic) => topic.videos.length);
+}
+
+function renderTopics() {
+  const topics = seriesTopics();
+  app.innerHTML = `
+    <section class="wrap page-title page-heading-compact"><h1 id="topicsTitle">系列专题</h1></section>
+    <section class="wrap content-section" aria-labelledby="topicsTitle">
+      ${topics.length ? `<div class="vod-grid">${topics.map((topic, index) => `
+        <a class="vod-card" href="${url("topic", { id: topic.id })}" data-route="topic">
+          <span class="poster"><img src="${escapeHtml(topic.videos[0].poster)}" alt="" width="300" height="450" ${index === 0 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async"></span>
+          <strong>${escapeHtml(topic.title)}</strong>
+          <span class="card-meta">可见 ${topic.videos.length} 部</span>
+        </a>`).join("")}</div>` : `<div class="content-empty-state" role="status"><strong>暂无可浏览的系列专题</strong><a href="${url("videos")}">浏览影片库</a></div>`}
+    </section>`;
+}
+
+function renderTopic(id) {
+  const topic = seriesTopics().find((item) => item.id === Number(id)) ?? { title: "专题详情", videos: [] };
+  app.innerHTML = `
+    <section class="wrap page-title page-heading-compact">
+      <h1>${escapeHtml(topic.title)}</h1>
+      ${topic.blurb ? `<p>${escapeHtml(topic.blurb)}</p>` : ""}
+    </section>
+    <section class="wrap content-section" aria-labelledby="topicMembers">
+      <div class="section-head compact"><h2 id="topicMembers">专题影片 · 可见 ${topic.videos.length} 部</h2><a href="${url("topics")}">全部专题</a></div>
+      ${topic.videos.length ? `<div class="vod-grid">${topic.videos.map(card).join("")}</div>` : '<div class="content-empty-state" role="status"><strong>暂无可浏览的影片</strong></div>'}
+    </section>`;
+}
+
 function renderDetail(id) {
   const video = videoById(id);
+  const series = seriesTopics().filter((topic) => topic.videos.length > 1 && topic.videos.includes(video));
+  const score = formatScore(video.score);
+  const remark = String(video.remark || "").trim();
   const actor = String(video.actor || "待更新");
   const actorText = escapeHtml(actor);
   const actorDetail = new TextEncoder().encode(actor).length > 90
@@ -1167,14 +1248,14 @@ function renderDetail(id) {
       <div class="wrap detail-grid">
         <div class="detail-poster">
           <img src="${escapeHtml(video.poster)}" alt="${escapeHtml(video.title)}" loading="eager" decoding="async" width="380" height="570" sizes="(max-width: 760px) 116px, 250px">
-          <span>${escapeHtml(video.remark)}</span>
+          ${remark ? `<span>${escapeHtml(remark)}</span>` : ""}
         </div>
         <div class="detail-main detail-panel">
           <div class="detail-primary">
             <span class="eyebrow">${escapeHtml(video.category)}</span>
             <h1>${escapeHtml(video.title)}</h1>
             <p class="detail-meta" aria-label="影片信息">
-              <span>${escapeHtml(video.year)}</span>
+              <span>${escapeHtml(video.year || "年份未知")}</span>
               <span>${escapeHtml(video.area)}</span>
               <span>${escapeHtml(video.class)}</span>
               <span>${escapeHtml(video.lang)}</span>
@@ -1187,9 +1268,9 @@ function renderDetail(id) {
           <p class="summary">${escapeHtml(video.summary)}</p>
           <div class="detail-interactions" aria-label="评分与反馈">
             <div class="interaction-panel score-panel">
-              <span class="interaction-label">豆瓣评分</span>
-              <strong>${escapeHtml(video.score)}</strong>
-              <em>/ 10</em>
+              <span class="interaction-label">评分</span>
+              <strong${score ? "" : ' class="score-unrated"'}>${score || "暂无评分"}</strong>
+              ${score ? "<em>/ 10</em>" : ""}
             </div>
             <div class="interaction-panel digg-panel">
               <span class="interaction-label">影片反馈</span>
@@ -1216,7 +1297,12 @@ function renderDetail(id) {
           ${video.episodes.map((episode) => `<a href="${url("play", { id: video.id, episode: episode.no })}" data-route="play">${escapeHtml(episode.name)}</a>`).join("")}
         </div>
       </div>
-    </section>`;
+    </section>
+    ${series.map((topic) => `
+      <section class="wrap content-section detail-related" aria-labelledby="series-${topic.id}">
+        <div class="section-head"><h2 id="series-${topic.id}">同系列影片</h2><a href="${url("topic", { id: topic.id })}">${escapeHtml(topic.title)}</a></div>
+        <div class="vod-grid compact-grid">${topic.videos.filter((item) => item !== video).map(card).join("")}</div>
+      </section>`).join("")}`;
 }
 
 function renderPlay(id, episodeNo) {
@@ -1231,7 +1317,7 @@ function renderPlay(id, episodeNo) {
         <div class="player-head">
           <div>
             <span class="eyebrow">正在播放</span>
-            <h1>${escapeHtml(video.title)} - ${escapeHtml(episode.name)}</h1>
+            <h1>${escapeHtml(video.title)} <span class="player-episode-name">${escapeHtml(episode.name)}</span></h1>
           </div>
           <a class="ghost-btn" href="${url("detail", { id: video.id })}">返回详情</a>
         </div>
@@ -1273,7 +1359,11 @@ async function render() {
   const route = params.get("route") || "home";
   await ensureGameStyles(route);
   if (sequence !== renderSequence) return;
+  carouselEvents?.abort();
+  carouselEvents = new AbortController();
   if (route === "categories") renderCategoriesPage(params.get("page"));
+  else if (route === "topics") renderTopics();
+  else if (route === "topic") renderTopic(params.get("id"));
   else if (route === "videos") renderCategory(null, params.get("sort"), params.get("area"), params.get("year"), params.get("class"), params.get("page"), params.get("lang"), params.get("letter"), "videos");
   else if (route === "comics") renderComicsPage();
   else if (route === "articles") renderArticlesPage();
@@ -1302,9 +1392,10 @@ async function render() {
   window.PingFangVideo?.initFilterDrawers?.(app);
   window.PingFangVideo?.initEpisodeDrawer?.(app);
   window.PingFangVideo?.initDynamicVodFilters?.(app);
-  window.PingFangVideo?.initHeroCarousel?.(app);
+  window.PingFangVideo?.initHeroCarousel?.(app, carouselEvents.signal);
   window.PingFangVideo?.initMediaFallbacks?.(app);
   window.PingFangVideo?.initHomeMotion?.(app);
+  window.PingFangVideo?.syncDunhuangCaisson?.();
 }
 
 function bindSearchForms() {

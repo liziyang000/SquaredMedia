@@ -81,6 +81,8 @@ const requiredFiles = [
   "js/gsap.min.js",
   "js/canvas-confetti.min.js",
   "js/CANVAS-CONFETTI-ISC.txt",
+  "js/two.min.js",
+  "js/TWO-MIT.txt",
   "js/app.js",
   "js/multiplayer-games.js",
   "js/qixi-particle-rose.js",
@@ -243,22 +245,22 @@ const requiredRootFiles = [
   "addons/vodops/view/videos/index.html",
   "preview/data.json",
   "preview/qixi.html",
-  "scripts/lint-template.mjs",
-  "scripts/deploy-ping2.env",
+  "scripts/verify/lint-template.mjs",
+  "scripts/deploy/deploy-ping2.env",
   "scripts/deploy-pingfangapi.sh",
-  "scripts/deploy-theme.sh",
+  "scripts/deploy/deploy-theme.sh",
   "scripts/next-artifact-cache.mjs",
   "scripts/release-input-fingerprint.mjs",
-  "scripts/rollback-theme.sh",
-  "scripts/package-player.mjs",
-  "scripts/package-game-server.mjs",
+  "scripts/deploy/rollback-theme.sh",
+  "scripts/build/package-player.mjs",
+  "scripts/build/package-game-server.mjs",
   "scripts/rollback-next-web.sh",
-  "scripts/package-theme.mjs",
-  "scripts/verify-compat.mjs",
-  "scripts/verify-preview.mjs",
-  "scripts/verify-player-release.mjs",
-  "scripts/verify-game-server-release.mjs",
-  "scripts/verify-release.mjs",
+  "scripts/build/package-theme.mjs",
+  "scripts/verify/verify-compat.mjs",
+  "scripts/verify/verify-preview.mjs",
+  "scripts/verify/verify-player-release.mjs",
+  "scripts/verify/verify-game-server-release.mjs",
+  "scripts/verify/verify-release.mjs",
   "server/index.php",
   "server/lib/data.php",
   "server/lib/render.php",
@@ -301,7 +303,7 @@ for (const file of requiredFiles.filter((file) => file.startsWith("html/"))) {
 }
 
 function extractAnchorTexts(markup) {
-  return [...markup.matchAll(/<a\b[^>]*>([^<]*)<\/a>/g)].map((match) => match[1]);
+  return [...markup.matchAll(/<a\b(?:[^">]|"[^"]*")*>([^<]*)<\/a>/g)].map((match) => match[1]);
 }
 
 function extractCssRule(css, selector) {
@@ -346,7 +348,7 @@ assert.match(readme, /DEPLOY_PATH/);
 assert.match(readme, /DEPLOY_CLEAR_CACHE/);
 assert.match(readme, /npm run deploy:api -- --check/);
 assert.match(readme, /npm run deploy:api -- --backend/);
-assert.match(readme, /scripts\/deploy-ping2\.env/);
+assert.match(readme, /scripts\/deploy\/deploy-ping2\.env/);
 assert.match(readme, /ROLLBACK_BACKUP/);
 assert.match(readme, /GitHub Actions/);
 assert.match(readme, /登录设备管理/);
@@ -402,7 +404,8 @@ assert.doesNotMatch(include, /css\/style\.css\?v=20260619/);
 assert.doesNotMatch(include, /css\/style\.css\?v=20260620/);
 assert.doesNotMatch(include, /__ROOT__/);
 
-const head = readThemeFile("html/public/head.html");
+const headTemplate = readThemeFile("html/public/head.html");
+const head = headTemplate.replaceAll('{include file="public/theme_options" /}', readThemeFile("html/public/theme_options.html"));
 for (const field of ["title", "keywords", "description"]) {
   assert.ok(head.includes(`{if condition="isset($pingfang_seo_${field})"}`));
   assert.ok(head.includes(`{$pingfang_seo_${field}|htmlspecialchars=ENT_QUOTES,'UTF-8',false}`));
@@ -436,14 +439,15 @@ assert.match(head, /class="theme-switcher-menu" id="themeSwitcherMenu" data-them
 assert.doesNotMatch(head, /aria-haspopup=/);
 assert.match(head, /data-theme-option="default" aria-pressed="true"[\s\S]*?<span>液态影院<\/span>/);
 assert.match(head, /data-theme-option="blue-pink-purple" aria-pressed="false"[\s\S]*?<span>极光夜幕<\/span>/);
-assert.match(head, /data-theme-option="poster-magazine" aria-pressed="false"[\s\S]*?<span>海报画廊<\/span>/);
+assert.match(head, /data-theme-option="poster-magazine" aria-pressed="false"[\s\S]*?<span>赛博朋克<\/span>/);
 assert.match(head, /data-theme-option="dunhuang-caisson" aria-pressed="false"[\s\S]*?<span>敦煌流光<\/span>/);
-assert.match(head, /data-theme-option="digital-particles" aria-pressed="false"[\s\S]*?<span>数码粒子<\/span>/);
+assert.match(head, /data-theme-option="digital-particles" aria-pressed="false"[\s\S]*?<span>复古终端<\/span>/);
 assert.match(head, /data-theme-option="pixel-frog" aria-pressed="false"[\s\S]*?<span>像素蛙<\/span>/);
 assert.match(head, /class="mobile-drawer-section mobile-theme-section"/);
 assert.match(head, /data-theme-switcher-mobile/);
 const desktopNavLinks = head.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(desktopNavLinks), ["首页", "视频", "游戏"]);
+const primaryNav = ["首页", "视频", "专题", "游戏"];
+assert.deepEqual(extractAnchorTexts(desktopNavLinks), primaryNav);
 assert.match(desktopNavLinks, /<a href="\{\$maccms\.path\}" data-nav-section="home">首页<\/a>/);
 assert.match(desktopNavLinks, /<a href="\{:mac_url\('label\/categories'\)\}" data-nav-section="videos">视频<\/a>/);
 assert.match(desktopNavLinks, /<a href="\{:mac_url\('label\/games'\)\}" data-nav-section="games">游戏<\/a>/);
@@ -454,7 +458,10 @@ assert.doesNotMatch(desktopNavLinks, />漫画<\/a>|>文章<\/a>/);
 assert.doesNotMatch(desktopNavLinks, />分类<\/a>/);
 assert.doesNotMatch(desktopNavLinks, />收藏<\/a>/);
 const mobileDrawerLinks = head.match(/<nav class="mobile-drawer-links"[\s\S]*?<\/nav>/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(mobileDrawerLinks), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(mobileDrawerLinks), primaryNav);
+for (const links of [desktopNavLinks, mobileDrawerLinks]) {
+  assert.match(links, /href="\{:mac_url_topic_index\(\['page'=>1\]\)\}" data-nav-section="topics"/);
+}
 assert.match(mobileDrawerLinks, /data-nav-section="home">首页<\/a>/);
 assert.match(mobileDrawerLinks, /data-nav-section="videos">视频<\/a>/);
 assert.match(mobileDrawerLinks, /data-nav-section="games">游戏<\/a>/);
@@ -526,6 +533,10 @@ assert.doesNotMatch(foot, /js\/gsap\.min\.js/);
 assert.match(foot, /js\/app\.js\?v=__PINGFANG_APP_VERSION__" data-pixel-confetti-src="\{\$maccms\.path_tpl\}js\/canvas-confetti\.min\.js\?v=1\.9\.4"/);
 assert.doesNotMatch(foot, /<script src="[^\"]*canvas-confetti\.min\.js/);
 assert.doesNotMatch(foot, /https?:\/\/[^"']*canvas-confetti/);
+assert.match(foot, /data-dunhuang-two-src="\{\$maccms\.path_tpl\}js\/two\.min\.js\?v=0\.8\.24"/);
+assert.doesNotMatch(foot, /<script src="[^\"]*two\.min\.js/);
+assert.match(readThemeFile("js/TWO-MIT.txt"), /MIT License/);
+assert.match(readThemeFile("js/two.min.js"), /0\.8\.24/);
 assert.doesNotMatch(foot, /js\/app\.js\?v=20260621/);
 assert.match(foot, new RegExp(`js/app\\.js\\?v=${appVersionPlaceholder}`));
 assert.doesNotMatch(foot, /js\/app\.js\?v=20260615/);
@@ -584,6 +595,7 @@ assert.doesNotMatch(jumpPage, /Number\("\{\$wait\}"\) \* 1000/);
 const categoriesPage = readThemeFile("html/label/categories.html");
 assert.match(categoriesPage, /seo_title="视频分类"/);
 assert.match(categoriesPage, /category-index/);
+assert.match(categoriesPage, /class="category-tile" href="\{:mac_url_topic_index\(\['page'=>1\]\)\}"/);
 assert.doesNotMatch(categoriesPage, /class="category-search"/);
 assert.doesNotMatch(categoriesPage, /data-category-search/);
 assert.doesNotMatch(categoriesPage, /data-category-search-input/);
@@ -903,6 +915,7 @@ assert.match(hotLabelPage, /include file="public\/paging"/);
 assert.match(hotLabelPage, /\{include file="public\/foot" \/\}/);
 
 const videosLabelPage = readThemeFile("html/label/videos.html");
+assert.match(videosLabelPage, /class="wrap page-title page-heading-compact"/);
 assert.match(videosLabelPage, /seo_title="影片库"/);
 assert.match(
   videosLabelPage,
@@ -1013,9 +1026,18 @@ assert.match(userFavsPage, /type:\s*2/);
 assert.match(userFavsPage, /PingFangVideo\.clearFavoriteCache/);
 assert.doesNotMatch(userFavsPage, /user\/downs|user\/buy|user\/pay/);
 
+const topicIndex = readThemeFile("html/topic/index.html");
+const topicDetail = readThemeFile("html/topic/detail.html");
+assert.match(topicIndex, /foreach name="series_topics" item="topic"/);
+assert.match(topicIndex, /mac_url_topic_detail\(\$topic\)/);
+assert.match(topicIndex, /topic_pic\|mac_url_img/);
+assert.match(topicIndex, /count\(\$topic\['videos'\]\)/);
+assertRuntimeSeo(topicDetail, ["$obj.topic_name", "$obj.topic_key|default=''", "$obj.topic_blurb|default=''"]);
+assert.match(topicDetail, /mac_url_topic_index/);
+assert.match(topicDetail, /foreach name="series_topic\.videos" item="vo"[^}]*\}\s*\{include file="public\/vod_card"/);
+assert.doesNotMatch(topicIndex + topicDetail, /module-fallback|topic_rel_vod|obj\.vod_list|maccms:vod\b/, "use only the membership-filtered series supplied by the site");
+
 const fallbackPages = [
-  ["html/topic/index.html", "专题"],
-  ["html/topic/detail.html", "专题"],
   ["html/art/index.html", "文章"],
   ["html/art/confirm.html", "文章"],
   ["html/art/detail.html", "文章"],
@@ -1080,12 +1102,13 @@ assert.doesNotMatch(index, /data-gradient-strips?/);
 assert.match(index, /hero-slide/);
 assert.match(index, /banner-content/);
 assert.match(index, /data-banner-bg="\{if condition="\$vo\.vod_pic_slide neq ''"\}\{\$vo\.vod_pic_slide\|mac_url_img\}\{else\/\}\{\$vo\.vod_pic\|mac_url_img\}\{\/if\}"/);
+assert.match(index, /data-banner-layout="\{if condition="\$vo\.vod_pic_slide neq ''"\}backdrop\{else\/\}poster\{\/if\}"/);
 assert.match(index, /\{if condition="\$key eq 1"\}\s*\{if condition="\$vo\.vod_pic_slide neq ''"\}\s*<img class="banner-priority-image" src="\{\$vo\.vod_pic_slide\|mac_url_img\}"[^>]*loading="eager"[^>]*fetchpriority="high"[^>]*data-banner-priority-image>\s*\{else\/\}\s*<img class="banner-priority-image" src="\{\$vo\.vod_pic\|mac_url_img\}"[^>]*loading="eager"[^>]*fetchpriority="high"[^>]*data-banner-priority-image>\s*\{\/if\}\s*\{\/if\}/);
 assert.doesNotMatch(index, /style="--banner-bg:/);
 assert.match(index, /class="primary-btn" href="\{:mac_url_vod_play\(\$vo\)\}">立即播放<\/a>/);
 assert.match(index, /class="ghost-btn" href="\{:mac_url_vod_detail\(\$vo\)\}">详情介绍<\/a>/);
 assert.match(index, /vod_duration\|mac_default='时长待定'/);
-assert.match(index, /vod_version\|mac_default='高清'/);
+assert.match(index, /\{if condition="trim\(\(string\) \$vo\['vod_version'\]\) neq ''"\}<i>\{\$vo\.vod_version\}<\/i>\{elseif condition="trim\(\(string\) \$vo\['vod_remarks'\]\) neq ''"\}<i>\{\$vo\.vod_remarks\}<\/i>\{\/if\}/);
 assert.match(index, /banner-dots/);
 assert.match(index, /class="banner-autoplay-toggle" type="button" data-carousel-autoplay-toggle aria-pressed="false" aria-label="暂停自动轮播"/);
 assert.doesNotMatch(index, /liquid-lens/);
@@ -1106,8 +1129,8 @@ assert.match(
 );
 assert.doesNotMatch(index, /is-rank-extra/);
 assert.match(index, /data-rank-title="\{\$vo\.vod_name\}"/);
-assert.match(index, /data-rank-meta="\{\$vo\.vod_year\|mac_default='年份未知'\} · \{\$vo\.vod_class\|mac_default='类型待定'\}"/);
-assert.match(index, /data-rank-score="\{\$vo\.vod_score\|mac_default='0\.0'\}"/);
+assert.match(index, /data-rank-meta="\{if condition="\$vo\.vod_year neq '' and \$vo\.vod_year neq '0'"\}[\s\S]*?\{\$vo\.type\.type_name\}"/);
+assert.match(index, /data-rank-score="\{if condition="[^"]*is_numeric\(\$vo\['vod_score'\]\)[^"]*"\}\{\$vo\.vod_score\|number_format=1\}\{\/if\}"/);
 assert.match(index, /data-rank-pic="\{\$vo\.vod_pic\|mac_url_img\}"/);
 assert.match(
   index,
@@ -1134,7 +1157,7 @@ assert.match(index, /本年度暂无新上线内容/);
 assert.match(index, /class="wrap home-shelf home-continue" data-home-continue hidden/);
 assert.match(index, /data-home-continue-list/);
 assert.match(index, /home-shelf-tabs/);
-assert.match(index, /home-shelf-card" href="\{:\s*mac_url_vod_detail\(\$vo\)\}" title="\{\$vo\.vod_name\}">/);
+assert.match(index, /home-shelf-card" href="\{:\s*mac_url_vod_detail\(\$vo\)\}" title="\{\$vo\.vod_name\}" aria-label="查看\{\$vo\.vod_name\}详情">/);
 assert.match(index, /home-shelf-poster/);
 assert.match(index, /home-shelf-score/);
 assert.match(index, /<h2>本年最新上线<\/h2>/);
@@ -1195,6 +1218,7 @@ assert.doesNotMatch(index, /<a href="\{:mac_url\('vod\/show'\)\}">全部影片<\
 
 const detail = readThemeFile("html/vod/detail.html");
 assertRuntimeSeo(detail, ["$obj.vod_name", "$obj.vod_tag|default=''", "$obj.vod_blurb|default=''"]);
+assert.match(detail, /foreach name="series_topics" item="topic"[\s\S]*同系列影片[\s\S]*mac_url_topic_detail\(\$topic\)[\s\S]*foreach name="topic.videos" item="vo"[\s\S]*public\/vod_card[\s\S]*猜你喜欢/);
 assert.match(detail, /\{\$obj\.vod_pic\|mac_url_img\}/);
 assert.match(detail, /class="detail-backdrop" aria-hidden="true"><img src="\{\$obj\.vod_pic\|mac_url_img\}" alt="" width="380" height="570" decoding="async">/);
 assert.match(detail, /class="detail-poster"[\s\S]*<img src="\{\$obj\.vod_pic\|mac_url_img\}" alt="\{\$obj\.vod_name\}" width="380" height="570" loading="eager" decoding="async" fetchpriority="high" sizes="\(max-width: 760px\) 116px, 250px">/);
@@ -1215,7 +1239,7 @@ assert.match(detail, /data-favorite-label/);
 assert.match(detail, /data-favorite-saved-label="已收藏"/);
 assert.match(detail, /aria-pressed="false"/);
 assert.match(detail, /<dt>热度<\/dt><dd>\{\$obj\.vod_hits\|mac_default='0'\} 次<\/dd>/);
-assert.match(detail, /loading="lazy" decoding="async" width="300" height="450" sizes="\(max-width: 560px\) 46vw, \(max-width: 920px\) 30vw, 180px"/);
+assert.match(detail, /\{maccms:vod type="current"[^}]+\}\s*\{include file="public\/vod_card" \/\}/);
 assert.match(detail, /data-source-quality-panel/);
 assert.match(detail, /data-source-quality-endpoint="\{:url\('pingfangdevice\/sourceQuality'\)\}"/);
 assert.match(detail, /data-source-quality-vod-id="\{\$obj\.vod_id\}"/);
@@ -1260,7 +1284,7 @@ assert.match(play, /aria-current="page"/);
 assert.doesNotMatch(play, /data-player-fullscreen/);
 assert.doesNotMatch(play, /横屏全屏/);
 assert.match(play, /\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\]\[\$param\['nid'\]\]\['name'\]/);
-assert.match(play, /<h1>\{\$obj\.vod_name\} - \{\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\]\[\$param\['nid'\]\]\['name'\]\}<\/h1>/);
+assert.match(play, /<h1>\{\$obj\.vod_name\|htmlspecialchars\} <span class="player-episode-name">\{\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\]\[\$param\['nid'\]\]\['name'\]\|htmlspecialchars\}<\/span><\/h1>/);
 assert.match(play, /<span>\{\$obj\.vod_name\} \/ \{\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\]\[\$param\['nid'\]\]\['name'\]\}<\/span>/);
 assert.doesNotMatch(play, /<h1>\{\$obj\.vod_name\}<\/h1>/);
 
@@ -1372,6 +1396,11 @@ for (const rssAlias of ["rss/rss.html", "rss/baidu.html", "rss/google.html"]) {
 }
 
 const vodFilterCommonPartial = readThemeFile("html/public/vod_filter_common.html");
+assert.match(vodFilterCommonPartial, /<details class="filter-advanced"\{if condition="\$param\['lang'\] neq '' \|\| \$param\['letter'\] neq ''"\} open\{\/if\}>\s*<summary>更多筛选<\/summary>/);
+const advancedVodFilters = vodFilterCommonPartial.match(/<details class="filter-advanced"[\s\S]*?<\/details>/)?.[0] || "";
+assert.match(advancedVodFilters, /<strong>语言<\/strong>/);
+assert.match(advancedVodFilters, /<strong>字母<\/strong>/);
+assert.doesNotMatch(advancedVodFilters, /<strong>(?:地区|年份|排序)<\/strong>/);
 const vodGridResultsPartial = readThemeFile("html/public/vod_grid_results.html");
 function expandVodGridResults(pageurl, vodType) {
   return vodGridResultsPartial.replaceAll("[pageurl]", pageurl).replaceAll("[vod_type]", vodType);
@@ -1387,7 +1416,7 @@ assert.match(typePage, /\{maccms:vod num="24" paging="yes"/);
 assert.match(typePage, /pageurl="vod\/type"/);
 assert.doesNotMatch(typePage, /\$param\['by'\]/);
 assert.match(typePage, /filter-panel category-filter/);
-assert.match(typePageSource, /class="wrap page-title filter-page-title"/);
+assert.match(typePageSource, /class="wrap page-title filter-page-title page-heading-compact"/);
 assert.match(typePageSource, /data-filter-drawer/);
 assert.match(typePage, /data-dynamic-vod-filters/);
 assert.match(typePage, /data-filter-endpoint="\{:url\('pingfangdevice\/filters'\)\}"/);
@@ -1474,7 +1503,7 @@ assert.match(showPageSource, new RegExp(`\\{include file="public/vod_grid_result
 assert.match(vodGridResultsPartial, /pageurl="\[pageurl\]"/);
 assert.match(vodGridResultsPartial, /type="\[vod_type\]"/);
 assert.match(showPage, /data-dynamic-vod-filters/);
-assert.match(showPageSource, /class="wrap page-title filter-page-title"/);
+assert.match(showPageSource, /class="wrap page-title filter-page-title page-heading-compact"/);
 assert.match(showPageSource, /data-filter-drawer/);
 assert.match(showPage, /data-filter-endpoint="\{:url\('pingfangdevice\/filters'\)\}"/);
 assert.match(showPage, /data-filter-type-id="\{\$obj\.type_id\}"/);
@@ -1647,13 +1676,30 @@ assert.equal((diggPartial.match(/aria-live="polite"/g) || []).length, 2);
 const scorePartial = readThemeFile("html/public/score.html");
 assert.match(scorePartial, /score-panel/);
 assert.match(scorePartial, /vod_score/);
-assert.match(scorePartial, /豆瓣评分/);
+assert.match(scorePartial, /<span class="interaction-label">评分<\/span>/);
+assert.match(scorePartial, /暂无评分/);
+assert.doesNotMatch(scorePartial, /豆瓣/);
 assert.doesNotMatch(scorePartial, /vod_score_num/);
 
 const starPartial = readThemeFile("html/public/star.html");
 assert.match(starPartial, /star-panel/);
 assert.match(starPartial, /vod_score/);
-assert.match(starPartial, /豆瓣/);
+assert.match(starPartial, /暂无评分/);
+assert.doesNotMatch(starPartial, /豆瓣/);
+
+for (const ratingTemplate of [index, vodCardPartial, scorePartial, starPartial]) {
+  assert.match(ratingTemplate, /is_numeric\(\$(?:vo|obj)\['vod_score'\]\)/);
+  assert.match(ratingTemplate, /round\(\$(?:vo|obj)\['vod_score'\], 1\) gt 0/);
+  assert.match(ratingTemplate, /\['vod_score'\] elt 10/);
+  assert.match(ratingTemplate, /vod_score\|number_format=1/);
+  assert.doesNotMatch(ratingTemplate, /vod_score\|mac_default='0\.0'/);
+}
+assert.doesNotMatch(vodCardPartial, /vod_remarks\|mac_default/);
+assert.match(vodCardPartial, /title="\{\$vo\.vod_name\}" aria-label="查看\{\$vo\.vod_name\}详情"/);
+for (const statusTemplate of [index, vodCardPartial, detail]) {
+  assert.match(statusTemplate, /\{if condition="trim\(\(string\) \$(?:vo|obj)\['vod_remarks'\]\) neq ''"\}<(?:em class="quality-badge"|span)>/);
+  assert.doesNotMatch(statusTemplate, /vod_remarks\|mac_default='高清'/);
+}
 
 const style = [baseFoundationStyle, themeFoundationStyle, coreStyle, optionalThemeStyle, gamesStyle, responsiveStyle].join("\n");
 assert.match(style, /\.multiplayer-page \[hidden\]\s*\{\s*display: none !important;/);
@@ -1696,17 +1742,14 @@ const posterRootRule = extractCssRule(themeFoundationStyle, 'html[data-theme="po
 const posterHeroGridRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .hero-grid');
 const posterHeroCarouselRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .hero-carousel');
 const posterHeroRankRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .hero-rank');
-const posterHeroRankBeforeRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .hero-rank::before');
 const posterRankListRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .rank-list');
 const posterShelfRailRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .home-shelf-rail');
 const posterShelfCardRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .home-shelf-card');
 const posterShelfFirstCardRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .home-shelf-card:first-child');
 const posterShelfPosterRule = extractCssRule(themeFoundationStyle, 'html[data-theme="poster-magazine"] .home-shelf-poster');
 const auroraLoginPanelRule = extractCssRule(optionalThemeStyle, 'html[data-theme="blue-pink-purple"] .login-panel');
-const posterLoginPanelRule = extractCssRule(optionalThemeStyle, 'html[data-theme="poster-magazine"] .login-panel');
-const digitalRootRule = extractCssRule(optionalThemeStyle, 'html[data-theme="digital-particles"]');
-const digitalLoginPanelRule = extractCssRule(optionalThemeStyle, 'html[data-theme="digital-particles"] .login-panel');
-const digitalBodyParticlesRule = extractCssRule(optionalThemeStyle, 'html[data-theme="digital-particles"] body::after');
+const terminalRootRule = extractCssRule(optionalThemeStyle, 'html[data-theme="digital-particles"]');
+const screenTextureRule = extractCssRule(optionalThemeStyle, 'html:is([data-theme="poster-magazine"], [data-theme="digital-particles"]) body::before');
 const playerShellRule = [...style.matchAll(/(?:^|\n)\.player-shell\s*\{[^}]*\}/g)].map((match) => match[0]).find((rule) => /aspect-ratio/.test(rule)) || "";
 const playerMediaRule = style.match(/\.player-shell #MacPlayer,[\s\S]*?\.player-shell object\s*\{[^}]*\}/)?.[0] || "";
 const playerMacRule = extractCssRule(style, ".player-shell #MacPlayer");
@@ -1756,7 +1799,7 @@ const vodCardTitleRule = style.match(/\.vod-card strong\s*\{[\s\S]*?\}/)?.[0] ||
 const vodCardRule = style.match(/\.vod-card\s*\{[\s\S]*?\}/)?.[0] || "";
 const vodCardMetaRule = style.match(/\.card-meta\s*\{[\s\S]*?\}/)?.[0] || "";
 const vodCardMetaChipRule = style.match(/\.card-meta span\s*\{[\s\S]*?\}/)?.[0] || "";
-const posterRemarkRule = style.match(/\.poster em,[\s\S]*?\.detail-poster span\s*\{[\s\S]*?\}/)?.[0] || "";
+const posterRemarkRule = style.match(/\.poster em,\n\.poster \.quality-badge,[\s\S]*?\.detail-poster span\s*\{[\s\S]*?\}/)?.[0] || "";
 const categoryMainTitleRule = style.match(/\.category-main span\s*\{[\s\S]*?\}/)?.[0] || "";
 const categoryChildLinkRule = style.match(/\.category-children a\s*\{[\s\S]*?\}/)?.[0] || "";
 const loginTouchLinkRule = style.match(/\.login-options a,\n\.login-register a\s*\{[\s\S]*?\}/)?.[0] || "";
@@ -1822,30 +1865,25 @@ assert.match(style, /\.theme-switcher-menu/);
 assert.match(style, /\.theme-switcher-menu\[hidden\]\s*\{[\s\S]*display: none/);
 assert.match(style, /\.theme-option/);
 assert.match(style, /\.theme-option-swatch/);
-assert.match(style, /\.theme-option-swatch-poster/);
+assert.match(style, /\.theme-option-swatch-cyberpunk/);
 assert.match(style, /\.theme-option-swatch-dunhuang/);
-assert.match(style, /\.theme-option-swatch-digital/);
+assert.match(style, /\.theme-option-swatch-terminal/);
 assert.match(style, /\.theme-option-swatch-pixel/);
 assert.match(style, /\.theme-option\.is-active/);
 assert.match(style, /html\[data-theme="poster-magazine"\]/);
 assert.match(style, /html\[data-theme="dunhuang-caisson"\]/);
 assert.match(style, /html\[data-theme="digital-particles"\]/);
 assert.match(style, /html\[data-theme="pixel-frog"\]/);
-assert.match(style, /@keyframes digital-particles-depth/);
-assert.match(style, /@media \(prefers-reduced-motion: reduce\)[\s\S]*digital-particles/);
 assert.match(auroraLoginPanelRule, /border-radius: 28px/);
 assert.match(auroraLoginPanelRule, /--login-edge-paint:/);
-assert.match(posterLoginPanelRule, /border-radius: 8px/);
-assert.match(posterLoginPanelRule, /animation: login-panel-arrive/);
-assert.match(digitalRootRule, /--radius: 6px/);
-assert.match(digitalRootRule, /--radius-sm: 4px/);
-assert.match(digitalLoginPanelRule, /border-radius: 6px/);
-assert.match(digitalLoginPanelRule, /animation: login-panel-arrive/);
-assert.match(digitalBodyParticlesRule, /animation: digital-particles-depth/);
+assert.match(posterRootRule, /--bg: #0a0a12;[\s\S]*--accent: #ff2bd6;[\s\S]*--accent-2: #00f0ff;[\s\S]*--gold: #fcee09;/);
+assert.match(themeFoundationStyle, /clip-path: polygon\(var\(--cyber-cut\)/);
+assert.match(themeFoundationStyle, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*html\[data-theme="poster-magazine"\][^{]+\{\s*animation: cyberpunk-glitch/);
+assert.match(terminalRootRule, /--bg: #0c0f0a;[\s\S]*--text: #33ff66;[\s\S]*--accent: #ffb000;/);
+assert.match(terminalRootRule, /--radius: 0;[\s\S]*--theme-mono: "IBM Plex Mono"/);
+assert.match(optionalThemeStyle, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*html\[data-theme="digital-particles"\][^{]+\{\s*animation: terminal-cursor/);
+assert.match(screenTextureRule, /background: var\(--theme-screen\);[\s\S]*animation: none;/);
 assert.match(style, /html\[data-theme="blue-pink-purple"\] \.login-submit\s*\{/);
-assert.match(style, /html\[data-theme="poster-magazine"\] \.login-submit\s*\{/);
-assert.match(style, /html\[data-theme="digital-particles"\] \.login-submit\s*\{/);
-assert.match(style, /@media \(max-width: 760px\)[\s\S]*html\[data-theme="digital-particles"\] body::after/);
 assert.match(style, /images\/dunhuang\/emblem\.svg/);
 assert.match(style, /images\/dunhuang\/caisson-frame\.svg/);
 assert.match(style, /images\/dunhuang\/caisson-frame-mobile\.svg/);
@@ -1907,8 +1945,6 @@ assert.match(posterRootRule, /--login-canvas:/);
 assert.match(posterHeroGridRule, /grid-template-columns: minmax\(0, 1fr\) minmax\(300px, 340px\)/);
 assert.match(posterHeroCarouselRule, /min-height: clamp\(480px, 56vh, 610px\)/);
 assert.doesNotMatch(posterHeroRankRule, /position: absolute/);
-assert.match(posterHeroRankRule, /background: rgba\(9, 12, 31, 0\.72\)/);
-assert.doesNotMatch(posterHeroRankBeforeRule, /background: linear-gradient\(90deg/);
 assert.match(posterRankListRule, /grid-template-columns: minmax\(0, 1fr\)/);
 assert.match(posterShelfRailRule, /grid-auto-flow: row/);
 assert.match(posterShelfRailRule, /grid-auto-columns: auto/);
@@ -2176,14 +2212,18 @@ assert.match(bannerDotActiveAfterRule, /width: 36px/);
 assert.match(bannerDotActiveRule, /background: transparent/);
 assert.doesNotMatch(style, /#d83cff|#2d74ff|#ff38d0|#8a5cff|#ff4edb/);
 assert.doesNotMatch(style, /214, 72, 255|43, 19, 76|11, 18, 45|58, 93, 255|128, 155, 255|62, 91, 255/);
-assert.match(posterRemarkRule, /-webkit-line-clamp: 2/);
-assert.match(posterRemarkRule, /overflow-wrap: anywhere/);
-for (const chipRule of [vodCardMetaChipRule, categoryChildLinkRule, homeShelfBadgeRule]) {
+for (const chipRule of [
+  vodCardMetaChipRule,
+  categoryChildLinkRule,
+  homeShelfBadgeRule,
+]) {
   assert.match(chipRule, /white-space: normal/);
   assert.match(chipRule, /overflow-wrap: anywhere/);
   assert.doesNotMatch(chipRule, /text-overflow: ellipsis/);
   assert.doesNotMatch(chipRule, /overflow: hidden/);
 }
+assert.match(posterRemarkRule, /-webkit-line-clamp: 2/);
+assert.match(posterRemarkRule, /overflow-wrap: anywhere/);
 for (const titleRule of [
   categoryMainTitleRule,
   timelineTitleRule,
@@ -2196,6 +2236,8 @@ for (const titleRule of [
   assert.match(titleRule, /overflow-wrap: anywhere/);
   assert.doesNotMatch(titleRule, /overflow: hidden/);
 }
+assert.match(rankListTitleRule, /-webkit-line-clamp: 2/);
+assert.match(rankListTitleRule, /overflow-wrap: anywhere/);
 assert.match(systemBoxTitleRule, /overflow-wrap: anywhere/);
 assert.match(contentBodyWrapRule, /white-space: normal/);
 assert.match(contentBodyWrapRule, /overflow-wrap: anywhere/);
@@ -2389,7 +2431,7 @@ assert.match(style, /\.mobile-drawer-login\s*\{[\s\S]*border-color: var\(--line-
 assert.match(style, /\.mobile-drawer-login\s*\{[\s\S]*grid-column: 1 \/ -1/);
 assert.doesNotMatch(style, /\.nav-video-menu/);
 assert.doesNotMatch(style, /\.nav-video-panel/);
-assert.match(style, /\.mobile-drawer-links\s*\{[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+assert.match(extractCssRule(style, ".mobile-drawer-links"), /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
 assert.match(style, /\.mobile-drawer-links a\s*\{[\s\S]*justify-content: center/);
 assert.match(style, /\.mobile-drawer-cats a\s*\{[\s\S]*font-size: 15px/);
 assert.match(style, /\.mobile-drawer-links a,\n\.mobile-drawer-user a,\n\.mobile-drawer-cats a/);
@@ -2456,6 +2498,10 @@ assert.match(loginHorizonRule, /bottom: 108px/);
 assert.match(loginControlRule, /rgba\(82, 101, 116, 0\.5\)/);
 assert.match(loginSubmitRule, /#6464fa/);
 assert.match(style, /\.login-captcha-image,[\s\S]*#d8dae6/);
+assert.match(extractCssRule(style, ".login-captcha-image img"), /object-fit: contain/);
+const immersiveLoginArtRule = extractCssRule(optionalThemeStyle, 'html[data-theme="immersive-dark"] .login-page::before');
+const immersiveLoginArt = immersiveLoginArtRule.match(/url\("(\.\.\/images\/immersive-dark\/[^"\n]+\.webp)"\)/)?.[1];
+assert.ok(immersiveLoginArt && existsSync(path.resolve(themeRoot, "css", immersiveLoginArt)), "Immersive login artwork should be shipped with the theme");
 assert.doesNotMatch(style, /\.(?:skip-link|user-compat-note)\b/);
 assert.match(style, /@property --login-edge-angle/);
 assert.match(style, /@keyframes login-edge-flow/);
@@ -2564,13 +2610,12 @@ assert.ok(logo.length < 150_000, "site logo should stay small enough for header 
 const logoMode = statSync(path.join(themeRoot, "images/site-logo.png")).mode & 0o777;
 assert.equal(logoMode & 0o044, 0o044, "site logo must be readable by the web server after deployment");
 
-const packageScript = readFileSync(path.join(root, "scripts/package-theme.mjs"), "utf8");
+const packageScript = readFileSync(path.join(root, "scripts/build/package-theme.mjs"), "utf8");
 assert.match(packageScript, /pingfangvideo/);
 assert.match(packageScript, /pingfangdevice/);
 assert.match(packageScript, /pingfangapi/);
 assert.match(packageScript, /vodops/);
 assert.match(packageScript, /dist/);
-assert.match(packageScript, /addonArchive/);
 assert.match(packageScript, /startsWith\("\."\)/);
 assert.match(packageScript, /lstatSync/);
 assert.match(packageScript, /Unsupported release entry type/);
@@ -2606,15 +2651,15 @@ assert.equal(packageJson.scripts.lint, "npm run lint:frontend");
 assert.match(packageJson.scripts["lint:frontend"], /npm run lint:js/);
 assert.match(packageJson.scripts["lint:frontend"], /npm run lint:css/);
 assert.match(packageJson.scripts["lint:frontend"], /npm run format:check/);
-assert.equal(packageJson.scripts["lint:template"], "node scripts/lint-template.mjs");
-assert.equal(packageJson.scripts["verify:compat"], "node scripts/verify-compat.mjs");
-assert.equal(packageJson.scripts["verify:preview"], "node scripts/verify-preview.mjs");
-assert.equal(packageJson.scripts["package:player"], "node scripts/package-player.mjs");
-assert.equal(packageJson.scripts["package:games"], "node scripts/package-game-server.mjs");
-assert.equal(packageJson.scripts["verify:player-release"], "node scripts/verify-player-release.mjs");
-assert.equal(packageJson.scripts["verify:game-server-release"], "node scripts/verify-game-server-release.mjs");
+assert.equal(packageJson.scripts["lint:template"], "node scripts/verify/lint-template.mjs");
+assert.equal(packageJson.scripts["verify:compat"], "node scripts/verify/verify-compat.mjs");
+assert.equal(packageJson.scripts["verify:preview"], "node scripts/verify/verify-preview.mjs");
+assert.equal(packageJson.scripts["package:player"], "node scripts/build/package-player.mjs");
+assert.equal(packageJson.scripts["package:games"], "node scripts/build/package-game-server.mjs");
+assert.equal(packageJson.scripts["verify:player-release"], "node scripts/verify/verify-player-release.mjs");
+assert.equal(packageJson.scripts["verify:game-server-release"], "node scripts/verify/verify-game-server-release.mjs");
 assert.equal(packageJson.scripts["start:games"], "node services/game-server/index.mjs");
-assert.equal(packageJson.scripts["deploy:games"], "bash scripts/deploy-game-server.sh");
+assert.equal(packageJson.scripts["deploy:games"], "bash scripts/deploy/deploy-game-server.sh");
 assert.match(packageJson.scripts.package, /package-theme\.mjs/);
 assert.match(packageJson.scripts.package, /package:player/);
 assert.match(packageJson.scripts.package, /package:games/);
@@ -2639,7 +2684,7 @@ for (const releaseTest of [
 ]) {
   assert.match(packageJson.scripts.test, new RegExp(releaseTest.replaceAll(".", "\\.")));
 }
-assert.equal(packageJson.scripts["deploy:vodops"], "DEPLOY_SCOPE=vodops bash scripts/deploy-theme.sh");
+assert.equal(packageJson.scripts["deploy:vodops"], "DEPLOY_SCOPE=vodops bash scripts/deploy/deploy-theme.sh");
 for (const testFile of [
   "douban-gateway.test.php",
   "douban-matcher.test.php",
@@ -2650,7 +2695,7 @@ for (const testFile of [
 ]) {
   assert.match(packageJson.scripts.test, new RegExp(testFile.replace(".", "\\.")));
 }
-assert.equal(packageJson.scripts.rollback, "bash scripts/rollback-theme.sh");
+assert.equal(packageJson.scripts.rollback, "bash scripts/deploy/rollback-theme.sh");
 assert.equal(packageJson.scripts["deploy:web"], "bash scripts/deploy-next-web.sh");
 assert.equal(packageJson.scripts["rollback:web"], "bash scripts/rollback-next-web.sh");
 const nextPackageJson = JSON.parse(readFileSync(path.join(root, "apps/web/package.json"), "utf8"));
@@ -2837,7 +2882,7 @@ assert.match(nextRollbackScript, /mv -Tf/);
 assert.match(nextRollbackScript, /nginx -t/);
 assert.doesNotMatch(nextRollbackScript, /DEPLOY_PASSWORD=/);
 
-const ping2DeployEnv = readFileSync(path.join(root, "scripts/deploy-ping2.env"), "utf8");
+const ping2DeployEnv = readFileSync(path.join(root, "scripts/deploy/deploy-ping2.env"), "utf8");
 assert.match(ping2DeployEnv, /export DEPLOY_HOST=144\.34\.184\.95/);
 assert.match(ping2DeployEnv, /export DEPLOY_USER=root/);
 assert.match(ping2DeployEnv, /export DEPLOY_PATH=\/www\/wwwroot\/squaredMedia\/template/);
@@ -2852,7 +2897,7 @@ assert.match(ping2DeployEnv, /export DEPLOY_SITE_SCHEME=https/);
 assert.match(ping2DeployEnv, /export DEPLOY_SITE_MARKER=\/template\/pingfangvideo\//);
 assert.doesNotMatch(ping2DeployEnv, /DEPLOY_PASSWORD/);
 
-const deployScript = readFileSync(path.join(root, "scripts/deploy-theme.sh"), "utf8");
+const deployScript = readFileSync(path.join(root, "scripts/deploy/deploy-theme.sh"), "utf8");
 assert.match(deployScript, /^#!\/usr\/bin\/env bash/);
 assert.match(deployScript, /set -euo pipefail/);
 assert.match(deployScript, /DEPLOY_SCOPE=all npm test/);
@@ -2861,8 +2906,8 @@ assert.match(deployScript, /npm run lint:template/);
 assert.match(deployScript, /npm run verify:compat/);
 assert.match(deployScript, /npm run verify:preview/);
 assert.match(deployScript, /npm run test:backend/);
-assert.match(deployScript, /DEPLOY_SCOPE="\$DEPLOY_SCOPE" node scripts\/package-theme\.mjs/);
-assert.match(deployScript, /DEPLOY_SCOPE="\$DEPLOY_SCOPE" node scripts\/verify-release\.mjs/);
+assert.match(deployScript, /DEPLOY_SCOPE="\$DEPLOY_SCOPE" node scripts\/build\/package-theme\.mjs/);
+assert.match(deployScript, /DEPLOY_SCOPE="\$DEPLOY_SCOPE" node scripts\/verify\/verify-release\.mjs/);
 assert.match(deployScript, /release-input-fingerprint\.mjs "\$fingerprint_kind"/);
 assert.match(deployScript, /fingerprint_kind=backend/);
 assert.doesNotMatch(deployScript, /gate_receipt|DEPLOY_GATE_CACHE_ROOT/, "backend releases must not require an earlier full-repository gate receipt");
@@ -3100,8 +3145,8 @@ try {
   rmSync(autoRollbackFixture, { recursive: true, force: true });
 }
 
-const gameDeployScript = readFileSync(path.join(root, "scripts/deploy-game-server.sh"), "utf8");
-const gameDeployMode = statSync(path.join(root, "scripts/deploy-game-server.sh")).mode & 0o777;
+const gameDeployScript = readFileSync(path.join(root, "scripts/deploy/deploy-game-server.sh"), "utf8");
+const gameDeployMode = statSync(path.join(root, "scripts/deploy/deploy-game-server.sh")).mode & 0o777;
 assert.equal(gameDeployMode & 0o111, 0o111, "game deployment script must remain executable");
 assert.match(gameDeployScript, /^#!\/usr\/bin\/env bash/);
 assert.match(gameDeployScript, /set -euo pipefail/);
@@ -3119,7 +3164,7 @@ assert.doesNotMatch(gameDeployScript, /fwrite\(STDERR/);
 assert.doesNotMatch(gameDeployScript, /source "\$service_env"/);
 assert.doesNotMatch(gameDeployScript, /DEPLOY_PASSWORD=/);
 
-const invalidGameDeploySiteHost = spawnSync("bash", ["scripts/deploy-game-server.sh"], {
+const invalidGameDeploySiteHost = spawnSync("bash", ["scripts/deploy/deploy-game-server.sh"], {
   cwd: root,
   encoding: "utf8",
   env: {
@@ -3133,7 +3178,7 @@ const invalidGameDeploySiteHost = spawnSync("bash", ["scripts/deploy-game-server
 assert.notEqual(invalidGameDeploySiteHost.status, 0);
 assert.match(invalidGameDeploySiteHost.stderr, /DEPLOY_SITE_HOST must be a hostname/);
 
-const invalidGameDeploySiteScheme = spawnSync("bash", ["scripts/deploy-game-server.sh"], {
+const invalidGameDeploySiteScheme = spawnSync("bash", ["scripts/deploy/deploy-game-server.sh"], {
   cwd: root,
   encoding: "utf8",
   env: {
@@ -3148,7 +3193,7 @@ const invalidGameDeploySiteScheme = spawnSync("bash", ["scripts/deploy-game-serv
 assert.notEqual(invalidGameDeploySiteScheme.status, 0);
 assert.match(invalidGameDeploySiteScheme.stderr, /DEPLOY_SITE_SCHEME must be http or https/);
 
-const invalidGameDeployOrigin = spawnSync("bash", ["scripts/deploy-game-server.sh"], {
+const invalidGameDeployOrigin = spawnSync("bash", ["scripts/deploy/deploy-game-server.sh"], {
   cwd: root,
   encoding: "utf8",
   env: {
@@ -3182,7 +3227,7 @@ const fakeDeployCommand = [
   'printf "\\t%s" "$@" >> "$DEPLOY_TEST_LOG"',
   'printf "\\n" >> "$DEPLOY_TEST_LOG"',
   'if [[ "$command_name" == "npm" && "$*" == "run package" ]]; then',
-  '  node scripts/package-theme.mjs',
+  '  node scripts/build/package-theme.mjs',
   'fi',
   'if [[ "$command_name" == "scp" && -n "${DEPLOY_TEST_FAIL_SCP_MATCH:-}" && "$*" == *"$DEPLOY_TEST_FAIL_SCP_MATCH"* ]]; then',
   "  exit 73",
@@ -3215,7 +3260,7 @@ try {
     DEPLOY_TEST_FAIL_SCP_MATCH: "",
     DEPLOY_TEST_FAIL_SSH_MATCH: ""
   };
-  const invalidDeployScope = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+  const invalidDeployScope = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
     cwd: root,
     encoding: "utf8",
     env: {
@@ -3227,7 +3272,7 @@ try {
   assert.match(invalidDeployScope.stderr, /DEPLOY_SCOPE must be all, theme, backend, api, or vodops/);
 
   writeFileSync(deployHarnessLog, "");
-  const apiOnlyDeploy = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+  const apiOnlyDeploy = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
     cwd: root,
     encoding: "utf8",
     env: {
@@ -3245,7 +3290,7 @@ try {
   assert.match(apiOnlyDeployLog, /ssh[\s\S]*DEPLOY_SCOPE=api/);
 
   writeFileSync(deployHarnessLog, "");
-  const repeatedApiOnlyDeploy = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+  const repeatedApiOnlyDeploy = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
     cwd: root,
     encoding: "utf8",
     env: {
@@ -3260,7 +3305,7 @@ try {
   assert.match(repeatedApiOnlyDeployLog, /scp[^\n]*\tdist\/pingfangapi\.tar\.gz/);
 
   writeFileSync(deployHarnessLog, "");
-  const backendDeploy = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+  const backendDeploy = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
     cwd: root,
     encoding: "utf8",
     env: {
@@ -3278,7 +3323,7 @@ try {
   assert.match(backendDeployLog, /ssh[\s\S]*DEPLOY_SCOPE=backend/);
 
   writeFileSync(deployHarnessLog, "");
-  const fullDeploy = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+  const fullDeploy = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
     cwd: root,
     encoding: "utf8",
     env: {
@@ -3294,7 +3339,7 @@ try {
   assert.match(fullDeployLog, /ssh[\s\S]*DEPLOY_SCOPE=all/);
 
   writeFileSync(deployHarnessLog, "");
-  const themeOnlyDeploy = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+  const themeOnlyDeploy = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
     cwd: root,
     encoding: "utf8",
     env: { ...deployHarnessEnv, DEPLOY_SCOPE: "theme" }
@@ -3306,7 +3351,7 @@ try {
   assert.match(themeOnlyDeployLog, /THEME_ARCHIVE_SHA=[a-f0-9]{64}/);
 
   writeFileSync(deployHarnessLog, "");
-  const interruptedScp = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+  const interruptedScp = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
     cwd: root,
     encoding: "utf8",
     env: {
@@ -3321,7 +3366,7 @@ try {
   assert.match(interruptedScpLog, /rm -f -- "\$archive"/);
 
   writeFileSync(deployHarnessLog, "");
-  const interruptedRemoteDeploy = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+  const interruptedRemoteDeploy = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
     cwd: root,
     encoding: "utf8",
     env: {
@@ -3338,7 +3383,7 @@ try {
   rmSync(deployHarnessRoot, { recursive: true, force: true });
 }
 
-const invalidDeploySiteHost = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+const invalidDeploySiteHost = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
   cwd: root,
   encoding: "utf8",
   env: {
@@ -3352,7 +3397,7 @@ const invalidDeploySiteHost = spawnSync("bash", ["scripts/deploy-theme.sh"], {
 assert.notEqual(invalidDeploySiteHost.status, 0);
 assert.match(invalidDeploySiteHost.stderr, /DEPLOY_SITE_HOST must be a hostname/);
 
-const invalidDeploySiteScheme = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+const invalidDeploySiteScheme = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
   cwd: root,
   encoding: "utf8",
   env: {
@@ -3367,7 +3412,7 @@ const invalidDeploySiteScheme = spawnSync("bash", ["scripts/deploy-theme.sh"], {
 assert.notEqual(invalidDeploySiteScheme.status, 0);
 assert.match(invalidDeploySiteScheme.stderr, /DEPLOY_SITE_SCHEME must be http or https/);
 
-const invalidDeployPath = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+const invalidDeployPath = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
   cwd: root,
   encoding: "utf8",
   env: {
@@ -3380,7 +3425,7 @@ const invalidDeployPath = spawnSync("bash", ["scripts/deploy-theme.sh"], {
 assert.notEqual(invalidDeployPath.status, 0);
 assert.match(invalidDeployPath.stderr, /DEPLOY_PATH must be an absolute MacCMS template directory/);
 
-const invalidRemoteArchivePath = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+const invalidRemoteArchivePath = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
   cwd: root,
   encoding: "utf8",
   env: {
@@ -3394,7 +3439,7 @@ const invalidRemoteArchivePath = spawnSync("bash", ["scripts/deploy-theme.sh"], 
 assert.notEqual(invalidRemoteArchivePath.status, 0);
 assert.match(invalidRemoteArchivePath.stderr, /DEPLOY_REMOTE_API_ADDON_TMP must be a single \.tar\.gz file directly under \/tmp/);
 
-const invalidDeployScope = spawnSync("bash", ["scripts/deploy-theme.sh"], {
+const invalidDeployScope = spawnSync("bash", ["scripts/deploy/deploy-theme.sh"], {
   cwd: root,
   encoding: "utf8",
   env: {
@@ -3408,7 +3453,7 @@ const invalidDeployScope = spawnSync("bash", ["scripts/deploy-theme.sh"], {
 assert.notEqual(invalidDeployScope.status, 0);
 assert.match(invalidDeployScope.stderr, /DEPLOY_SCOPE must be all, theme, backend, api, or vodops/);
 
-const rollbackScript = readFileSync(path.join(root, "scripts/rollback-theme.sh"), "utf8");
+const rollbackScript = readFileSync(path.join(root, "scripts/deploy/rollback-theme.sh"), "utf8");
 assert.match(rollbackScript, /^#!\/usr\/bin\/env bash/);
 assert.match(rollbackScript, /set -euo pipefail/);
 assert.match(rollbackScript, /\$\{DEPLOY_HOST/);
@@ -3784,7 +3829,7 @@ assert.match(deviceAddonView, /\{\$max_devices\}/);
 assert.match(deviceAddonView, /device_label_display/);
 assert.match(deviceAddonView, /"X-Requested-With": "XMLHttpRequest"/);
 
-const categoryMaintenanceSql = readFileSync(path.join(root, "scripts/sql/maccms-vod-category-maintenance.sql"), "utf8");
+const categoryMaintenanceSql = readFileSync(path.join(root, "scripts/data/maccms-vod-category-maintenance.sql"), "utf8");
 assert.match(categoryMaintenanceSql, /MacCMS V10 vod category maintenance/i);
 assert.match(categoryMaintenanceSql, /SELECT type_id, type_pid, type_name/);
 assert.match(categoryMaintenanceSql, /START TRANSACTION/);
@@ -3796,13 +3841,13 @@ assert.match(categoryMaintenanceSql, /COMMIT/);
 assert.doesNotMatch(categoryMaintenanceSql, /DROP\s+TABLE/i);
 assert.doesNotMatch(categoryMaintenanceSql, /TRUNCATE/i);
 
-const categoryMaintenanceDoc = readFileSync(path.join(root, "docs/maccms-vod-category-maintenance.md"), "utf8");
+const categoryMaintenanceDoc = readFileSync(path.join(root, "docs/runbooks/maccms-vod-category-maintenance.md"), "utf8");
 assert.match(categoryMaintenanceDoc, /mac_vod/);
 assert.match(categoryMaintenanceDoc, /type_id_1/);
 assert.match(categoryMaintenanceDoc, /mysqldump/);
-assert.match(categoryMaintenanceDoc, /scripts\/sql\/maccms-vod-category-maintenance\.sql/);
+assert.match(categoryMaintenanceDoc, /scripts\/data\/maccms-vod-category-maintenance\.sql/);
 
-const templateLinter = readFileSync(path.join(root, "scripts/lint-template.mjs"), "utf8");
+const templateLinter = readFileSync(path.join(root, "scripts/verify/lint-template.mjs"), "utf8");
 assert.match(templateLinter, /maccms:vod/);
 assert.match(templateLinter, /include file/);
 assert.match(templateLinter, /forbiddenProductionPatterns/);
@@ -3816,7 +3861,7 @@ assert.match(templateLinter, /public\/star\.html/);
 assert.match(templateLinter, /maccms\.path without a trailing slash/);
 assert.match(templateLinter, /Template lint passed/);
 
-const compatVerifier = readFileSync(path.join(root, "scripts/verify-compat.mjs"), "utf8");
+const compatVerifier = readFileSync(path.join(root, "scripts/verify/verify-compat.mjs"), "utf8");
 assert.match(compatVerifier, /requiredThemeDirs/);
 assert.match(
   compatVerifier,
@@ -3849,7 +3894,7 @@ assert.match(
   /interactionEvidenceCache\.set\(sourceFile, await readProjectSource\(sourceFile\)\)/
 );
 
-const previewVerifier = readFileSync(path.join(root, "scripts/verify-preview.mjs"), "utf8");
+const previewVerifier = readFileSync(path.join(root, "scripts/verify/verify-preview.mjs"), "utf8");
 assert.match(previewVerifier, /php/);
 assert.match(previewVerifier, /route=videos/);
 assert.match(previewVerifier, /route=comics/);
@@ -3867,7 +3912,7 @@ assert.match(previewVerifier, /完整播放/);
 assert.match(previewVerifier, /player-shell[\s\S]*player-toolbar/);
 assert.match(previewVerifier, /Preview verification passed/);
 
-const releaseVerifier = readFileSync(path.join(root, "scripts/verify-release.mjs"), "utf8");
+const releaseVerifier = readFileSync(path.join(root, "scripts/verify/verify-release.mjs"), "utf8");
 assert.match(releaseVerifier, /pingfangvideo\.tar\.gz/);
 assert.match(releaseVerifier, /pingfangdevice\.tar\.gz/);
 assert.match(releaseVerifier, /pingfangapi\.tar\.gz/);
@@ -4001,6 +4046,8 @@ assert.equal((preview.match(/data-theme-option="blue-pink-purple"/g) || []).leng
 assert.equal((preview.match(/data-theme-option="poster-magazine"/g) || []).length, 2);
 assert.equal((preview.match(/data-theme-option="dunhuang-caisson"/g) || []).length, 2);
 assert.equal((preview.match(/data-theme-option="digital-particles"/g) || []).length, 2);
+assert.equal((preview.match(/<span>赛博朋克<\/span>/g) || []).length, 2);
+assert.equal((preview.match(/<span>复古终端<\/span>/g) || []).length, 2);
 assert.equal((preview.match(/data-theme-option="pixel-frog"/g) || []).length, 2);
 assert.match(preview, /class="mobile-drawer-backdrop" data-mobile-nav-close hidden/);
 assert.match(preview, /class="mobile-search-toggle"[^>]*data-mobile-search-open[^>]*aria-controls="mobileDrawer"/);
@@ -4011,7 +4058,7 @@ assert.match(preview, /class="mobile-drawer-login" href="\?route=login" data-rou
 assert.match(preview, /<form class="mobile-drawer-search" role="search">/);
 assert.match(preview, /id="previewMobileSearch" type="search" name="wd"/);
 const previewStaticDrawerLinks = preview.match(/<nav class="mobile-drawer-links"[\s\S]*?<\/nav>/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(previewStaticDrawerLinks), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(previewStaticDrawerLinks), primaryNav);
 assert.match(previewStaticDrawerLinks, /data-route="games" data-nav-section="games">游戏<\/a>/);
 assert.doesNotMatch(previewStaticDrawerLinks, /qixi|七夕花束/);
 assert.doesNotMatch(previewStaticDrawerLinks, />漫画<\/a>|>文章<\/a>/);
@@ -4139,7 +4186,7 @@ assert.doesNotMatch(preview, /function renderVideoNavCategories/);
 assert.doesNotMatch(preview, /nav-video-panel/);
 assert.doesNotMatch(preview, /nav-video-trigger/);
 const previewRenderNavFunction = preview.match(/function renderNav\(\) \{[\s\S]*?\n\}/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(previewRenderNavFunction), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(previewRenderNavFunction), primaryNav);
 assert.match(previewRenderNavFunction, /href="\$\{url\("home"\)\}" data-route="home" data-nav-section="home">首页/);
 assert.match(previewRenderNavFunction, /href="\$\{url\("categories"\)\}" data-route="categories" data-nav-section="videos">视频/);
 assert.match(previewRenderNavFunction, /href="\$\{url\("games"\)\}" data-route="games" data-nav-section="games">游戏/);
@@ -4204,6 +4251,7 @@ assert.match(phpEntry, /render_page/);
 assert.match(phpEntry, /PHP_VERSION_ID/);
 
 const phpRender = readFileSync(path.join(root, "server/lib/render.php"), "utf8");
+const phpLayoutMarkup = execFileSync("php", ["-r", 'require "server/lib/data.php"; require "server/lib/render.php"; echo render_layout(load_data(), "主题检查", "");'], { encoding: "utf8" });
 assert.match(phpRender, /function render_layout\(array \$data, string \$title, string \$content, bool \$loadGameStyles = false\): string/);
 assert.match(phpRender, /css\/base\.css/);
 assert.match(phpRender, /css\/themes-foundation\.css/);
@@ -4249,7 +4297,7 @@ assert.doesNotMatch(phpRender, /class="nav-video-menu"/);
 assert.doesNotMatch(phpRender, /class="nav-video-trigger"/);
 assert.doesNotMatch(phpRender, /class="nav-video-panel"/);
 const phpNavSnippet = phpRender.match(/\$nav = [\s\S]*?\$drawerCategories = implode/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(phpNavSnippet), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(phpNavSnippet), primaryNav);
 assert.match(phpNavSnippet, /path_for\('categories'\)[\s\S]*>视频<\/a>/);
 assert.match(phpNavSnippet, /path_for\('games'\)[\s\S]*data-nav-section="games">游戏<\/a>/);
 assert.doesNotMatch(phpNavSnippet, /qixi|七夕花束/);
@@ -4258,7 +4306,7 @@ assert.match(phpNavSnippet, /data-nav-section="videos"/);
 assert.doesNotMatch(phpNavSnippet, />漫画<\/a>|>文章<\/a>/);
 assert.doesNotMatch(phpNavSnippet, />分类<\/a>/);
 const phpMobileDrawerLinksSnippet = phpRender.match(/<nav class="mobile-drawer-links"[\s\S]*?<\/nav>/)?.[0] || "";
-assert.deepEqual(extractAnchorTexts(phpMobileDrawerLinksSnippet), ["首页", "视频", "游戏"]);
+assert.deepEqual(extractAnchorTexts(phpMobileDrawerLinksSnippet), primaryNav);
 assert.match(phpMobileDrawerLinksSnippet, /path_for\('categories'\)[\s\S]*>视频<\/a>/);
 assert.doesNotMatch(phpMobileDrawerLinksSnippet, /path_for\('videos'\)[\s\S]*>视频<\/a>/);
 assert.match(phpMobileDrawerLinksSnippet, /path_for\('games'\)[\s\S]*>游戏<\/a>/);
@@ -4272,12 +4320,14 @@ assert.match(phpRender, /data-theme-switcher-trigger aria-expanded="false" aria-
 assert.match(phpRender, /class="theme-switcher-menu" id="themeSwitcherMenu" data-theme-switcher-menu hidden/);
 assert.doesNotMatch(phpRender, /aria-haspopup=/);
 assert.match(phpRender, /class="mobile-drawer-section mobile-theme-section" data-theme-switcher-mobile/);
-assert.equal((phpRender.match(/data-theme-option="default"/g) || []).length, 2);
-assert.equal((phpRender.match(/data-theme-option="blue-pink-purple"/g) || []).length, 2);
-assert.equal((phpRender.match(/data-theme-option="poster-magazine"/g) || []).length, 2);
-assert.equal((phpRender.match(/data-theme-option="dunhuang-caisson"/g) || []).length, 2);
-assert.equal((phpRender.match(/data-theme-option="digital-particles"/g) || []).length, 2);
-assert.equal((phpRender.match(/data-theme-option="pixel-frog"/g) || []).length, 2);
+assert.equal((phpLayoutMarkup.match(/data-theme-option="default"/g) || []).length, 2);
+assert.equal((phpLayoutMarkup.match(/data-theme-option="blue-pink-purple"/g) || []).length, 2);
+assert.equal((phpLayoutMarkup.match(/data-theme-option="poster-magazine"/g) || []).length, 2);
+assert.equal((phpLayoutMarkup.match(/data-theme-option="dunhuang-caisson"/g) || []).length, 2);
+assert.equal((phpLayoutMarkup.match(/data-theme-option="digital-particles"/g) || []).length, 2);
+assert.equal((phpLayoutMarkup.match(/<span>赛博朋克<\/span>/g) || []).length, 2);
+assert.equal((phpLayoutMarkup.match(/<span>复古终端<\/span>/g) || []).length, 2);
+assert.equal((phpLayoutMarkup.match(/data-theme-option="pixel-frog"/g) || []).length, 2);
 assert.match(phpRender, /path_for\('category', \['sort' => 'hot'\]\)/);
 assert.match(phpRender, /<h1 class="sr-only">' \. e\(\$data\['siteName'\]\) \. '首页<\/h1>/);
 assert.match(phpRender, /hero-carousel/);
@@ -4413,6 +4463,9 @@ assert.doesNotMatch(appJs, /backdrop\.hidden = !isOpen/);
 assert.match(appJs, /window\.matchMedia\("\(min-width: 1181px\)"\)/);
 assert.match(appJs, /\.site-nav a\[data-nav-section\], \.mobile-drawer-links a\[data-nav-section\]/);
 assert.match(appJs, /function currentNavSection\(\)/);
+const topicNav = { window: { location: { href: "https://example.test/index.php/topic/index.html" }, maccms: { mid: "3" } } };
+new Script(appJs.slice(appJs.indexOf("  function normalizePath("), appJs.indexOf("  function markCurrentNav("))).runInNewContext(topicNav);
+assert.equal(topicNav.currentNavSection(), "topics");
 assert.match(appJs, /data-nav-section/);
 assert.match(appJs, /game-2048/);
 assert.match(appJs, /game-blockrain/);
@@ -4465,15 +4518,15 @@ assert.match(appJs, /autoplay\.resume\(\)/);
 assert.match(appJs, /document\.addEventListener\("visibilitychange", syncBannerAutoplay\)/);
 assert.match(appJs, /var carouselInViewport = !\("IntersectionObserver" in window\)/);
 assert.match(appJs, /var autoplayToggle = carousel\.querySelector\("\[data-carousel-autoplay-toggle\]"\)/);
-assert.match(appJs, /var userPaused = prefersReducedMotion\(\)/);
+assert.match(appJs, /var userPaused = false/);
 assert.match(appJs, /function syncAutoplayControl\(\)/);
 assert.match(appJs, /var controlMap = \{\};/);
 assert.match(appJs, /control\.id = control\.id \|\| "latest-tab-" \+ tabIndex/);
 assert.match(appJs, /panel\.setAttribute\("aria-labelledby", control\.id\)/);
-assert.match(appJs, /userPaused \|\| !carouselInViewport/);
+assert.match(appJs, /userPaused\s*\|\|\s*!carouselInViewport/);
 assert.match(appJs, /carouselAutoplayObserver = new IntersectionObserver/);
-assert.match(appJs, /document\.hidden \|\| prefersReducedMotion\(\) \|\| carouselHasFocus \|\| userPaused \|\| !carouselInViewport/);
-assert.match(appJs, /activate\(nextIndex, false\)/);
+assert.match(appJs, /document\.hidden\s*\|\|\s*prefersReducedMotion\(\)\s*\|\|\s*carouselHasFocus\s*\|\|\s*carouselHovered\s*\|\|\s*touchStartX !== null\s*\|\|\s*userPaused\s*\|\|\s*!carouselInViewport/);
+assert.match(appJs, /activate\(nextIndex, "instant"\)/);
 assert.match(appJs, /setThemeSwitcherOpen\(switcher, false, true\)/);
 assert.match(style, /\.mobile-drawer\.is-animating\s*\{[\s\S]*?will-change: transform/);
 assert.doesNotMatch(extractCssRule(style, ".mobile-drawer"), /will-change/);
@@ -4570,7 +4623,7 @@ assert.match(appJs, /function filterOptionIsActive/);
 assert.match(appJs, /option\.query/);
 assert.match(appJs, /option\.label/);
 assert.match(appJs, /__PINGFANG_FILTER_VALUE__/);
-assert.match(appJs, /limit: "1000"/);
+assert.match(appJs, /url\.searchParams\.set\("limit", "1000"\)/);
 assert.match(appJs, /function initFilterDrawers/);
 assert.match(appJs, /data-filter-drawer-toggle/);
 assert.match(appJs, /data-filter-drawer-sheet/);
@@ -4661,21 +4714,937 @@ assert.match(appJs, /function ensureCarouselDots\(carousel, slides\)/);
 assert.match(appJs, /document\.createElement\("button"\)/);
 assert.match(appJs, /function ensureHeroSlideBackground\(slide, priority\)/);
 assert.match(appJs, /data-banner-bg/);
+const heroBackgroundStart = appJs.indexOf("  function ensureHeroSlideBackground");
+const heroBackgroundEnd = appJs.indexOf("  function scheduleHeroBackgroundPreload", heroBackgroundStart);
+assert.ok(heroBackgroundStart >= 0 && heroBackgroundEnd > heroBackgroundStart);
+
+function motionDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((onResolve, onReject) => { resolve = onResolve; reject = onReject; });
+  return { promise, resolve, reject };
+}
+
+function motionNode(attributes = {}) {
+  const attrs = new Map(Object.entries(attributes));
+  const classes = new Set(String(attributes.class || "").split(/\s+/).filter(Boolean));
+  const listeners = new Map();
+  const node = {
+    dataset: {}, hidden: false, inert: false, isConnected: true,
+    style: { setProperty(name, value) { this[name] = value; }, removeProperty(name) { delete this[name]; } },
+    classList: {
+      add: (...values) => values.forEach((value) => classes.add(value)),
+      remove: (...values) => values.forEach((value) => classes.delete(value)),
+      contains: (value) => classes.has(value),
+      toggle(value, enabled = !classes.has(value)) { if (enabled) classes.add(value); else classes.delete(value); return enabled; },
+    },
+    getAttribute: (name) => attrs.get(name) ?? null,
+    hasAttribute: (name) => attrs.has(name),
+    setAttribute(name, value) {
+      attrs.set(name, String(value));
+      if (name.startsWith("data-")) node.dataset[name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = String(value);
+    },
+    removeAttribute(name) { attrs.delete(name); },
+    toggleAttribute(name, enabled) { if (enabled) this.setAttribute(name, ""); else this.removeAttribute(name); },
+    addEventListener(type, listener) { listeners.set(type, [...(listeners.get(type) || []), listener]); },
+    removeEventListener(type, listener) { listeners.set(type, (listeners.get(type) || []).filter((candidate) => candidate !== listener)); },
+    dispatch(type, event = {}) { (listeners.get(type) || []).slice().forEach((listener) => listener({ target: node, preventDefault() {}, ...event })); },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => node,
+    contains: (other) => other === node,
+    getBoundingClientRect: () => ({ top: 0, left: 0, width: 300, height: 200, right: 300, bottom: 200 }),
+    focus() { node.focused = true; },
+  };
+  Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
+  return node;
+}
+
+const noticeBody = { appendChild(node) { node.parentNode = this; } };
+const noticeHeading = { appendChild(node) { node.parentNode = this; } };
+let noticeNode = null;
+let loginHeading = noticeHeading;
+const noticeRuntime = {
+  document: {
+    body: noticeBody,
+    querySelector: (selector) => selector === ".login-page .login-heading" ? loginHeading : noticeNode,
+    createElement: () => (noticeNode = motionNode()),
+  },
+  window: { requestAnimationFrame: (callback) => callback(), clearTimeout() {}, setTimeout() {} },
+};
+new Script(appJs.slice(appJs.indexOf("  var siteNoticeTimer"), appJs.indexOf("  function normalizeHomeUrl("))).runInNewContext(noticeRuntime);
+noticeRuntime.showSiteNotice("已退出登录", "success");
+assert.equal(noticeNode.parentNode, noticeHeading, "login notices should be displayed with the form heading");
+assert.equal(noticeNode.getAttribute("role"), "status");
+assert.equal(noticeNode.textContent, "已退出登录");
+loginHeading = null;
+noticeRuntime.showSiteNotice("收藏成功", "success");
+assert.equal(noticeNode.parentNode, noticeBody, "notices outside login should still use the page toast");
+
+const focusLoopRuntime = { document: { activeElement: null } };
+new Script(
+  appJs.slice(appJs.indexOf("  function setPageInert("), appJs.indexOf("  function clearBackdropHideTimer(")) +
+  appJs.slice(appJs.indexOf("  function responsiveDialogFocusableElements("), appJs.indexOf("  function setResponsiveDialogContextInert("))
+).runInNewContext(focusLoopRuntime);
+for (const navigation of [true, false]) {
+  const first = motionNode();
+  const last = motionNode();
+  const container = motionNode();
+  container.querySelectorAll = () => [first, last];
+  container.contains = (element) => element === first || element === last;
+  container.classList.add("is-open");
+  focusLoopRuntime.drawer = container;
+  const trap = (event) => navigation ? focusLoopRuntime.trapDrawerFocus(event) : focusLoopRuntime.trapResponsiveDialogFocus(container, event);
+  for (const [active, shiftKey, target] of [[last, false, first], [first, true, last], [null, false, first], [null, true, last]]) {
+    let prevented = false;
+    first.focused = last.focused = false;
+    focusLoopRuntime.document.activeElement = active;
+    trap({ key: "Tab", shiftKey, preventDefault() { prevented = true; } });
+    assert.equal(prevented, true, "focus must remain inside an open drawer");
+    assert.equal(target.focused, true, "Tab and Shift+Tab must wrap to the correct control");
+  }
+  first.focused = last.focused = false;
+  trap({ key: "Enter" });
+  assert.equal(first.focused || last.focused, false, "other keys must not move focus");
+  focusLoopRuntime.document.activeElement = first;
+  trap({ key: "Tab", preventDefault() { assert.fail("Tab inside the drawer should use normal keyboard navigation"); } });
+  container.querySelectorAll = () => [];
+  trap({ key: "Tab", preventDefault() {} });
+  assert.equal(container.focused, true, "an empty drawer must retain focus itself");
+}
+
+function motionTimers() {
+  let sequence = 0;
+  let now = 0;
+  const pending = new Map();
+  const runningIntervals = new Map();
+  return {
+    setTimeout(callback, delay = 0) { pending.set(++sequence, { callback, at: now + delay }); return sequence; },
+    clearTimeout(id) { pending.delete(id); },
+    runningIntervals,
+    setInterval(callback) { runningIntervals.set(++sequence, callback); return sequence; },
+    clearInterval(id) { runningIntervals.delete(id); },
+    requestIdleCallback() {},
+    advance(milliseconds) { now += milliseconds; [...pending].filter(([, timer]) => timer.at <= now).forEach(([id, timer]) => { pending.delete(id); timer.callback(); }); },
+    finish() { const timers = [...pending.values()]; pending.clear(); timers.forEach((timer) => timer.callback()); },
+  };
+}
+
+const settleMotionTasks = () => new Promise((resolve) => setImmediate(resolve));
+let loadedHeroImage;
+const heroTimers = motionTimers();
+const ensureHeroBackground = new Function(
+  "window",
+  `${appJs.slice(heroBackgroundStart, heroBackgroundEnd)}\nreturn ensureHeroSlideBackground;`
+)({ ...heroTimers, Image: function () { loadedHeroImage = motionNode(); return loadedHeroImage; } });
+for (const [width, height, expectedLayout] of [[600, 900, "poster"], [1600, 900, "backdrop"]]) {
+  for (const priority of [true, false]) {
+    const priorityImage = Object.assign(motionNode(), { complete: true, naturalWidth: width, naturalHeight: height });
+    const slide = motionNode({ "data-banner-bg": "hero-image.jpg" });
+    slide.querySelector = () => priority ? priorityImage : null;
+    const ready = ensureHeroBackground(slide, "high");
+    assert.equal(ensureHeroBackground(slide, "low"), ready, "repeated background requests must share readiness");
+    if (!priority) {
+      loadedHeroImage.naturalWidth = width;
+      loadedHeroImage.naturalHeight = height;
+      loadedHeroImage.dispatch("load");
+    }
+    await ready;
+    assert.equal(slide.dataset.bannerLayout, expectedLayout, `${priority ? "first" : "deferred"} hero image should respect its aspect ratio`);
+    assert.equal(slide.dataset.bannerBgReady, "true");
+  }
+}
+for (const failure of ["load", "decode"]) {
+  const slide = motionNode({ "data-banner-bg": "broken-image.jpg" });
+  const ready = ensureHeroBackground(slide, "high");
+  loadedHeroImage.naturalWidth = 1600;
+  if (failure === "load") loadedHeroImage.dispatch("error");
+  else if (failure === "decode") {
+    loadedHeroImage.decode = () => Promise.reject(new Error("decode failed"));
+    loadedHeroImage.dispatch("load");
+  }
+  await ready;
+  assert.equal(slide.dataset.bannerBgReady, "missing", `${failure} must settle to a usable fallback`);
+  assert.ok(slide.classList.contains("has-missing-background"));
+  loadedHeroImage.dispatch("load");
+  await settleMotionTasks();
+  assert.equal(slide.dataset.bannerBgReady, "missing", "late image events must not overwrite a settled fallback");
+}
+for (const priority of [false, true]) {
+  const priorityImage = Object.assign(motionNode(), { complete: false, naturalWidth: 1600, naturalHeight: 900 });
+  const slide = motionNode({ "data-banner-bg": "slow-image.jpg" });
+  slide.querySelector = () => priority ? priorityImage : null;
+  const ready = ensureHeroBackground(slide, "high");
+  const image = priority ? priorityImage : loadedHeroImage;
+  const decoded = motionDeferred();
+  image.naturalWidth = 1600;
+  image.naturalHeight = 900;
+  image.decode = () => decoded.promise;
+  if (!priority) {
+    image.dispatch("load");
+    await settleMotionTasks();
+  }
+  heroTimers.advance(7999);
+  assert.equal(slide.dataset.bannerBgReady, "loading", "slow images must get the full readiness window");
+  heroTimers.advance(1);
+  await ready;
+  assert.equal(slide.dataset.bannerBgReady, "missing", "eight seconds must release the wait with a fallback");
+  if (priority) {
+    assert.equal(image.hidden, true);
+    image.dispatch("load");
+  }
+  decoded.resolve();
+  await settleMotionTasks();
+  assert.equal(slide.dataset.bannerBgReady, "true", "an image that finishes after timeout must recover");
+  assert.equal(slide.classList.contains("has-missing-background"), false);
+  if (priority) assert.equal(image.hidden, false, "the recovered priority image must become visible again");
+  else assert.ok(slide.style["--banner-bg"].includes("slow-image.jpg"));
+}
+
+const heroSlides = [0, 1, 2, 3, 4].map((index) => motionNode({ "data-banner-bg": `slide-${index}.jpg`, class: index === 0 ? "is-active" : "" }));
+const heroDots = heroSlides.map(() => motionNode());
+const heroNext = motionNode();
+const heroAutoplayToggle = motionNode();
+const heroMotionPreference = new EventTarget();
+heroMotionPreference.matches = false;
+function setHeroReducedMotion(matches) {
+  heroMotionPreference.matches = matches;
+  heroMotionPreference.dispatchEvent(Object.assign(new Event("change"), { matches }));
+}
+const heroCarousel = motionNode();
+heroCarousel.querySelectorAll = (selector) => selector === "[data-carousel-slide]" ? heroSlides : heroDots;
+heroCarousel.querySelector = (selector) => ({ "[data-carousel-next]": heroNext, "[data-carousel-autoplay-toggle]": heroAutoplayToggle })[selector] || null;
+const firstHeroImage = Object.assign(motionNode(), { complete: false, naturalWidth: 1600, naturalHeight: 900 });
+heroSlides[0].querySelector = () => firstHeroImage;
+const deferredHeroImages = new Map();
+const carouselRuntime = {
+  document: new EventTarget(),
+  window: {
+    ...motionTimers(), navigator: {}, requestIdleCallback: (preload) => preload(),
+    matchMedia: () => heroMotionPreference,
+    Image: function () {
+      const image = Object.assign(motionNode(), { naturalWidth: 1600, naturalHeight: 900, decoded: motionDeferred() });
+      image.decode = () => image.decoded.promise;
+      Object.defineProperty(image, "src", { set(value) { deferredHeroImages.set(value, image); } });
+      return image;
+    },
+  },
+  prefersReducedMotion: () => heroMotionPreference.matches,
+  ensureCarouselDots() {}, enableGsapCarousel() {}, disableGsapCarousel() {}, animateHeroSlide() {},
+};
+new Script(appJs.slice(heroBackgroundStart, appJs.indexOf("  window.PingFangVideo =", heroBackgroundStart))).runInNewContext(carouselRuntime);
+const carouselPage = new AbortController();
+carouselRuntime.initHeroCarousel({ querySelectorAll: () => [heroCarousel] }, carouselPage.signal);
+assert.equal(deferredHeroImages.size, 0, "the first banner should load before any speculative image");
+firstHeroImage.dispatch("load");
+await settleMotionTasks();
+assert.deepEqual([...deferredHeroImages.keys()], ["slide-1.jpg"], "only the next autoplay image should be prefetched");
+assert.equal(carouselRuntime.window.runningIntervals.size, 1);
+heroNext.dispatch("click");
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "autoplay must pause while the next slide is pending");
+const secondHeroImage = deferredHeroImages.get("slide-1.jpg");
+secondHeroImage.dispatch("load");
+await settleMotionTasks();
+assert.ok(heroSlides[0].classList.contains("is-active"), "the current slide must remain visible while its successor decodes");
+heroNext.dispatch("click");
+heroCarousel.dispatch("touchstart", { touches: [{ clientX: 100, clientY: 100 }] });
+const thirdHeroImage = deferredHeroImages.get("slide-2.jpg");
+thirdHeroImage.dispatch("load");
+thirdHeroImage.decoded.resolve();
+await settleMotionTasks();
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "finishing a decode must not restart autoplay during touch");
+heroCarousel.dispatch("touchcancel");
+assert.equal(carouselRuntime.window.runningIntervals.size, 1);
+secondHeroImage.decoded.resolve();
+await settleMotionTasks();
+assert.deepEqual(heroSlides.map((slide) => slide.classList.contains("is-active")), [false, false, true, false, false], "a stale decode must not replace the latest requested slide");
+assert.deepEqual(heroDots.map((dot) => dot.getAttribute("aria-selected")), ["false", "false", "true", "false", "false"]);
+assert.deepEqual(heroSlides.map((slide) => slide.inert), [true, true, false, true, true]);
+heroCarousel.dispatch("pointerenter", { pointerType: "mouse" });
+heroDots[0].dispatch("click");
+await settleMotionTasks();
+assert.ok(heroSlides[0].classList.contains("is-active"), "carousel controls must remain usable after pending requests settle");
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "a completed request must respect hover pause");
+heroCarousel.dispatch("pointerleave", { pointerType: "mouse" });
+assert.equal(carouselRuntime.window.runningIntervals.size, 1);
+heroDots[3].dispatch("click");
+deferredHeroImages.get("slide-3.jpg").dispatch("error");
+await settleMotionTasks();
+assert.ok(heroSlides[3].classList.contains("is-active"));
+assert.ok(heroSlides[3].classList.contains("has-missing-background"));
+heroDots[0].dispatch("click");
+await settleMotionTasks();
+assert.ok(heroSlides[0].classList.contains("is-active"), "a failed image must not leave the carousel controls blocked");
+heroDots[4].dispatch("click");
+carouselRuntime.window.advance(8000);
+await settleMotionTasks();
+assert.ok(heroSlides[4].classList.contains("is-active"));
+assert.ok(heroSlides[4].classList.contains("has-missing-background"));
+heroDots[0].dispatch("click");
+await settleMotionTasks();
+const slowHeroImage = deferredHeroImages.get("slide-4.jpg");
+slowHeroImage.dispatch("load");
+slowHeroImage.decoded.resolve();
+await settleMotionTasks();
+assert.equal(heroSlides[4].classList.contains("has-missing-background"), false);
+assert.ok(heroSlides[0].classList.contains("is-active"), "late image recovery must preserve the user's newer selection");
+heroDots[4].dispatch("click");
+await settleMotionTasks();
+assert.ok(heroSlides[4].classList.contains("is-active"), "a recovered slide must remain selectable after timeout");
+assert.equal(carouselRuntime.window.runningIntervals.size, 1);
+carouselRuntime.window.runningIntervals.values().next().value();
+heroCarousel.dispatch("focusin", { target: { matches: (selector) => selector === ":focus-visible" } });
+await settleMotionTasks();
+assert.ok(heroSlides[4].classList.contains("is-active"), "keyboard focus must prevent a pending automatic slide from taking over");
+assert.equal(carouselRuntime.window.runningIntervals.size, 0);
+heroCarousel.dispatch("focusout", { relatedTarget: null });
+carouselRuntime.window.runningIntervals.values().next().value();
+setHeroReducedMotion(true);
+assert.equal(heroAutoplayToggle.disabled, true);
+assert.equal(heroAutoplayToggle.getAttribute("aria-label"), "自动轮播已关闭");
+await settleMotionTasks();
+assert.ok(heroSlides[4].classList.contains("is-active"), "a pending automatic slide must respect the new motion preference");
+assert.equal(carouselRuntime.window.runningIntervals.size, 0);
+heroDots[1].dispatch("click");
+await settleMotionTasks();
+assert.ok(heroSlides[1].classList.contains("is-active"), "manual navigation remains available with reduced motion");
+heroDots[0].dispatch("click");
+await settleMotionTasks();
+setHeroReducedMotion(false);
+assert.equal(carouselRuntime.window.runningIntervals.size, 1);
+heroAutoplayToggle.dispatch("click");
+setHeroReducedMotion(true);
+setHeroReducedMotion(false);
+assert.equal(heroAutoplayToggle.getAttribute("aria-label"), "继续自动轮播");
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "the user's pause must survive a change to the system preference");
+heroAutoplayToggle.dispatch("click");
+carouselPage.abort();
+setHeroReducedMotion(true);
+setHeroReducedMotion(false);
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "leaving the preview page must stop autoplay");
+
+const timedCarousel = motionNode();
+const timedSlides = [motionNode(), motionNode()];
+const timedToggle = motionNode();
+const countdowns = [];
+timedCarousel.querySelectorAll = (selector) => selector === "[data-carousel-slide]" ? timedSlides : [];
+timedCarousel.querySelector = (selector) => selector === "[data-carousel-autoplay-toggle]" ? timedToggle : null;
+timedToggle.insertAdjacentHTML = (_, markup) => assert.match(markup, /class="banner-countdown"[^>]*aria-hidden="true"/);
+timedToggle.querySelector = () => timedToggle;
+timedToggle.animate = (frames, duration) => {
+  assert.deepEqual(Array.from(frames, (frame) => frame.strokeDashoffset), [1, 0]);
+  assert.equal(duration, 5200);
+  const animation = {
+    state: "running",
+    pause() { this.state = "paused"; },
+    play() { this.state = "running"; },
+    cancel() { this.state = "cancelled"; },
+  };
+  countdowns.push(animation);
+  return animation;
+};
+const timedPage = new AbortController();
+carouselRuntime.initHeroCarousel({ querySelectorAll: () => [timedCarousel] }, timedPage.signal);
+await settleMotionTasks();
+assert.equal(carouselRuntime.window.runningIntervals.size, 0, "the progress ring must be the only autoplay clock");
+const firstCountdown = countdowns[0];
+timedCarousel.dispatch("pointerenter", { pointerType: "touch" });
+timedCarousel.dispatch("focusin", { target: { matches: () => false } });
+assert.equal(firstCountdown.state, "running", "touch and pointer focus must not latch a hover pause");
+timedCarousel.dispatch("pointerenter", { pointerType: "mouse" });
+assert.equal(firstCountdown.state, "paused");
+timedToggle.dispatch("click");
+timedToggle.dispatch("click");
+assert.equal(firstCountdown.state, "running", "explicit resume must work while the pointer is still over the button");
+carouselRuntime.document.hidden = true;
+carouselRuntime.document.dispatchEvent(new Event("visibilitychange"));
+assert.equal(firstCountdown.state, "paused");
+assert.ok(timedCarousel.hasAttribute("data-carousel-hidden"));
+carouselRuntime.document.hidden = false;
+carouselRuntime.document.dispatchEvent(new Event("visibilitychange"));
+assert.equal(firstCountdown.state, "running");
+assert.equal(countdowns.length, 1, "resume must preserve elapsed time");
+firstCountdown.onfinish();
+await settleMotionTasks();
+assert.ok(timedSlides[1].classList.contains("is-active"));
+assert.equal(countdowns.length, 2);
+setHeroReducedMotion(true);
+assert.equal(countdowns[1].state, "cancelled");
+assert.equal(countdowns[1].onfinish, null);
+setHeroReducedMotion(false);
+timedPage.abort();
+assert.equal(countdowns[2].state, "cancelled");
+
+const tabKeys = ["all", "film", "series", "empty"];
+const tabControls = tabKeys.map((key, index) => motionNode({ "data-home-tab": key, class: index === 0 ? "is-active" : "" }));
+const tabPanels = tabKeys.map((key, index) => {
+  const panel = motionNode({ "data-home-tab": key });
+  panel.hidden = index !== 0;
+  panel.querySelector = () => key === "empty" ? null : motionNode();
+  return panel;
+});
+const tabNav = motionNode();
+tabNav.querySelectorAll = () => tabControls;
+tabNav.querySelector = () => tabControls.find((control) => control.classList.contains("is-active"));
+tabNav.contains = (control) => tabControls.includes(control);
+const tabShelf = motionNode();
+tabShelf.querySelector = () => tabNav;
+tabShelf.querySelectorAll = () => tabPanels;
+tabShelf.getBoundingClientRect = () => ({ height: [100, 180, 120, 100][tabPanels.findIndex((panel) => !panel.hidden)] });
+const tabAnimations = [];
+for (const node of [tabShelf, ...tabPanels]) node.animate = (frames) => {
+  const deferred = motionDeferred();
+  const animation = { frames, finished: deferred.promise, finish: deferred.resolve, cancel() { this.cancelled = true; deferred.reject(new Error("cancelled")); } };
+  tabAnimations.push(animation);
+  return animation;
+};
+const tabWindow = Object.assign(motionNode(), { location: { href: "https://example.test/?keep=1#shelf" } });
+const tabHistory = [];
+tabWindow.history = Object.fromEntries(["pushState", "replaceState"].map((method) => [method, (_state, _title, location) => {
+  tabWindow.location.href = new URL(location, tabWindow.location.href).href;
+  tabHistory.push(method);
+}]));
+let tabReducedMotion = false;
+const tabRuntime = { URL, window: tabWindow, document: { querySelector: () => tabShelf }, prefersReducedMotion: () => tabReducedMotion, initHomeEmptyStates() {} };
+new Script(appJs.slice(appJs.indexOf("  function initHomeLatestTabs("), appJs.indexOf("  var autoNextNavigating"))).runInNewContext(tabRuntime);
+tabRuntime.initHomeLatestTabs();
+assert.equal(tabControls[3].hidden, true, "an empty category must not become a keyboard stop");
+tabNav.dispatch("click", { target: tabControls[1], detail: 1 });
+assert.equal(tabShelf.style.height, "180px");
+assert.equal(tabAnimations[0].frames[0].transform, "translateX(12px)");
+tabNav.dispatch("click", { target: tabControls[1], detail: 1 });
+assert.deepEqual(tabHistory, ["pushState"], "selecting the current category must not duplicate history");
+assert.equal(tabAnimations[0].cancelled, undefined);
+tabNav.dispatch("click", { target: tabControls[2], detail: 1 });
+assert.ok(tabAnimations.slice(0, 2).every((animation) => animation.cancelled), "a newer category must cancel the previous motion");
+await settleMotionTasks();
+assert.equal(tabShelf.style.height, "120px", "old animation cleanup must not clear a newer height animation");
+tabAnimations.slice(2).forEach((animation) => animation.finish());
+await settleMotionTasks();
+assert.equal(tabShelf.style.height, undefined);
+assert.equal(tabShelf.style.overflow, undefined);
+assert.deepEqual(tabPanels.map((panel) => !panel.hidden), [false, false, true, false]);
+assert.equal(new URL(tabWindow.location.href).searchParams.get("latest"), "series");
+tabNav.dispatch("keydown", { target: tabControls[2], key: "ArrowRight" });
+assert.equal(tabControls[0].focused, true);
+assert.equal(tabControls[0].getAttribute("aria-selected"), "true");
+assert.equal(new URL(tabWindow.location.href).searchParams.has("latest"), false);
+assert.equal(new URL(tabWindow.location.href).searchParams.get("keep"), "1");
+assert.equal(new URL(tabWindow.location.href).hash, "#shelf");
+assert.equal(tabHistory.at(-1), "replaceState");
+tabNav.dispatch("click", { target: tabControls[2], detail: 1 });
+tabNav.dispatch("click", { target: tabControls[0], detail: 1 });
+assert.equal(tabAnimations.at(-2).frames[0].transform, "translateX(-12px)");
+tabReducedMotion = true;
+const animationCount = tabAnimations.length;
+tabNav.dispatch("click", { target: tabControls[1], detail: 1 });
+assert.equal(tabAnimations.length, animationCount, "reduced motion must switch categories directly");
+tabReducedMotion = false;
+delete tabShelf.animate;
+tabNav.dispatch("click", { target: tabControls[2], detail: 1 });
+assert.equal(tabAnimations.length, animationCount, "browsers without animations must still switch categories");
+tabWindow.location.href = "https://example.test/?keep=1&latest=film#shelf";
+tabWindow.dispatch("popstate");
+assert.equal(tabControls[1].getAttribute("aria-selected"), "true", "back navigation must restore the category without animation");
+
+const dunhuangScripts = [];
+let dunhuangReducedMotion = false;
+let dunhuangHasCarousel = true;
+let dunhuangCreated = 0;
+const dunhuangCarousel = { appendChild(element) { element.parentNode = this; } };
+const dunhuangDocument = {
+  documentElement: motionNode(), hidden: false,
+  querySelector: () => dunhuangHasCarousel ? dunhuangCarousel : null,
+  createElement: () => Object.assign(motionNode(), { remove() { this.removed = true; } }),
+  body: { appendChild(script) { dunhuangScripts.push(script); } },
+};
+const dunhuangRuntime = {
+  document: dunhuangDocument,
+  window: {},
+  dunhuangTwoSource: "/template/pingfangvideo/js/two.min.js?v=0.8.24",
+  dunhuangTwoScript: null, dunhuangCaisson: null,
+  prefersReducedMotion: () => dunhuangReducedMotion,
+  createDunhuangCaisson() {
+    dunhuangCreated += 1;
+    return motionNode();
+  },
+};
+const caissonSource = appJs.slice(appJs.indexOf("  function createDunhuangCaisson("), appJs.indexOf("  function syncDunhuangCaisson("));
+assert.match(caissonSource, /two\.update\(\)/);
+assert.doesNotMatch(caissonSource, /requestAnimationFrame/);
+assert.match(optionalThemeStyle, /animation: caisson-unfold 4\.2s/);
+assert.match(optionalThemeStyle, /\[data-carousel-hidden\] \.dunhuang-caisson-motion[^{]*\{\s*animation-play-state: paused/);
+new Script(appJs.slice(appJs.indexOf("  function syncDunhuangCaisson("), appJs.indexOf("  function applyTheme("))).runInNewContext(dunhuangRuntime);
+dunhuangRuntime.syncDunhuangCaisson();
+assert.equal(dunhuangScripts.length, 0, "other themes must not download Two.js");
+dunhuangDocument.documentElement.setAttribute("data-theme", "dunhuang-caisson");
+dunhuangReducedMotion = true;
+dunhuangRuntime.syncDunhuangCaisson();
+assert.equal(dunhuangScripts.length, 0, "reduced motion must retain the existing static artwork without downloading Two.js");
+dunhuangReducedMotion = false;
+dunhuangHasCarousel = false;
+dunhuangRuntime.syncDunhuangCaisson();
+assert.equal(dunhuangScripts.length, 0, "pages without the hero must not download Two.js");
+dunhuangHasCarousel = true;
+dunhuangDocument.hidden = true;
+dunhuangRuntime.syncDunhuangCaisson();
+assert.equal(dunhuangScripts.length, 0, "hidden tabs must defer the ornament download");
+dunhuangDocument.hidden = false;
+dunhuangRuntime.syncDunhuangCaisson();
+dunhuangRuntime.syncDunhuangCaisson();
+assert.equal(dunhuangScripts.length, 1, "repeated theme updates must share the pending script");
+dunhuangScripts[0].dispatch("error");
+assert.equal(dunhuangScripts[0].removed, true);
+dunhuangRuntime.syncDunhuangCaisson();
+assert.equal(dunhuangScripts.length, 2, "a later theme update can retry a failed download");
+dunhuangDocument.documentElement.removeAttribute("data-theme");
+dunhuangRuntime.window.Two = {};
+dunhuangScripts[1].dispatch("load");
+assert.equal(dunhuangCreated, 0, "a late script must not start artwork after leaving the theme");
+dunhuangDocument.documentElement.setAttribute("data-theme", "dunhuang-caisson");
+dunhuangRuntime.syncDunhuangCaisson();
+dunhuangRuntime.syncDunhuangCaisson();
+assert.equal(dunhuangCreated, 1, "theme updates must reuse the ornament");
+assert.equal(dunhuangRuntime.dunhuangCaisson.parentNode, dunhuangCarousel);
+for (const stop of [
+  () => { dunhuangDocument.documentElement.removeAttribute("data-theme"); },
+  () => { dunhuangReducedMotion = true; },
+  () => { dunhuangHasCarousel = false; },
+]) {
+  dunhuangDocument.documentElement.setAttribute("data-theme", "dunhuang-caisson");
+  dunhuangReducedMotion = false;
+  dunhuangHasCarousel = true;
+  dunhuangRuntime.syncDunhuangCaisson();
+  assert.equal(dunhuangRuntime.dunhuangCaisson.hidden, false);
+  stop();
+  dunhuangRuntime.syncDunhuangCaisson();
+  assert.equal(dunhuangRuntime.dunhuangCaisson.hidden, true);
+}
+
+const navModeFrames = [];
+const navModeQuery = Object.assign(motionNode(), { matches: false });
+const navModeToggle = motionNode();
+const navModeSearch = motionNode();
+const navModeBrand = Object.assign(motionNode(), { getClientRects: () => [{}] });
+const navModeHiddenSearch = Object.assign(motionNode(), { getClientRects: () => [], closest: () => ({}) });
+const navModeHiddenLink = Object.assign(motionNode(), { getClientRects: () => [], closest: () => null });
+let navModeMenuOpen = true;
+const navModeRuntime = {
+  toggle: navModeToggle, drawer: motionNode(), searchToggle: navModeSearch,
+  desktopNavQuery: navModeQuery, mobileHeaderQuery: { matches: true },
+  siteHeader: Object.assign(motionNode(), { querySelector: () => navModeBrand }),
+  document: Object.assign(motionNode(), { activeElement: navModeHiddenSearch }),
+  window: { requestAnimationFrame: (callback) => navModeFrames.push(callback) },
+  closeThemeSwitchers: () => { navModeMenuOpen = false; }, setNavOpen() {}, trapDrawerFocus() {},
+};
+new Script(appJs.slice(appJs.indexOf('  if (toggle && drawer) {\n    document.addEventListener("keydown"'), appJs.indexOf("  markCurrentNav();"))).runInNewContext(navModeRuntime);
+navModeQuery.dispatch("change", { matches: false });
+navModeRuntime.siteHeader.dispatch("focusout", { target: navModeHiddenSearch, relatedTarget: null });
+while (navModeFrames.length) navModeFrames.shift()();
+assert.equal(navModeSearch.focused, true, "desktop search focus must move to the mobile search trigger");
+assert.equal(navModeMenuOpen, false, "a hidden desktop theme menu must close during the compact-layout switch");
+navModeRuntime.document.activeElement = navModeHiddenLink;
+navModeQuery.dispatch("change", { matches: false });
+navModeRuntime.siteHeader.dispatch("focusout", { target: navModeHiddenLink, relatedTarget: null });
+while (navModeFrames.length) navModeFrames.shift()();
+assert.equal(navModeToggle.focused, true, "hidden desktop navigation must transfer focus to the mobile menu trigger");
+navModeToggle.focused = false;
+navModeRuntime.document.activeElement = navModeBrand;
+navModeQuery.dispatch("change", { matches: false });
+navModeRuntime.siteHeader.dispatch("focusout", { target: navModeBrand, relatedTarget: null });
+while (navModeFrames.length) navModeFrames.shift()();
+assert.equal(navModeToggle.focused, false, "a visible header control must keep focus during resize");
+navModeSearch.focused = false;
+navModeRuntime.siteHeader.dispatch("focusout", { target: navModeHiddenSearch, relatedTarget: navModeBrand });
+while (navModeFrames.length) navModeFrames.shift()();
+assert.equal(navModeSearch.focused, false, "an explicit keyboard focus move must not be overridden");
+
+const filterModePanel = motionNode();
+const filterModeSheet = motionNode();
+const filterModeToggle = motionNode();
+const filterModeControl = motionNode();
+let filterModeFocusCount = 0;
+const filterModeFrames = [];
+filterModeControl.focus = () => { filterModeFocusCount += 1; filterModeRuntime.document.activeElement = filterModeControl; };
+filterModeSheet.contains = (element) => element === filterModeControl;
+const filterModeRuntime = {
+  mobileQuery: { matches: false }, panel: filterModePanel, sheet: filterModeSheet,
+  toggleButton: filterModeToggle, backdropElement: motionNode(), contextState: [],
+  titleId: "filterModeTitle",
+  body: { querySelector: () => filterModeControl }, document: { body: motionNode() },
+  window: { requestAnimationFrame: (callback) => filterModeFrames.push(callback) },
+  setResponsiveDialogContextInert() {},
+};
+filterModeToggle.focus = () => { filterModeToggle.focused = true; filterModeRuntime.document.activeElement = filterModeToggle; };
+new Script(appJs.slice(appJs.indexOf("      function closeFilterDrawer("), appJs.indexOf('      toggleButton.addEventListener("click", openFilterDrawer)'))).runInNewContext(filterModeRuntime);
+filterModeRuntime.syncFilterDrawerMode();
+assert.equal(filterModeFocusCount, 0, "initial desktop filters must not steal focus");
+filterModePanel.classList.add("is-open");
+filterModeRuntime.document.body.classList.add("filter-drawer-open");
+filterModeRuntime.syncFilterDrawerMode();
+assert.equal(filterModeFocusCount, 0, "filter focus must wait for the desktop layout to become visible");
+while (filterModeFrames.length) filterModeFrames.shift()();
+assert.equal(filterModeFocusCount, 1, "an open filter drawer must transfer focus to its desktop controls");
+assert.equal(filterModePanel.classList.contains("is-open"), false);
+assert.equal(filterModeRuntime.document.body.classList.contains("filter-drawer-open"), false);
+assert.equal(filterModeSheet.inert, false);
+filterModeRuntime.syncFilterDrawerMode();
+assert.equal(filterModeFocusCount, 1, "a closed drawer must not move focus during resize");
+filterModeRuntime.mobileQuery.matches = true;
+filterModeRuntime.syncFilterDrawerMode();
+assert.equal(filterModeSheet.inert, true);
+assert.equal(filterModeSheet.getAttribute("role"), "dialog");
+while (filterModeFrames.length) filterModeFrames.shift()();
+assert.equal(filterModeToggle.focused, true, "desktop filter focus must return to the mobile filter trigger before the controls are hidden");
+const filterModeOpenFrames = [];
+filterModeRuntime.window = { requestAnimationFrame: (callback) => filterModeOpenFrames.push(callback) };
+filterModeRuntime.closeButton = motionNode();
+filterModeRuntime.setNavOpen = () => {};
+filterModeRuntime.openFilterDrawer();
+filterModeRuntime.mobileQuery.matches = false;
+filterModeRuntime.syncFilterDrawerMode();
+while (filterModeOpenFrames.length) filterModeOpenFrames.shift()();
+assert.notEqual(filterModeRuntime.closeButton.focused, true, "a pending open frame must not refocus the hidden close button after resize");
+filterModeOpenFrames.length = 0;
+const filterFocusBeforeMobileReturn = filterModeFocusCount;
+filterModeRuntime.mobileQuery.matches = true;
+filterModeRuntime.openFilterDrawer();
+filterModeRuntime.mobileQuery.matches = false;
+filterModeRuntime.syncFilterDrawerMode();
+filterModeRuntime.mobileQuery.matches = true;
+filterModeRuntime.syncFilterDrawerMode();
+while (filterModeOpenFrames.length) filterModeOpenFrames.shift()();
+assert.equal(filterModeFocusCount, filterFocusBeforeMobileReturn, "a stale desktop focus frame must not focus hidden controls after returning to mobile");
+
+const episodeModeDrawer = motionNode();
+const episodeModeToggle = motionNode();
+let episodeModeFocusCount = 0;
+episodeModeToggle.focus = () => { episodeModeFocusCount += 1; };
+const episodeModeRuntime = {
+  mobileQuery: { matches: false }, episodeDrawer: episodeModeDrawer, toggleButton: episodeModeToggle,
+  backdropElement: motionNode(), contextState: [], drawerTitle: { id: "episodeModeTitle" }, document: { body: motionNode() },
+  setResponsiveDialogContextInert() {},
+};
+new Script(appJs.slice(appJs.indexOf("      function closeEpisodeDrawer("), appJs.indexOf('      toggleButton.addEventListener("click", openEpisodeDrawer)'))).runInNewContext(episodeModeRuntime);
+episodeModeRuntime.syncEpisodeDrawerMode();
+assert.equal(episodeModeFocusCount, 0, "initial desktop episodes must not steal focus");
+episodeModeDrawer.classList.add("is-open");
+episodeModeRuntime.document.body.classList.add("episode-drawer-open");
+episodeModeRuntime.syncEpisodeDrawerMode();
+assert.equal(episodeModeFocusCount, 1, "an open episode drawer must return focus to its visible trigger on desktop");
+assert.equal(episodeModeDrawer.classList.contains("is-open"), false);
+assert.equal(episodeModeRuntime.document.body.classList.contains("episode-drawer-open"), false);
+assert.equal(episodeModeDrawer.inert, false);
+episodeModeRuntime.syncEpisodeDrawerMode();
+assert.equal(episodeModeFocusCount, 1, "a closed episode drawer must not steal focus during resize");
+episodeModeRuntime.mobileQuery.matches = true;
+episodeModeRuntime.syncEpisodeDrawerMode();
+assert.equal(episodeModeDrawer.inert, true);
+episodeModeRuntime.mobileQuery.matches = false;
+episodeModeRuntime.syncEpisodeDrawerMode();
+episodeModeRuntime.document.activeElement = episodeModeDrawer;
+episodeModeRuntime.mobileQuery.matches = true;
+episodeModeRuntime.syncEpisodeDrawerMode();
+assert.equal(episodeModeFocusCount, 2, "desktop episode focus must return to the mobile episode trigger");
+const episodeModeOpenFrames = [];
+episodeModeRuntime.window = { requestAnimationFrame: (callback) => episodeModeOpenFrames.push(callback) };
+episodeModeRuntime.closeButton = motionNode();
+episodeModeRuntime.setNavOpen = () => {};
+episodeModeRuntime.openEpisodeDrawer({ preventDefault() {} });
+episodeModeRuntime.mobileQuery.matches = false;
+episodeModeRuntime.syncEpisodeDrawerMode();
+episodeModeOpenFrames.forEach((callback) => callback());
+assert.notEqual(episodeModeRuntime.closeButton.focused, true, "a pending episode-open frame must not steal restored desktop focus");
+
+const themeOptions = ["blue-pink-purple", "poster-magazine"].map((theme) => {
+  const option = motionNode({ "data-theme-option": theme });
+  option.closest = () => null;
+  return option;
+});
+const themeDocument = Object.assign(motionNode(), { documentElement: motionNode(), body: motionNode() });
+themeDocument.querySelectorAll = (selector) => selector === "[data-theme-option]" ? themeOptions : [];
+const themeStyles = new Map(themeOptions.map((option) => [option.getAttribute("data-theme-option"), motionDeferred()]));
+const nativeThemeTransitions = [];
+themeDocument.startViewTransition = (update) => {
+  const updateDone = motionDeferred();
+  const finished = motionDeferred();
+  const transition = {
+    ready: Promise.resolve(), updateCallbackDone: updateDone.promise, finished: finished.promise,
+    update() { update(); updateDone.resolve(); },
+    finish: finished.resolve,
+    skipTransition() { this.skipped = true; finished.resolve(); },
+  };
+  nativeThemeTransitions.push(transition);
+  return transition;
+};
+const persistedTheme = new Map();
+let themeReducedMotion = false;
+const themeRuntime = {
+  document: themeDocument,
+  window: { ...motionTimers(), scrollY: 0, requestAnimationFrame: (callback) => callback(), localStorage: { setItem: (key, value) => persistedTheme.set(key, value), removeItem: (key) => persistedTheme.delete(key) } },
+  themeSelectionSequence: 0, themeApplySequence: 0, activeThemeTransition: null, themeTransitionTimer: null, themeSwitcherDocumentReady: false, themeStorageKey: "pingfang_theme",
+  normalizeTheme: (theme) => theme || "",
+  themeFromOption: (option) => option.getAttribute("data-theme-option"),
+  getStoredTheme: () => "",
+  ensureThemeStyles: (theme) => themeStyles.get(theme)?.promise || Promise.resolve(),
+  prefersReducedMotion: () => themeReducedMotion,
+  resetPixelThemeParticles() {}, launchPixelThemeParticles() {}, syncDunhuangCaisson() {}, queueLiquidCinema() {}, closeThemeSwitchers() {},
+};
+new Script(
+  appJs.slice(appJs.indexOf("  function syncThemeControls("), appJs.indexOf("  function resetPixelThemeParticles("))
+  + appJs.slice(appJs.indexOf("  function applyTheme("), appJs.indexOf("  function setThemeSwitcherOpen("))
+  + appJs.slice(appJs.indexOf("  function initThemeSwitchers("), appJs.indexOf("\n  if (toggle && drawer)", appJs.indexOf("  function initThemeSwitchers("))),
+).runInNewContext(themeRuntime);
+themeRuntime.initThemeSwitchers(themeDocument);
+themeOptions[0].dispatch("click");
+themeOptions[1].dispatch("click");
+themeStyles.get("poster-magazine").resolve();
+await settleMotionTasks();
+themeStyles.get("blue-pink-purple").resolve();
+await settleMotionTasks();
+assert.equal(nativeThemeTransitions.length, 1, "a stale stylesheet load must not initiate a theme transition");
+themeOptions[0].dispatch("click");
+await settleMotionTasks();
+assert.equal(nativeThemeTransitions[0].skipped, true);
+nativeThemeTransitions[0].update();
+assert.equal(themeDocument.documentElement.getAttribute("data-theme"), null, "a skipped transition must not commit an old theme intent");
+nativeThemeTransitions[1].update();
+nativeThemeTransitions[1].finish();
+await settleMotionTasks();
+assert.equal(themeDocument.documentElement.getAttribute("data-theme"), "blue-pink-purple");
+assert.equal(persistedTheme.get("pingfang_theme"), "blue-pink-purple");
+assert.equal(themeOptions[0].getAttribute("aria-pressed"), "true");
+themeReducedMotion = true;
+themeOptions[1].dispatch("click");
+await settleMotionTasks();
+assert.equal(nativeThemeTransitions.length, 2, "reduced motion must not start a native view transition");
+assert.equal(themeDocument.documentElement.getAttribute("data-theme"), "poster-magazine");
+assert.equal(themeDocument.documentElement.classList.contains("theme-transitioning"), false);
+themeReducedMotion = false;
+themeRuntime.window.scrollY = 150;
+themeOptions[0].dispatch("click");
+await settleMotionTasks();
+assert.equal(nativeThemeTransitions.length, 2, "scrolling must keep the live content below the sticky header while switching themes");
+assert.equal(themeDocument.documentElement.getAttribute("data-theme"), "blue-pink-purple");
+assert.equal(themeDocument.documentElement.classList.contains("theme-transitioning"), true);
+themeRuntime.window.finish();
+
+themeRuntime.window.scrollY = 0;
+themeDocument.body.classList.add("mobile-nav-open");
+themeOptions[1].dispatch("click");
+await settleMotionTasks();
+assert.equal(nativeThemeTransitions.length, 2, "an open mobile drawer must stay above the live content while switching themes");
+assert.equal(themeDocument.documentElement.getAttribute("data-theme"), "poster-magazine");
+themeRuntime.window.finish();
+themeDocument.body.classList.remove("mobile-nav-open");
+
+delete themeDocument.startViewTransition;
+themeOptions[0].dispatch("click");
+await settleMotionTasks();
+assert.equal(themeDocument.documentElement.getAttribute("data-theme"), "blue-pink-purple", "unsupported native transitions must still apply themes");
+themeRuntime.window.finish();
+assert.equal(themeDocument.documentElement.classList.contains("theme-transitioning"), false, "fallback theme motion must clean up after completion");
+
+let filterNow = 0;
+let filterStorageDisabled = false;
+const filterCache = new Map();
+const filterRequests = [];
+const filterResponses = [];
+const filterPayload = { code: 1, data: { filters_scope: "global", filters: { area: [{ value: "美国", query: "美国,USA" }, { value: "英国" }] }, params: { type_id: "47", area: "USA" } } };
+const filterFetch = (url) => {
+  filterRequests.push(url);
+  return filterResponses.shift() || Promise.resolve({ ok: true, json: async () => filterPayload });
+};
+const filterRuntime = {
+  URL, Date: { now: () => filterNow }, fetch: filterFetch, document: { createElement: () => motionNode() },
+  window: { URL, fetch: filterFetch, location: { origin: "https://example.test" }, sessionStorage: {
+    getItem(key) { if (filterStorageDisabled) throw new Error("storage disabled"); return filterCache.get(key) || null; },
+    setItem(key, value) { if (filterStorageDisabled) throw new Error("storage disabled"); filterCache.set(key, value); },
+  } },
+};
+new Script(appJs.slice(appJs.indexOf("  var dynamicVodFilterRequests = {};"), appJs.indexOf("  function responsiveDialogFocusableElements("))).runInNewContext(filterRuntime);
+function filterPanel(type, year, area, endpoint = "/filters?site=one#ignored") {
+  const panel = motionNode({ "data-filter-endpoint": endpoint, "data-filter-type-id": type, "data-current-year": year, "data-current-area": area });
+  const row = motionNode({ "data-filter-kind": "area", "data-filter-href-template": `/show?type=${type}&year=${year}&area=__PINGFANG_FILTER_VALUE__` });
+  panel.links = [];
+  row.querySelector = () => ({ appendChild(link) { if (!panel.links.includes(link)) panel.links.push(link); } });
+  row.querySelectorAll = () => panel.links;
+  panel.querySelectorAll = () => [row];
+  return panel;
+}
+const firstFilterPanel = filterPanel("47", "2026", "USA");
+const duplicateFilterPanel = filterPanel("47", "2026", "USA");
+const nextFilterPanel = filterPanel("42", "2025", "英国");
+for (const panel of [firstFilterPanel, duplicateFilterPanel]) {
+  for (const [kind, value] of Object.entries({ lang: "英语", class: "悬疑", letter: "Y" })) panel.setAttribute(`data-current-${kind}`, value);
+}
+const filterUrl = filterRuntime.dynamicFilterRequestUrl(firstFilterPanel);
+const globalFilterUrl = filterRuntime.dynamicFilterRequestUrl(firstFilterPanel, true);
+assert.deepEqual(Object.fromEntries(new URL(filterUrl).searchParams), { site: "one", limit: "1000", type_id: "47", area: "USA", year: "2026", lang: "英语", class: "悬疑", letter: "Y" }, "requests must preserve all current parameters for older services");
+assert.notEqual(filterUrl, filterRuntime.dynamicFilterRequestUrl(nextFilterPanel));
+assert.equal(globalFilterUrl, filterRuntime.dynamicFilterRequestUrl(nextFilterPanel, true), "only an explicitly global response may share a key across categories");
+assert.equal(globalFilterUrl, "https://example.test/filters?site=one&limit=1000");
+const pendingFilters = motionDeferred();
+filterResponses.push(pendingFilters.promise);
+for (const panel of [firstFilterPanel, duplicateFilterPanel]) filterRuntime.initDynamicVodFilters({ querySelectorAll: () => [panel] });
+assert.equal(filterRequests.length, 1, "concurrent filter panels must share the pending request");
+pendingFilters.resolve({ ok: true, json: async () => filterPayload });
+await settleMotionTasks();
+const cachedFilterPanel = filterPanel("42", "2025", "英国");
+filterRuntime.initDynamicVodFilters({ querySelectorAll: () => [cachedFilterPanel] });
+await settleMotionTasks();
+assert.equal(filterRequests.length, 1, "an explicitly global response must avoid a fetch on the next category");
+assert.deepEqual(firstFilterPanel.links.map((link) => link.classList.contains("is-active")), [true, false]);
+assert.deepEqual(cachedFilterPanel.links.map((link) => link.classList.contains("is-active")), [false, true]);
+assert.ok(cachedFilterPanel.links.every((link) => link.getAttribute("href").startsWith("/show?type=42&year=2025&area=")), "cached options must use the current page's links");
+const storedFilters = JSON.parse([...filterCache.values()][0]);
+assert.deepEqual(storedFilters, { expires: 120000, filters: filterPayload.data.filters }, "only reusable options may be cached, never the originating params");
+filterNow = 119999;
+await filterRuntime.loadDynamicVodFilterOptions(filterUrl, globalFilterUrl);
+assert.equal(filterRequests.length, 1);
+filterNow = 120000;
+await filterRuntime.loadDynamicVodFilterOptions(filterUrl, globalFilterUrl);
+assert.equal(filterRequests.length, 2, "expired options must be fetched again at 120 seconds");
+const legacyEmptyPanel = filterPanel("", "", "", "/legacy-filters");
+filterResponses.push(Promise.resolve({ ok: true, json: async () => ({ code: 1, data: { filters: { area: ["日本"] } } }) }));
+filterRuntime.initDynamicVodFilters({ querySelectorAll: () => [legacyEmptyPanel] });
+await settleMotionTasks();
+const legacyPanels = [filterPanel("47", "2026", "USA", "/legacy-filters"), filterPanel("42", "2025", "英国", "/legacy-filters")];
+const beforeLegacyRequests = filterRequests.length;
+for (const [index, panel] of legacyPanels.entries()) {
+  filterResponses.push(Promise.resolve({ ok: true, json: async () => ({ code: 1, data: { filters: { area: [index === 0 ? "美国" : "英国"] } } }) }));
+  filterRuntime.initDynamicVodFilters({ querySelectorAll: () => [panel] });
+}
+assert.equal(filterRequests.length, beforeLegacyRequests + 2, "legacy requests with different parameters must not merge while pending");
+await settleMotionTasks();
+assert.deepEqual(legacyPanels.map((panel) => panel.links.map((link) => link.getAttribute("data-filter-value"))), [["美国"], ["英国"]], "legacy category-specific options must not leak into another category");
+await filterRuntime.loadDynamicVodFilterOptions(filterRuntime.dynamicFilterRequestUrl(legacyPanels[0]), filterRuntime.dynamicFilterRequestUrl(legacyPanels[0], true));
+assert.equal(filterRequests.length, beforeLegacyRequests + 2, "legacy responses may cache the exact request parameters");
+assert.equal(filterCache.has(`pingfang_vod_filters_v2:global:${filterRuntime.dynamicFilterRequestUrl(legacyEmptyPanel, true)}`), false, "even an empty-category legacy response must stay out of the global cache");
+for (const [index, failedResponse] of [() => Promise.reject(new Error("offline")), () => Promise.resolve({ ok: false })].entries()) {
+  const endpoint = `${filterUrl}&failure=${index}`;
+  const before = filterRequests.length;
+  const previousCacheSize = filterCache.size;
+  filterResponses.push(failedResponse());
+  assert.equal(await filterRuntime.loadDynamicVodFilterOptions(endpoint), null);
+  assert.equal(filterCache.size, previousCacheSize, "failed requests must not poison either cache namespace");
+  assert.ok(await filterRuntime.loadDynamicVodFilterOptions(endpoint));
+  assert.equal(filterRequests.length, before + 2, "failed pending requests must be retryable");
+}
+const otherFilterUrl = "https://example.test/other-filters?limit=1000";
+const beforeOtherEndpoint = filterRequests.length;
+await filterRuntime.loadDynamicVodFilterOptions(otherFilterUrl);
+assert.equal(filterRequests.length, beforeOtherEndpoint + 1, "different endpoints must keep independent caches");
+filterCache.set(`pingfang_vod_filters_v2:global:${otherFilterUrl}`, "{broken");
+assert.ok(await filterRuntime.loadDynamicVodFilterOptions(otherFilterUrl), "corrupt session data must fall back to fetch");
+assert.equal(filterRequests.length, beforeOtherEndpoint + 2);
+filterStorageDisabled = true;
+const beforeDisabledStorage = filterRequests.length;
+assert.ok(await filterRuntime.loadDynamicVodFilterOptions(otherFilterUrl));
+assert.ok(await filterRuntime.loadDynamicVodFilterOptions(otherFilterUrl));
+assert.equal(filterRequests.length, beforeDisabledStorage + 2, "disabled storage must leave normal fetch and retry available");
 assert.match(appJs, /new window\.Image\(\)/);
 assert.match(appJs, /image\s*\.decode\(\)/);
 assert.match(appJs, /function scheduleHeroBackgroundPreload/);
 assert.match(appJs, /requestIdleCallback/);
-assert.match(appJs, /image\.onerror/);
+assert.match(appJs, /image\.addEventListener\("error", failed/);
 assert.match(appJs, /has-missing-background/);
 assert.match(appJs, /function initMediaFallbacks\(root\)/);
 assert.match(appJs, /image\.hidden = true/);
 assert.match(appJs, /PingFangVideo\.initMediaFallbacks/);
 assert.match(appJs, /mediaFallbackReady/);
+const mediaFallbackRuntime = {};
+new Script(
+  appJs.slice(appJs.indexOf("  function scopedElements("), appJs.indexOf("  function clampNumber("))
+  + appJs.slice(appJs.indexOf("  function markMissingImage("), appJs.indexOf("  function ensureHeroSlideBackground(")),
+).runInNewContext(mediaFallbackRuntime);
+const continuePosterImages = [[false, 0], [true, 0], [true, 96]].map(([complete, naturalWidth]) => {
+  const image = motionNode();
+  image.complete = complete;
+  image.naturalWidth = naturalWidth;
+  image.parentElement = motionNode({ class: "home-continue-poster" });
+  image.listenerCount = 0;
+  const addEventListener = image.addEventListener;
+  image.addEventListener = (...args) => { image.listenerCount += 1; addEventListener(...args); };
+  return image;
+});
+const continuePosterScope = {
+  querySelectorAll(selector) {
+    return selector.split(",").some((part) => part.trim() === ".home-continue-poster img") ? continuePosterImages : [];
+  },
+};
+mediaFallbackRuntime.initMediaFallbacks(continuePosterScope);
+assert.equal(continuePosterImages[0].hidden, false, "a pending poster must stay visible until it fails");
+assert.equal(continuePosterImages[1].hidden, true, "a poster that failed before initialization must be hidden");
+continuePosterImages[0].dispatch("error");
+for (const image of continuePosterImages.slice(0, 2)) {
+  assert.equal(image.hidden, true, "failed continue-watching posters must not show a broken-image icon");
+  assert.equal(image.dataset.mediaFallbackState, "missing");
+  assert.equal(image.parentElement.classList.contains("is-image-missing"), true);
+}
+assert.equal(continuePosterImages[2].hidden, false, "healthy posters must remain visible");
+assert.equal(continuePosterImages[2].parentElement.classList.contains("is-image-missing"), false);
+mediaFallbackRuntime.initMediaFallbacks(continuePosterScope);
+assert.deepEqual(continuePosterImages.map((image) => image.listenerCount), [1, 1, 1], "reinitialization must not duplicate error listeners");
+const shelfPosterImages = [[false, 0], [false, 0], [true, 0], [true, 270]].map(([complete, naturalWidth]) => {
+  const image = motionNode();
+  image.complete = complete;
+  image.naturalWidth = naturalWidth;
+  image.parentElement = motionNode({ class: "home-shelf-poster" });
+  return image;
+});
+const shelfPosterScope = { querySelectorAll: () => shelfPosterImages };
+mediaFallbackRuntime.initMediaFallbacks(shelfPosterScope);
+for (const image of shelfPosterImages.slice(0, 2)) {
+  assert.equal(image.parentElement.classList.contains("is-image-loading"), true, "pending latest posters must have a loading placeholder");
+  assert.equal(image.hidden, false, "a loading placeholder must not hide or cancel the pending lazy image");
+}
+assert.equal(shelfPosterImages[2].hidden, true);
+assert.equal(shelfPosterImages[2].parentElement.classList.contains("is-image-loading"), false);
+assert.equal(shelfPosterImages[3].hidden, false);
+assert.equal(shelfPosterImages[3].parentElement.classList.contains("is-image-loading"), false, "cached healthy posters must never show loading state");
+shelfPosterImages[1].dispatch("error");
+assert.equal(shelfPosterImages[1].hidden, true);
+assert.equal(shelfPosterImages[1].parentElement.classList.contains("is-image-loading"), false, "an error must end the loading state");
+assert.equal(shelfPosterImages[1].parentElement.classList.contains("is-image-missing"), true);
+for (const image of shelfPosterImages.slice(0, 3)) {
+  image.complete = true;
+  image.naturalWidth = 270;
+  image.dispatch("load");
+  assert.equal(image.hidden, false, "late successful posters must become visible");
+  assert.equal(image.parentElement.classList.contains("is-image-loading"), false);
+  assert.equal(image.parentElement.classList.contains("is-image-missing"), false);
+  assert.notEqual(image.dataset.mediaFallbackState, "missing");
+}
+assert.match(style, /\.home-shelf-poster\.is-image-loading,[\s\S]*?background:\s*radial-gradient/);
+assert.match(extractCssRule(style, ".home-shelf-poster.is-image-loading::before"), /content: "海报加载中"/);
+assert.match(extractCssRule(style, ".home-shelf-poster.is-image-loading::before"), /pointer-events: none/);
+const continueRenderRuntime = { URL, window: { location: { href: "https://example.test/" } }, initMediaFallbacks: (section) => { section.fallbackInitialized = true; } };
+new Script(
+  appJs.slice(appJs.indexOf("  function safeContinueResource("), appJs.indexOf("  function initHomeContinueWatching("))
+  + appJs.slice(appJs.indexOf("  function escapeHtml("), appJs.indexOf('  var timeline = document.querySelector(".history-timeline')),
+).runInNewContext(continueRenderRuntime);
+const continueRenderList = { innerHTML: "" };
+const continueRenderSection = { hidden: true, querySelector: () => continueRenderList };
+continueRenderRuntime.renderHomeContinueRecords(continueRenderSection, [
+  { id: 1, name: '失效海报 <终章> & "特别版"', pic: "/missing.jpg", url: "/play/1", progress: "第 12 集" },
+  { id: 2, name: "正常海报", pic: "/poster.jpg", url: "/play/2" },
+  { id: 3, name: "没有海报", pic: "", url: "/play/3" },
+]);
+assert.equal(continueRenderSection.hidden, false);
+assert.equal(continueRenderSection.fallbackInitialized, true, "newly rendered history must receive media fallbacks");
+assert.deepEqual([...continueRenderList.innerHTML.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), ["https://example.test/play/1", "https://example.test/play/2", "https://example.test/play/3"]);
+assert.match(continueRenderList.innerHTML, /aria-label="继续观看 失效海报 &lt;终章&gt; &amp; &quot;特别版&quot;"/);
+assert.match(continueRenderList.innerHTML, /<small>第 12 集<\/small>/);
+assert.match(continueRenderList.innerHTML, /<span class="home-continue-poster is-image-missing" aria-hidden="true"><\/span>/);
+assert.equal((continueRenderList.innerHTML.match(/<img /g) || []).length, 2, "an empty poster must use the existing placeholder without an image request");
+assert.match(style, /\.home-continue-poster\.is-image-missing,[\s\S]*?background:\s*radial-gradient/);
+assert.match(readThemeFile("css/ink-wash.css"), /\.home-continue-poster\.is-image-missing[^\{]*\{\s*background: var\(--panel-soft\) url\("\.\.\/images\/ink-wash\/rice-paper\.svg"\) repeat/);
 assert.match(style, /\.is-image-missing > img\s*\{[\s\S]*?display: none !important/);
 assert.match(preview, /PingFangVideo\?\.initMediaFallbacks\?\.\(app\)/);
 assert.match(appJs, /var carouselHasFocus = false/);
-assert.match(appJs, /prefersReducedMotion\(\) \|\| carouselHasFocus/);
-assert.match(appJs, /carousel\.addEventListener\("focusin", function \(\) \{[\s\S]*carouselHasFocus = true;[\s\S]*stop\(\)/);
+assert.match(appJs, /prefersReducedMotion\(\)\s*\|\|\s*carouselHasFocus/);
+assert.match(appJs, /carouselHasFocus = event\.target\.matches\(":focus-visible"\)/);
 assert.match(appJs, /carousel\.addEventListener\("focusout", function \(event\) \{[\s\S]*carouselHasFocus = false;[\s\S]*start\(\)/);
 assert.match(appJs, /carousel\.addEventListener\(\s*"touchstart"/);
 assert.match(appJs, /carousel\.addEventListener\(\s*"touchend"/);
@@ -4701,6 +5670,144 @@ echo render_page($data, (string)($_GET["route"] ?? "home"), $_GET);
   return execFileSync("php", ["-r", code], { encoding: "utf8" });
 }
 
+const ratingCases = [
+  [8, "8.0"], ["8.26", "8.3"], [8.35, "8.4"], [10, "10.0"], [" 8 ", "8.0"], ["8e0", "8.0"], [0.06, "0.1"],
+  [0, ""], ["0.0", ""], [0.04, ""], [null, ""], ["", ""], [" ", ""], [-1, ""], [11, ""],
+  ["8分", ""], ["0x8", ""], ["Infinity", ""], [true, ""], [false, ""], [[], ""], [{}, ""],
+];
+const ratingFixture = JSON.parse(readFileSync(path.join(root, "preview/data.json"), "utf8"));
+const ratingVideo = { ...ratingFixture.videos[0], title: '当我们在漫长的雨季重逢：最后一个夏天 <终章> & "特别版"', year: String(new Date().getFullYear()), remark: "更新至12集" };
+const ratingRuntime = {
+  store: { ...ratingFixture, videos: [ratingVideo] },
+  app: { innerHTML: "" },
+  TextEncoder,
+  url: (route, params = {}) => `/preview/index.html?${new URLSearchParams({ route, ...params })}`,
+};
+new Script(
+  preview.slice(preview.indexOf("function escapeHtml("), preview.indexOf("function bannerSlide("))
+  + preview.slice(preview.indexOf("function searchClassOptions("), preview.indexOf("function renderPlay(")),
+).runInNewContext(ratingRuntime);
+
+const phpRatingResults = JSON.parse(execFileSync("php", ["-r", `
+require "server/lib/data.php";
+require "server/lib/render.php";
+$data = load_data();
+$base = json_decode(${JSON.stringify(JSON.stringify(ratingVideo))}, true);
+$cases = json_decode(${JSON.stringify(JSON.stringify(ratingCases))}, true);
+$results = [];
+foreach ($cases as [$value, $expected]) {
+    $video = $base;
+    $video["score"] = $value;
+    $data["videos"] = [$video];
+    preg_match('/<a class="rank-item"[\\s\\S]*?<\\/a>/', render_page($data, "home", []), $rank);
+    preg_match('/<div class="interaction-panel score-panel[^\"]*"[\\s\\S]*?<\\/div>/', render_page($data, "detail", ["id" => $video["id"]]), $detailScore);
+    preg_match('/<a class="list-item"[\\s\\S]*?<\\/a>/', render_page($data, "search", []), $search);
+    $results[] = ["card" => render_cards([$video]), "shelf" => render_home_shelf_card($video), "rank" => $rank[0] ?? "", "detail" => $detailScore[0] ?? "", "search" => $search[0] ?? ""];
+}
+echo json_encode($results, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+`], { encoding: "utf8" }));
+
+for (const [caseIndex, [value, expected]] of ratingCases.entries()) {
+  const video = { ...ratingVideo, score: value };
+  ratingRuntime.store.videos = [video];
+  ratingRuntime.renderDetail(video.id);
+  const detailScore = ratingRuntime.app.innerHTML.match(/<div class="interaction-panel score-panel[^"]*"[\s\S]*?<\/div>/)?.[0] || "";
+  ratingRuntime.renderSearch("");
+  const staticResults = {
+    card: ratingRuntime.card(video),
+    shelf: ratingRuntime.homeShelfCard(video),
+    rank: ratingRuntime.rankItem(video, 0),
+    detail: detailScore,
+    search: ratingRuntime.app.innerHTML.match(/<a class="list-item"[\s\S]*?<\/a>/)?.[0] || "",
+  };
+  for (const [surface, results] of [["static", staticResults], ["PHP", phpRatingResults[caseIndex]]]) {
+    const context = `${surface} score ${JSON.stringify(value)}`;
+    for (const [name, badge] of [["card", "score-badge"], ["shelf", "home-shelf-score score-badge"], ["rank", "rank-score"]]) {
+      const scoreText = results[name].match(new RegExp(`<span class="${badge}"[^>]*>([^<]*)<\\/span>`))?.[1] || "";
+      assert.equal(scoreText, expected, `${context} on ${name}`);
+      assert.equal(results[name].includes(`class="${badge}"`), Boolean(expected), `${context} must omit an unrated badge on ${name}`);
+      assert.ok(results[name].includes(`title="${ratingRuntime.escapeHtml(video.title)}"`), `${context} must retain the full title on ${name}`);
+    }
+    assert.match(results.card, /class="quality-badge">更新至12集<\/em>/, context);
+    assert.match(results.shelf, /class="quality-badge">更新至12集<\/em>/, context);
+    if (expected) assert.ok(results.shelf.indexOf('class="home-shelf-score score-badge"') < results.shelf.indexOf("</span>"), `${context} score must stay in the poster`);
+    assert.match(results.detail, /<span class="interaction-label">评分<\/span>/, context);
+    assert.ok(results.detail.includes(`<strong${expected ? "" : ' class="score-unrated"'}>${expected || "暂无评分"}</strong>`) || (!expected && /<strong>暂无评分<\/strong>/.test(results.detail)), `${context} detail score`);
+    assert.equal(results.detail.includes("/ 10"), Boolean(expected), `${context} unrated detail must omit the denominator`);
+    assert.doesNotMatch(results.detail, /豆瓣|>0\.0</, context);
+    assert.equal(results.search.includes(`${expected} 分</span>`), Boolean(expected), `${context} search rating`);
+  }
+}
+
+for (const value of [undefined, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+  assert.equal(ratingRuntime.formatScore(value), "", "non-finite or missing ratings must not display a score");
+}
+const missingCardMetadata = { ...ratingVideo, score: null, year: "", remark: " " };
+for (const year of ["", null, 0, "0"]) {
+  const video = { ...missingCardMetadata, year };
+  for (const html of [ratingRuntime.card(video), ratingRuntime.homeShelfCard(video)]) {
+    assert.doesNotMatch(html, /quality-badge|score-badge|年份未知| · |<span>0<\/span>/);
+    assert.ok(html.includes(ratingVideo.category));
+  }
+}
+const phpMissingCardMetadata = execFileSync("php", ["-r", `
+require "server/lib/render.php";
+$video = json_decode(${JSON.stringify(JSON.stringify(missingCardMetadata))}, true);
+foreach (["", null, 0, "0"] as $year) {
+    $video["year"] = $year;
+    echo render_cards([$video]) . render_home_shelf_card($video);
+}
+`], { encoding: "utf8" });
+assert.doesNotMatch(phpMissingCardMetadata, /quality-badge|score-badge|年份未知| · |<span>0<\/span>/);
+assert.ok(phpMissingCardMetadata.includes(ratingVideo.category));
+
+const heroFallbackCases = JSON.parse(execFileSync("php", ["-r", `
+require "server/lib/data.php";
+require "server/lib/render.php";
+$data = load_data();
+$video = $data["videos"][0];
+$results = [];
+foreach (["", null, $video["backdrop"]] as $backdrop) {
+    if ($backdrop === null) unset($video["backdrop"]);
+    else $video["backdrop"] = $backdrop;
+    $results[] = ["html" => render_hero_carousel($data, [$video]), "image" => $backdrop ?: $video["poster"]];
+}
+echo json_encode($results, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+`], { encoding: "utf8" }));
+for (const [index, { html, image }] of heroFallbackCases.entries()) {
+  assert.match(html, new RegExp(`data-banner-layout="${index < 2 ? "poster" : "backdrop"}"`));
+  assert.ok(html.includes(`data-banner-bg="${image}"`));
+  const firstImage = html.match(/<img class="banner-priority-image"[^>]+>/)?.[0] || "";
+  assert.ok(firstImage.includes(`src="${image}"`));
+  assert.match(firstImage, /loading="eager"[^>]*fetchpriority="high"[^>]*data-banner-priority-image/);
+}
+
+ratingRuntime.store.videos = previewData.videos;
+ratingRuntime.renderTopics();
+for (const html of [ratingRuntime.app.innerHTML, renderPreview("route=topics")]) {
+  assert.match(html, /route=topic(?:&amp;|&)id=1"[\s\S]*回声档案系列[\s\S]*可见 2 部/);
+  assert.match(html, /远山计划系列[\s\S]*可见 1 部/);
+}
+ratingRuntime.renderTopic("1");
+for (const html of [ratingRuntime.app.innerHTML, renderPreview("route=topic&id=1")]) {
+  assert.deepEqual([...html.matchAll(/class="vod-card" href="[^"]*route=detail(?:&amp;|&)id=(\d+)"/g)].map((match) => match[1]), ["4", "1"]);
+  assert.match(html, /route=topics">全部专题/);
+}
+ratingRuntime.renderDetail("1");
+for (const html of [ratingRuntime.app.innerHTML, renderPreview("route=detail&id=1")]) {
+  const series = html.match(/同系列影片[\s\S]*?<\/section>/)[0];
+  assert.match(series, /route=topic(?:&amp;|&)id=1">回声档案系列/);
+  assert.match(series, /午夜档案/);
+  assert.doesNotMatch(series, /云端回声/);
+}
+ratingRuntime.renderDetail("5");
+assert.doesNotMatch(ratingRuntime.app.innerHTML + renderPreview("route=detail&id=5"), /同系列影片/);
+ratingRuntime.renderTopic("999");
+for (const html of [ratingRuntime.app.innerHTML, renderPreview("route=topic&id=999")]) {
+  assert.match(html, /可见 0 部[\s\S]*暂无可浏览的影片/);
+  assert.doesNotMatch(html, /class="vod-card"/);
+}
+
 const videosPreview = renderPreview("route=videos");
 const videosPreviewMain = videosPreview.match(/<main>[\s\S]*<\/main>/)?.[0] || "";
 assert.match(videosPreview, /<title>影片库 - 平方影视<\/title>/);
@@ -4709,8 +5816,9 @@ assert.match(videosPreview, /\/index\.php\?route=videos[^"]*sort=hot/);
 assert.doesNotMatch(videosPreview, /<title>全部影片 - 平方影视<\/title>/);
 assert.doesNotMatch(videosPreview, /<h1>全部影片<\/h1>/);
 assert.doesNotMatch(videosPreviewMain, /\/index\.php\?route=category(?:&amp;|")/);
-assert.match(videosPreview, /class="wrap page-title filter-page-title"/);
+assert.match(videosPreview, /class="wrap page-title filter-page-title page-heading-compact"/);
 assert.match(videosPreview, /data-filter-drawer/);
+assert.match(videosPreview, /<details class="filter-advanced"><summary>更多筛选<\/summary>/);
 
 const categoryIndexPreview = renderPreview("route=category");
 assert.match(categoryIndexPreview, /<title>影片库 - 平方影视<\/title>/);
@@ -4733,8 +5841,10 @@ assert.doesNotMatch(classFiltered, /远山计划/);
 const langFiltered = renderPreview("route=category&lang=粤语");
 assert.match(langFiltered, /午夜档案/);
 assert.doesNotMatch(langFiltered, /云端回声/);
+assert.match(langFiltered, /<details class="filter-advanced" open><summary>更多筛选<\/summary>/);
 
 const letterFiltered = renderPreview("route=category&letter=Y");
+assert.match(letterFiltered, /<details class="filter-advanced" open><summary>更多筛选<\/summary>/);
 assert.match(letterFiltered, /云端回声/);
 assert.match(letterFiltered, /远山计划/);
 assert.doesNotMatch(letterFiltered, /暮色航线/);
@@ -4806,12 +5916,12 @@ assert.doesNotMatch(trialPreview, /id="episodeList"/);
 for (const [surface, markup, bootstrapSource] of [
   ["production", head, include],
   ["static preview", preview, preview],
-  ["PHP preview", phpRender, phpRender],
+  ["PHP preview", phpLayoutMarkup, phpRender],
 ]) {
   assert.equal((markup.match(/data-theme-option="ink-wash"/g) || []).length, 2, `${surface} must offer ink wash on desktop and mobile`);
   const bootstrap = bootstrapSource.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
   assert.ok(bootstrap, `${surface} must include theme initialization`);
-  for (const storedTheme of ["ink-wash", "pixel-frog", "blue-pink-purple", null, "unknown-theme"]) {
+  for (const storedTheme of ["ink-wash", "pixel-frog", "blue-pink-purple", "immersive-dark", null, "unknown-theme"]) {
     let appliedTheme = null;
     const activatedStyles = [];
     new Script(bootstrap).runInNewContext({
@@ -4831,7 +5941,7 @@ for (const [surface, markup, bootstrapSource] of [
     assert.equal(appliedTheme, storedTheme === "unknown-theme" ? null : storedTheme, `${surface} should restore ${storedTheme}`);
     assert.deepEqual(activatedStyles, storedTheme === "ink-wash" ? ["[data-ink-theme-stylesheet]"] :
       storedTheme === "blue-pink-purple" ? ["[data-theme-foundation-stylesheet]", "[data-theme-stylesheet]"] :
-      storedTheme === "pixel-frog" ? ["[data-theme-stylesheet]"] : [], `${surface} should load only the selected theme styles`);
+      storedTheme === "pixel-frog" || storedTheme === "immersive-dark" ? ["[data-theme-stylesheet]"] : [], `${surface} should load only the selected theme styles`);
   }
   assert.doesNotThrow(() => new Script(bootstrap).runInNewContext({
     window: { localStorage: { getItem: () => { throw new Error("Storage unavailable"); } } },

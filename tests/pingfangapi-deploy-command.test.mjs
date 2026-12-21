@@ -16,8 +16,8 @@ assert.equal(existsSync(scriptPath), true, "pingfangapi deploy command must exis
 const script = readFileSync(scriptPath, "utf8");
 assert.match(script, /^#!\/usr\/bin\/env bash/);
 assert.match(script, /set -euo pipefail/);
-assert.match(script, /scripts\/deploy-ping2\.env/);
-assert.match(script, /scripts\/deploy-theme\.sh/);
+assert.match(script, /scripts\/deploy\/deploy-ping2\.env/);
+assert.match(script, /scripts\/deploy\/deploy-theme\.sh/);
 assert.match(script, /DEPLOY_SCOPE="\$detected_scope"/);
 assert.doesNotMatch(script, /npm ci|node_modules/, "backend deployment must not install or require frontend dependencies");
 assert.match(script, /--check/);
@@ -170,14 +170,14 @@ try {
   writeFileSync(commandLog, "");
   const deployBackend = run(["--yes"], "backend");
   assert.equal(deployBackend.status, 0, deployBackend.stderr);
-  assert.match(readFileSync(commandLog, "utf8"), /deploy\tbackend\t.*scripts\/deploy-theme\.sh/);
+  assert.match(readFileSync(commandLog, "utf8"), /deploy\tbackend\t.*scripts\/deploy\/deploy-theme\.sh/);
   assert.match(deployBackend.stdout, /completed with scope backend/i);
   assert.doesNotMatch(readFileSync(commandLog, "utf8"), /npm\tci/, "first installs must not install frontend dependencies");
 
   writeFileSync(commandLog, "");
   const deployApi = run(["--yes"], "api");
   assert.equal(deployApi.status, 0, deployApi.stderr);
-  assert.match(readFileSync(commandLog, "utf8"), /deploy\tapi\t.*scripts\/deploy-theme\.sh/);
+  assert.match(readFileSync(commandLog, "utf8"), /deploy\tapi\t.*scripts\/deploy\/deploy-theme\.sh/);
   assert.match(deployApi.stdout, /completed with scope api/i);
   assert.doesNotMatch(readFileSync(commandLog, "utf8"), /npm\tci/, "API updates must not install frontend dependencies");
 

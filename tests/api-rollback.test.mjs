@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const deployPath = path.join(root, "scripts/deploy-theme.sh");
+const deployPath = path.join(root, "scripts/deploy/deploy-theme.sh");
 const rollbackPath = path.join(root, "scripts/rollback-api.sh");
 const deployScript = readFileSync(deployPath, "utf8");
 const rollbackScript = readFileSync(rollbackPath, "utf8");

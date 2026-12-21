@@ -18,7 +18,7 @@ try {
   for (const name of ["pingfangapi", "pingfangdevice"]) {
     cpSync(path.join(root, "addons", name), path.join(fixture, "addons", name), { recursive: true });
   }
-  for (const name of ["deploy-theme.sh", "package-theme.mjs", "verify-release.mjs", "release-input-fingerprint.mjs"]) {
+  for (const name of ["deploy/deploy-theme.sh", "build/package-theme.mjs", "verify/verify-release.mjs", "release-input-fingerprint.mjs"]) {
     cpSync(path.join(root, "scripts", name), path.join(fixture, "scripts", name));
   }
   writeFileSync(path.join(fixture, "package.json"), '{"private":true}\n');
@@ -63,7 +63,7 @@ try {
 
   function run(scope, extraEnv = {}) {
     writeFileSync(log, "");
-    return spawnSync("/bin/bash", ["scripts/deploy-theme.sh"], {
+    return spawnSync("/bin/bash", ["scripts/deploy/deploy-theme.sh"], {
       cwd: fixture,
       encoding: "utf8",
       timeout: 60000,

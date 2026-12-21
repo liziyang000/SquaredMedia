@@ -25,6 +25,8 @@ npm run verify:preview
 
 ## 仓库上下文索引
 
+- [文档导航](docs/README.md)与[工程脚本导航](scripts/README.md)：现行文档、操作手册、历史资料与脚本分类。
+
 - [项目总览](docs/overview.md)：项目定位、顶层目录、模块边界、核心工作流与当前已知限制。
 - [Next.js 前台](docs/web-frontend.md)：`apps/web` 的路由、渲染、API、播放、游戏、构建发布和证据边界。
 - [主题与本地预览](docs/theme-and-preview.md)：`template/pingfangvideo`、`preview`、`server` 与 `docker` 的职责、渲染关系和开发约束。

@@ -1,5 +1,7 @@
 # MacCMS 搜索优化补丁
 
+首次片名搜索的窄表补丁和校验步骤见[首次片名搜索](title-lookup/README.md)。
+
 MacCMS 核心由服务器独立维护，不在主题仓库中。`search-optimization.patch`
 只修改两个核心模型，不能用主题全量发布替代本补丁：
 

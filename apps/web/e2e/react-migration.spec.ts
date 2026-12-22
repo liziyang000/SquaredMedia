@@ -80,6 +80,10 @@ test("home, catalog, and detail content is visible before JavaScript", async ({ 
     for (const [path, selector, title] of [
       ["/", ".hero-carousel .is-active .banner-copy strong", "云端回声"],
       ["/videos", "#mainContent h1", "影片库"],
+      ["/categories", "#mainContent h1", "视频分类"],
+      ["/category/42", "#mainContent h1", "电影"],
+      ["/search?wd=云端", ".vod-list .list-item strong", "云端回声"],
+      ["/rankings/yearly", "#mainContent h1", "年度热度榜"],
       ["/topics", "#mainContent h1", "系列专题"],
       ["/topics/1", "#mainContent h1", "回声档案系列"],
       ["/vod/1", ".detail-main h1", "云端回声"],
@@ -249,15 +253,26 @@ test("series links, mobile filters and episode selection follow the template", a
   await expect(filters).not.toBeVisible();
   await page.getByRole("button", { name: "筛选", exact: true }).click();
   await expect(filters.getByRole("link", { name: "Y", exact: true })).toHaveClass(/is-active/);
+  await expect(filters.getByRole("link", { name: "Y", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".filter-mobile-trigger em")).toHaveText("1");
+  await expect(page.locator(".filter-mobile-summary")).toHaveText("Y");
+  await filters.getByRole("button", { name: "查看结果" }).click();
+  await expect(filters).not.toBeVisible();
+  await page.getByRole("button", { name: "筛选", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(filters).not.toBeVisible();
   await page.goto("/watch/2/1/201");
+  await page.getByRole("button", { name: "自动连播：开" }).click();
   await page.getByRole("button", { name: "选集", exact: true }).click();
   const episodes = page.getByRole("dialog", { name: "播放选集" });
   await expect(episodes.locator('[aria-current="page"]')).toHaveAttribute("href", "/watch/2/1/201");
   await episodes.locator('a[href="/watch/2/1/202"]').click();
   await expect(page).toHaveURL(/\/watch\/2\/1\/202$/);
   await expect(episodes).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "自动连播：关" })).toBeVisible();
+  await page.goto("/trial/2/1/201");
+  await page.getByRole("button", { name: "选集", exact: true }).click();
+  await expect(episodes.locator('a[href="/trial/2/1/202"]')).toBeVisible();
   await expectNoOverflow(page);
 });
 
@@ -510,4 +525,125 @@ test("responsive boundaries keep navigation usable without horizontal overflow",
   }
 
   expect(browserErrors).toEqual([]);
+});
+
+test("slow filters keep the current grid and header search navigates without a document reload", async ({ page }) => {
+  await blockExternalResources(page);
+  const errors = observeBrowserErrors(page);
+  await page.goto("/videos");
+  const firstFilm = page.locator(".vod-grid .vod-card strong").first();
+  const previous = await firstFilm.innerText();
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  let requests = 0;
+  await page.route("**/react-api.php*", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("action") === "content" && params.get("sort") === "hot") {
+      requests++;
+      await pending;
+    }
+    await route.continue();
+  });
+  try {
+    await page.getByRole("link", { name: "最热", exact: true }).first().click();
+    await expect(page.locator(".content-boundary-result")).toHaveAttribute("aria-busy", "true");
+    await expect(firstFilm).toHaveText(previous);
+    await expect(firstFilm).toBeVisible();
+  } finally {
+    resume();
+  }
+  await expect(page.locator(".content-boundary-result")).toHaveAttribute("aria-busy", "false");
+  expect(requests).toBe(1);
+  const header = await page.locator(".site-header").elementHandle();
+  await page.locator("#reactGlobalSearch").fill("   ");
+  await page.locator("#reactGlobalSearch").press("Enter");
+  await expect(page.locator("#reactGlobalSearch")).toHaveAttribute("aria-invalid", "true");
+  await page.locator("#reactGlobalSearch").fill("  云端  ");
+  await page.locator("#reactGlobalSearch").press("Enter");
+  await expect(page.locator(".vod-list .list-item strong")).toHaveText("云端回声");
+  expect(new URL(page.url()).searchParams.get("wd")).toBe("云端");
+  await expect(page.locator("#reactGlobalSearch")).toHaveValue("云端");
+  expect(await header!.evaluate((element) => element.isConnected)).toBe(true);
+  await page.goBack();
+  await expect(page).toHaveURL(/sort=hot/);
+  await expect(page.locator(".vod-grid")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the next banner loads before switching and a late image cannot undo a newer selection", async ({ page }) => {
+  await blockExternalResources(page);
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const images: string[] = [];
+  await page.route("**/*wide/1280/720", async (route) => {
+    images.push(route.request().url());
+    if (images.length === 2) await pending;
+    await route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="navy"/></svg>'
+    });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const carousel = page.locator(".hero-carousel");
+  const tabs = carousel.getByRole("tab");
+  try {
+    await expect.poll(() => images.length).toBe(2);
+    // A vertical fallback for a wide asset must not change the layout chosen in the HTML.
+    await expect(carousel.locator(".hero-slide").first()).toHaveAttribute("data-banner-layout", "backdrop");
+    await page.getByRole("button", { name: "暂停自动轮播" }).click();
+    await tabs.nth(1).click();
+    await expect(carousel).toHaveAttribute("aria-busy", "true");
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    await tabs.nth(2).click();
+    await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+  } finally {
+    resume();
+  }
+  await expect(page.locator(".hero-slide").nth(1)).toHaveAttribute("data-banner-bg-ready", "true");
+  await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".hero-slide.is-active .banner-priority-image")).toBeVisible();
+});
+
+test("touch highlights follow the contact and respect reduced motion", async ({ page }) => {
+  await blockExternalResources(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/videos");
+  const trigger = page.locator(".filter-mobile-trigger");
+  await expect(trigger).toBeEnabled();
+  const touch = { pointerType: "touch", isPrimary: true, clientX: 56, clientY: 220 };
+  await trigger.dispatchEvent("pointerdown", touch);
+  await expect(page.locator(".touch-glass")).toBeVisible();
+  await trigger.dispatchEvent("pointercancel", touch);
+  await expect(page.locator(".touch-glass")).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await trigger.dispatchEvent("pointerdown", touch);
+  await expect(page.locator(".touch-glass")).toBeHidden();
+  await expect(page.locator(".header-inner")).toHaveCSS("animation-name", "none");
+});
+
+test("legacy home tab links, keyboard navigation and browser history agree", async ({ page }) => {
+  await blockExternalResources(page);
+  await page.goto("/?latest=category-1&from=share");
+  const tabs = page.getByRole("tablist", { name: "最新分类" });
+  const movie = tabs.getByRole("tab", { name: "电影" });
+  await expect(movie).toHaveAttribute("aria-selected", "true");
+  await movie.press("Home");
+  await expect(tabs.getByRole("tab", { name: "推荐" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\?from=share$/);
+  await movie.click();
+  await expect(movie).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await expect(tabs.getByRole("tab", { name: "推荐" })).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await expect(movie).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#latest-panel-category-1")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 680 });
+  await page.evaluate(() => window.scrollTo({ top: 220, behavior: "instant" }));
+  await expect(page.locator(".site-header")).toHaveClass(/is-compact/);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(page.locator(".site-header")).not.toHaveClass(/is-compact/);
 });

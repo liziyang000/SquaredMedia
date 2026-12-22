@@ -112,7 +112,7 @@ describe("SourceQualityPanel", () => {
       await act(async () => intersect([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver));
       expect(inspect).not.toHaveBeenCalled();
       await act(async () => intersect([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
-      await waitFor(() => expect(inspect).toHaveBeenCalledWith("42", 1));
+      await waitFor(() => expect(inspect).toHaveBeenCalledWith("42", 1, expect.any(AbortSignal)));
       expect(disconnect).toHaveBeenCalled();
     } finally {
       vi.stubGlobal("IntersectionObserver", original);
@@ -128,7 +128,7 @@ describe("SourceQualityPanel", () => {
       .mockImplementationOnce(() => recheck.promise);
     const { onRecommendation, onViewChange } = renderPanel({ inspect });
 
-    await waitFor(() => expect(inspect).toHaveBeenCalledWith("42", 1));
+    await waitFor(() => expect(inspect).toHaveBeenCalledWith("42", 1, expect.any(AbortSignal)));
     expect(screen.getByRole("status")).toHaveTextContent("正在检测 测试文本 1 的各条线路");
     expect(screen.getByRole("button", { name: "检测中…" })).toBeDisabled();
     expect(onViewChange).toHaveBeenCalledWith({ episodeNo: 1, status: "loading" });
@@ -164,7 +164,7 @@ describe("SourceQualityPanel", () => {
     const inspect = vi.fn(() => response.promise);
     const { onRecommendation, onViewChange } = renderPanel({ inspect });
 
-    await waitFor(() => expect(inspect).toHaveBeenCalledWith("42", 1));
+    await waitFor(() => expect(inspect).toHaveBeenCalledWith("42", 1, expect.any(AbortSignal)));
     await act(async () => response.reject(new Error("线路检测失败")));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("线路检测失败");

@@ -1,9 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
-import { Link } from "../app/routing";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "../app/routing";
 
 import { homeApi } from "../api/deferred";
 import type { AccountHistoryEntry, HomeApi, HomeCardVideo, HomeCategory, HomeData, HomeHeroVideo } from "../api";
@@ -13,9 +12,10 @@ import { DunhuangCaisson } from "../components/DunhuangCaisson";
 import { readLocalHistory } from "../localHistory";
 import type { LocalHistoryEntry } from "../localHistory";
 
-type BannerStyle = CSSProperties & {
-  "--banner-bg": string;
-};
+type BannerImageState = "poster" | "backdrop" | "missing";
+
+// Existing shared home links use the template's fixed slots, even when a category is hidden.
+const latestSlots = ["42", "47", "48", "57", "111"];
 
 const channelDetails = new Map([
   ["电影", { code: "FILM", description: "银幕精选" }],
@@ -30,7 +30,7 @@ function buildHomeView(data: HomeData) {
   const tabs = [
     { id: "all", label: "推荐", videos: data.latest },
     ...data.categories.map((category) => ({
-      id: `category-${category.id}`,
+      id: latestSlots.includes(category.id) ? `category-${latestSlots.indexOf(category.id) + 1}` : `type-${category.id}`,
       label: category.name,
       videos: latestByCategory.get(category.id) ?? []
     }))
@@ -63,6 +63,9 @@ function HomeStatus({ error, onRetry }: { error?: Error; onRetry?: () => void })
 
 function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: HomeHeroVideo[] }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [target, setTarget] = useState({ index: 0, direction: 1 });
+  const [preload, setPreload] = useState<number>();
+  const [images, setImages] = useState<Record<number, BannerImageState>>({});
   const [paused, setPaused] = useState(false);
 
   const carousel = useRef<HTMLElement>(null);
@@ -96,7 +99,49 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
     };
   }, [count]);
 
-  const move = (step: number) => setActiveIndex((index) => (index + step + count) % count);
+  const select = (index: number, direction = index < activeIndex ? -1 : 1) => setTarget({ index, direction });
+  const move = (step: number) => select((target.index + step + count) % count, step);
+  const ready = useCallback((index: number, state: BannerImageState) => {
+    setImages((previous) => (previous[index] === state ? previous : { ...previous, [index]: state }));
+  }, []);
+  const loaded = useCallback(
+    async (index: number, image: HTMLImageElement) => {
+      // The first image can finish before React attaches its load handler.
+      if (!image.complete) return;
+      if (!image.naturalWidth) return ready(index, "missing");
+      if (image.decode) await image.decode().catch(() => undefined);
+      ready(index, image.naturalWidth < image.naturalHeight ? "poster" : "backdrop");
+    },
+    [ready]
+  );
+  useEffect(() => {
+    const first = carousel.current?.querySelector<HTMLImageElement>(".banner-priority-image");
+    if (first) void loaded(0, first);
+  }, [loaded]);
+
+  const targetReady = images[target.index];
+  useEffect(() => {
+    if (target.index === activeIndex) return;
+    if (targetReady) {
+      setActiveIndex(target.index);
+      return;
+    }
+    // Keep the previous slide while decoding. A stalled CDN still leaves usable links.
+    const timer = window.setTimeout(() => ready(target.index, "missing"), 8000);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, target.index, targetReady, ready]);
+
+  useEffect(() => {
+    if (count < 2 || !visible || stopped || !targetReady || target.index !== activeIndex) return;
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const next = () => setPreload((activeIndex + 1) % count);
+    if (window.requestIdleCallback) {
+      const idle = window.requestIdleCallback(next, { timeout: 1500 });
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = window.setTimeout(next, 500);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, count, visible, stopped, target.index, targetReady]);
 
   if (videos.length === 0) {
     return (
@@ -113,6 +158,10 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
     <section
       ref={carousel}
       data-carousel-hidden={count > 1 && !visible ? "" : undefined}
+      data-banner-iridescence="true"
+      data-direction={target.direction < 0 ? "previous" : "next"}
+      data-playing={running}
+      aria-busy={target.index !== activeIndex}
       className="hero-carousel"
       aria-label="首页热播轮播"
       onPointerEnter={(event) => setHovered(event.pointerType === "mouse")}
@@ -132,21 +181,19 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
       <div className="banner-track">
         {videos.map((video, index) => {
           const firstEpisode = video.episodes[0];
-          const bannerStyle: BannerStyle = {
-            "--banner-bg": `${index === activeIndex && index !== 0 ? `url(${JSON.stringify(artworkSource(video.backdrop))}), ` : ""}radial-gradient(circle at 74% 24%, rgba(139, 124, 255, 0.42), transparent 30%), linear-gradient(135deg, #161a32, #07131c)`
-          };
-
+          const state = images[index];
+          const renderImage = index === 0 || index === target.index || index === preload || Boolean(state);
           return (
             <article
-              className={`hero-slide${index === activeIndex ? " is-active" : ""}${index === 0 ? " has-priority-image" : ""}`}
+              className={`hero-slide${index === activeIndex ? " is-active" : ""}${state === "missing" ? " has-missing-background" : " has-priority-image"}`}
               key={video.id}
-              data-banner-layout={video.layout}
-              style={bannerStyle}
+              data-banner-layout={video.layout ?? (state === "poster" ? "poster" : "backdrop")}
+              data-banner-bg-ready={state ? "true" : undefined}
               aria-hidden={index !== activeIndex}
               inert={index !== activeIndex}
             >
               <span className="banner-bg">
-                {index === 0 && (
+                {renderImage && (
                   <img
                     className="banner-priority-image"
                     src={artworkSource(video.backdrop)}
@@ -156,7 +203,10 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
                     height={1080}
                     loading="eager"
                     decoding="async"
-                    fetchPriority="high"
+                    fetchPriority={index === target.index ? "high" : "low"}
+                    hidden={state === "missing"}
+                    onLoad={(event) => void loaded(index, event.currentTarget)}
+                    onError={() => ready(index, "missing")}
                   />
                 )}
               </span>
@@ -211,7 +261,9 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
                   pathLength="1"
                   strokeDasharray="1"
                   style={{ animationPlayState: running ? "running" : "paused" }}
-                  onAnimationEnd={() => move(1)}
+                  onAnimationEnd={() => {
+                    if (running && activeIndex === target.index) move(1);
+                  }}
                 />
               </svg>
             )}
@@ -227,7 +279,7 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
                 aria-label={`查看 ${video.title}`}
                 aria-selected={index === activeIndex}
                 tabIndex={index === activeIndex ? 0 : -1}
-                onClick={() => setActiveIndex(index)}
+                onClick={() => select(index)}
                 onKeyDown={(event) => {
                   const keys: Record<string, number> = {
                     ArrowLeft: index - 1,
@@ -241,7 +293,7 @@ function HeroCarousel({ todayUpdated, videos }: { todayUpdated: number; videos: 
                   if (target === undefined) return;
                   event.preventDefault();
                   const next = (target + count) % count;
-                  setActiveIndex(next);
+                  select(next, target - index);
                   (event.currentTarget.parentElement!.children[next] as HTMLButtonElement).focus();
                 }}
               />
@@ -376,11 +428,15 @@ function isCompleted(item: ContinueItem) {
   );
 }
 
-function ContinueWatching({ items, historyHref }: { items: ContinueItem[]; historyHref: string }) {
-  if (items.length === 0) return null;
+function ContinueWatching({ items, historyHref, pending }: { items: ContinueItem[]; historyHref: string; pending: boolean }) {
+  if (!pending && items.length === 0) return null;
 
   return (
-    <section className="wrap home-shelf home-continue" aria-labelledby="homeContinueTitle">
+    <section
+      className={pending ? "wrap home-continue" : "wrap home-shelf home-continue"}
+      aria-labelledby="homeContinueTitle"
+      data-local-pending={pending || undefined}
+    >
       <div className="home-shelf-head">
         <span className="shelf-title">
           <small>KEEP WATCHING</small>
@@ -391,6 +447,11 @@ function ContinueWatching({ items, historyHref }: { items: ContinueItem[]; histo
         </Link>
       </div>
       <div className="home-continue-rail" aria-live="polite">
+        {pending && (
+          <span className="home-continue-card" aria-hidden="true">
+            <span className="home-continue-poster" />
+          </span>
+        )}
         {items.map((item) => {
           const details = progressDetails(item);
           return (
@@ -450,25 +511,65 @@ function ShelfCard({ video }: { video: HomeCardVideo }) {
 }
 
 function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] }) {
-  const [activeTab, setActiveTab] = useState("all");
+  const [params] = useSearchParams();
+  const activeTab = params.get("latest");
+  const shelf = useRef<HTMLElement>(null);
+  const previous = useRef<{ height: number; index: number } | null>(null);
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
   const currentTab = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
 
+  useLayoutEffect(() => {
+    const element = shelf.current!;
+    const panel = element.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!;
+    const last = previous.current;
+    const index = tabs.indexOf(currentTab);
+    const height = element.offsetHeight;
+    previous.current = { height, index };
+    if (!last || index === last.index || !panel.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timing = { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+    const slide = panel.animate(
+      [
+        { opacity: 0.35, translate: index > last.index ? "12px" : "-12px" },
+        { opacity: 1, translate: "0px" }
+      ],
+      timing
+    );
+    const resize =
+      last.height === height
+        ? undefined
+        : element.animate(
+            [
+              { height: `${last.height}px`, overflow: "clip" },
+              { height: `${height}px`, overflow: "clip" }
+            ],
+            timing
+          );
+    return () => {
+      slide.cancel();
+      resize?.cancel();
+    };
+  }, [currentTab, tabs]);
+
   const selectTab = (index: number) => {
     const tab = tabs[(index + tabs.length) % tabs.length];
-    setActiveTab(tab.id);
+    if (tab !== currentTab) {
+      const url = new URL(window.location.href);
+      if (tab === tabs[0]) url.searchParams.delete("latest");
+      else url.searchParams.set("latest", tab.id);
+      window.history.pushState(null, "", url);
+    }
     tabRefs.current.get(tab.id)?.focus();
   };
 
   return (
-    <section className="wrap home-shelf home-shelf-latest" aria-label="本年最新上线">
+    <section ref={shelf} className="wrap home-shelf home-shelf-latest" aria-label="本年最新上线">
       <div className="home-shelf-head">
         <span className="shelf-title">
           <small>NEW THIS YEAR</small>
           <h2>本年最新上线</h2>
         </span>
         <nav className="home-shelf-tabs" role="tablist" aria-label="最新分类">
-          {tabs.map((tab) => (
+          {tabs.map((tab, currentIndex) => (
             <button
               className={tab.id === currentTab.id ? "is-active" : undefined}
               key={tab.id}
@@ -483,9 +584,8 @@ function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] 
               aria-selected={tab.id === currentTab.id}
               aria-controls={`latest-panel-${tab.id}`}
               tabIndex={tab.id === currentTab.id ? 0 : -1}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(currentIndex)}
               onKeyDown={(event) => {
-                const currentIndex = tabs.findIndex((item) => item.id === tab.id);
                 if (event.key === "ArrowRight") {
                   event.preventDefault();
                   selectTab(currentIndex + 1);
@@ -536,21 +636,22 @@ function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] 
 
 export function HomePage({ api = homeApi }: { api?: Pick<HomeApi, "getHome"> }) {
   const account = useAccount();
-  const [localHistory, setLocalHistory] = useState<ReturnType<typeof readLocalHistory>>([]);
+  const [localHistory, setLocalHistory] = useState<LocalHistoryEntry[]>();
   const query = useQuery({
     queryKey: ["home", "v2"],
     queryFn: () => api.getHome(),
     staleTime: 60_000
   });
   const accountHistoryQuery = useQuery({
-    queryKey: ["account", "history", "home"],
+    queryKey: ["account", "history", "home", account.session.user?.id],
     queryFn: () => account.api.getHistory(12),
-    enabled: account.session.authenticated
+    enabled: account.session.authenticated,
+    staleTime: 15_000
   });
   const view = useMemo(() => (query.data ? buildHomeView(query.data) : null), [query.data]);
   const continueItems = useMemo(() => {
     if (account.isPending) return [];
-    const candidates = account.session.authenticated ? (accountHistoryQuery.data ?? []).map(accountContinueItem) : localHistory.map(localContinueItem);
+    const candidates = account.session.authenticated ? (accountHistoryQuery.data ?? []).map(accountContinueItem) : (localHistory ?? []).map(localContinueItem);
     const seen = new Set<string>();
     return candidates
       .filter((item) => !isCompleted(item))
@@ -585,12 +686,16 @@ export function HomePage({ api = homeApi }: { api?: Pick<HomeApi, "getHome"> }) 
         <h1 className="sr-only">{query.data.siteName}首页</h1>
         <section className="hero">
           <div className="wrap hero-grid">
-            <HeroCarousel key={view.hero.map((video) => video.id).join(",")} todayUpdated={query.data.todayUpdated} videos={view.hero} />
+            <HeroCarousel key={view.hero.map((video) => video.id + video.backdrop).join(",")} todayUpdated={query.data.todayUpdated} videos={view.hero} />
             <RankList videos={view.rank} />
           </div>
         </section>
         <GenreDock categories={view.channels} />
-        <ContinueWatching items={continueItems} historyHref={account.session.authenticated ? "/account/history" : "/history"} />
+        <ContinueWatching
+          pending={!account.session.authenticated && !localHistory}
+          items={continueItems}
+          historyHref={account.session.authenticated ? "/account/history" : "/history"}
+        />
         <LatestShelf tabs={view.tabs} />
       </main>
     </div>

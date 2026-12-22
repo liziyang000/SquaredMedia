@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "../app/routing";
+import { Link, SearchForm, useParams, useSearchParams } from "../app/routing";
 
-import type { ContentData, ContentQuery, ContentSort } from "../api/content";
-import { catalogQuery, pageParam, stringParam } from "../api/catalogQuery";
+import type { ContentData, ContentSort } from "../api/content";
+import { catalogQuery, categoriesQuery, pageParam, rankingsQuery, searchQuery, stringParam } from "../api/catalogQuery";
 import { ContentBoundary } from "../components/ContentBoundary";
 import { Artwork, EmptyState, PageHeader, Pagination, useMobileLayout, VodCard } from "../components/PagePrimitives";
 
@@ -30,6 +30,14 @@ function hrefWithParams(pathname: string, current: URLSearchParams, changes: Rec
   return query ? `${pathname}?${query}` : pathname;
 }
 
+function FilterLink({ active, to, children }: { active: boolean; to: string; children: ReactNode }) {
+  return (
+    <Link className={active ? "is-active" : undefined} aria-current={active ? "page" : undefined} to={to}>
+      {children}
+    </Link>
+  );
+}
+
 function FilterRow({
   label,
   options,
@@ -52,18 +60,14 @@ function FilterRow({
       <strong>{label}</strong>
       <div className={`filter-options${name === "letter" ? " letter-options" : ""}`}>
         {includeAll && (
-          <Link className={!active ? "is-active" : undefined} to={hrefWithParams(pathname, params, { [name]: undefined })}>
+          <FilterLink active={!active} to={hrefWithParams(pathname, params, { [name]: undefined })}>
             全部
-          </Link>
+          </FilterLink>
         )}
         {options.map((option) => (
-          <Link
-            className={option.value === active ? "is-active" : undefined}
-            key={option.value}
-            to={hrefWithParams(pathname, params, { [name]: option.value })}
-          >
+          <FilterLink active={option.value === active} key={option.value} to={hrefWithParams(pathname, params, { [name]: option.value })}>
             {option.label}
-          </Link>
+          </FilterLink>
         ))}
       </div>
     </div>
@@ -83,13 +87,13 @@ function CategoryTypeRow({ content, params, library = false }: { content: Conten
     <div className="filter-row">
       <strong>类型</strong>
       <div className="filter-options">
-        <Link className={allActive ? "is-active" : undefined} to={categoryHref(root.id)}>
+        <FilterLink active={allActive} to={categoryHref(root.id)}>
           全部
-        </Link>
+        </FilterLink>
         {children.map((category) => (
-          <Link className={category.id === current.id ? "is-active" : undefined} key={category.id} to={categoryHref(category.id)}>
+          <FilterLink active={category.id === current.id} key={category.id} to={categoryHref(category.id)}>
             {category.name}
-          </Link>
+          </FilterLink>
         ))}
       </div>
     </div>
@@ -107,28 +111,45 @@ function SearchTypeRow({ content, params }: { content: ContentData; params: URLS
     <div className="filter-row">
       <strong>类型</strong>
       <div className="filter-options">
-        <Link className={!parent ? "is-active" : undefined} to={searchHref(root.id)}>
+        <FilterLink active={!parent} to={searchHref(root.id)}>
           全部
-        </Link>
+        </FilterLink>
         {children.map((category) => (
-          <Link className={category.id === current.id ? "is-active" : undefined} key={category.id} to={searchHref(category.id)}>
+          <FilterLink active={category.id === current.id} key={category.id} to={searchHref(category.id)}>
             {category.name}
-          </Link>
+          </FilterLink>
         ))}
       </div>
     </div>
   );
 }
 
-function FilterPanel({ children, summary, search = false }: { children: ReactNode; summary: string; search?: boolean }) {
+function FilterPanel({ children, selected, resetTo }: { children: ReactNode; selected: (string | undefined)[]; resetTo?: string }) {
   const mobile = useMobileLayout();
   const drawer = useRef<HTMLDialogElement>(null);
+  const labels = [...new Set(selected.filter(Boolean))];
+  const summary = labels.length ? labels.slice(0, 3).join(" · ") + (labels.length > 3 ? " 等" : "") : "全部内容";
+  const actions = (mobile || resetTo) && (
+    <div className="filter-actions">
+      {resetTo && (
+        <Link className="filter-reset" to={resetTo}>
+          重置筛选
+        </Link>
+      )}
+      {mobile && (
+        <button className="filter-view-results" type="button" onClick={() => drawer.current!.close()}>
+          查看结果
+        </button>
+      )}
+    </div>
+  );
 
   const filters = mobile && (
     <dialog
       className="filter-drawer-sheet"
       ref={drawer}
       aria-label="筛选内容"
+      onSubmit={() => drawer.current!.close()}
       onClick={(event) => {
         if (event.target === event.currentTarget || (event.target as Element).closest("a")) drawer.current!.close();
       }}
@@ -142,17 +163,33 @@ function FilterPanel({ children, summary, search = false }: { children: ReactNod
           ×
         </button>
       </div>
-      <div className="filter-drawer-body">{children}</div>
+      <div className="filter-drawer-body">
+        {children}
+        {actions}
+      </div>
     </dialog>
   );
 
   return (
     <>
-      {!mobile && <section className={`wrap filter-panel category-filter${search ? " search-filter-panel" : ""}`}>{children}</section>}
+      {!mobile && (
+        <section className={`wrap filter-panel category-filter${!resetTo ? " search-filter-panel" : ""}`}>
+          {children}
+          {actions}
+        </section>
+      )}
       <section className="wrap filter-panel category-filter is-filter-drawer-ready">
         <div className="filter-mobile-toolbar">
-          <button className="filter-mobile-trigger" type="button" disabled={!mobile} aria-haspopup="dialog" onClick={() => drawer.current!.showModal()}>
-            筛选
+          <button
+            className="filter-mobile-trigger"
+            aria-description={summary}
+            type="button"
+            disabled={!mobile}
+            aria-haspopup="dialog"
+            onClick={() => drawer.current!.showModal()}
+          >
+            <span>筛选</span>
+            {labels.length > 0 && <em aria-hidden="true">{labels.length}</em>}
           </button>
           <span className="filter-mobile-summary">{summary}</span>
         </div>
@@ -202,17 +239,28 @@ function CatalogContent({ content, typeId, params }: { content: ContentData; typ
   return (
     <main id="mainContent" tabIndex={-1}>
       <PageHeader compact eyebrow="分类浏览" title={title} description={`按${sortLabel}排序，共 ${result.total} 部内容。`} />
-      <FilterPanel summary={[category?.name || title, query.area, query.year, selectedClass, query.lang, query.letter, sortLabel].filter(Boolean).join(" · ")}>
+      <FilterPanel
+        resetTo={pathname}
+        selected={[
+          !typeId || content.categoryContext.parent ? category?.name : undefined,
+          query.area,
+          query.year,
+          selectedClass,
+          query.lang,
+          query.letter,
+          query.sort !== "latest" ? sortLabel : undefined
+        ]}
+      >
         <div className="filter-row filter-search-row">
           <strong>搜索</strong>
-          <form className="channel-search" action={(process.env.NEXT_PUBLIC_BASE_PATH || "") + "/search"} method="get" role="search">
+          <SearchForm className="channel-search">
             {category && <input type="hidden" name="typeId" value={category.id} />}
             <label className="sr-only" htmlFor="reactCategorySearch">
               在{title}中搜索
             </label>
             <input id="reactCategorySearch" type="search" name="wd" placeholder={`在${title}中搜索…`} autoComplete="off" required />
             <button type="submit">搜索</button>
-          </form>
+          </SearchForm>
         </div>
         {category ? (
           <CategoryTypeRow content={content} params={params} library={!typeId} />
@@ -272,11 +320,6 @@ function CatalogContent({ content, typeId, params }: { content: ContentData; typ
             options={letterOptions.map((value) => ({ value, label: value }))}
           />
         </details>
-        <div className="filter-actions">
-          <Link className="filter-reset" to={pathname}>
-            重置筛选
-          </Link>
-        </div>
       </FilterPanel>
       <section className="wrap content-section">
         <div className={`vod-grid${result.items.length === 0 ? " is-empty" : ""}`}>
@@ -308,13 +351,12 @@ export function CategoriesPage() {
   const page = pageParam(params);
 
   return (
-    <ContentBoundary request={{ pageSize: 1, includeCategoryTotals: true }}>
+    <ContentBoundary request={categoriesQuery} title="视频分类">
       {(content) => {
         const pageSize = 12;
         const totalPages = Math.ceil(content.categories.length / pageSize);
         const normalizedPage = Math.min(page, Math.max(totalPages, 1));
         const categories = content.categories.slice((normalizedPage - 1) * pageSize, normalizedPage * pageSize);
-        document.title = documentTitle("视频分类", content.siteName);
 
         return (
           <main id="mainContent" tabIndex={-1}>
@@ -356,20 +398,14 @@ export function CategoriesPage() {
 
 export function SearchPage() {
   const [params] = useSearchParams();
-  const keyword = stringParam(params, "wd");
-  const typeId = stringParam(params, "typeId") || stringParam(params, "type");
+  const request = searchQuery(params);
+  const { keyword, typeId } = request;
   const searchParams = new URLSearchParams(params);
   searchParams.delete("type");
   searchParams.delete("class");
-  const request: ContentQuery = {
-    keyword,
-    ...(typeId && /^\d+$/.test(typeId) ? { typeId } : {}),
-    page: pageParam(params),
-    pageSize: 20
-  };
 
   return (
-    <ContentBoundary request={request}>
+    <ContentBoundary request={request} title={keyword ? `搜索：${keyword}` : "搜索"}>
       {(content) => {
         const result = {
           items: content.videos,
@@ -378,8 +414,7 @@ export function SearchPage() {
           totalPages: content.totalPages
         };
         const selectedCategory = content.categoryContext.current;
-        const selectedChannelId = content.categoryContext.parent?.id ?? selectedCategory?.id ?? typeId;
-        document.title = documentTitle(keyword ? `搜索：${keyword}` : "搜索", content.siteName);
+        const selectedChannelId = content.categoryContext.parent?.id ?? selectedCategory?.id ?? typeId ?? "";
 
         return (
           <main id="mainContent" tabIndex={-1}>
@@ -388,7 +423,7 @@ export function SearchPage() {
               title={keyword || "请输入关键词"}
               description={keyword ? `找到 ${result.total} 条相关内容。` : "搜索词不能为空，请输入影片、演员或导演名称。"}
             />
-            <FilterPanel search summary={selectedCategory?.name || "全部频道"}>
+            <FilterPanel selected={[content.categoryContext.parent?.name, selectedCategory?.name]}>
               <FilterRow
                 label="频道"
                 name="typeId"
@@ -407,9 +442,16 @@ export function SearchPage() {
                 </div>
               )}
               <div className={`vod-list${result.items.length === 0 ? " is-empty" : ""}`}>
-                {result.items.map((video) => (
+                {result.items.map((video, index) => (
                   <Link className="list-item" title={video.title} key={video.id} to={`/vod/${video.id}`}>
-                    <Artwork containerClassName="poster" src={video.poster} alt={video.title} loading="lazy" />
+                    <Artwork
+                      containerClassName="poster"
+                      src={video.poster}
+                      alt={video.title}
+                      loading={index === 0 ? "eager" : "lazy"}
+                      width={300}
+                      height={450}
+                    />
                     <span>
                       <strong>{video.title}</strong>
                       <small>{video.actor || "演员信息待补充"}</small>
@@ -440,19 +482,18 @@ export function SearchPage() {
 
 export function RankingsPage() {
   const [params] = useSearchParams();
-  const year = String(new Date().getFullYear());
+  const request = rankingsQuery(params);
+  const { year } = request;
   return (
-    <ContentBoundary request={{ scope: "yearly", year, sort: "hot", page: pageParam(params), pageSize: 24 }}>
+    <ContentBoundary request={request} title="年度热度榜">
       {(content) => {
-        document.title = documentTitle("年度热度榜", content.siteName);
-
         return (
           <main id="mainContent" tabIndex={-1}>
             <PageHeader eyebrow="TOP" title="年度热度榜" description={`${year || "当前"} 年按播放热度排序。`} />
             <section className="wrap content-section">
               <div className={`vod-grid${content.videos.length === 0 ? " is-empty" : ""}`}>
-                {content.videos.map((video) => (
-                  <VodCard key={video.id} video={video} />
+                {content.videos.map((video, index) => (
+                  <VodCard key={video.id} video={video} priority={index === 0} />
                 ))}
                 {content.videos.length === 0 && <EmptyState title="暂无上榜内容" description="新内容产生热度后会显示在这里。" />}
               </div>

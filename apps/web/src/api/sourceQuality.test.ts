@@ -46,6 +46,15 @@ function jsonResponse(body: unknown) {
 }
 
 describe("createSourceQualityApi", () => {
+  it("skips a deferred speed test if its panel disappeared before import finished", async () => {
+    const fetchImpl = vi.fn();
+    const api = createSourceQualityApi({ fetchImpl });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(api.inspect("7", 2, controller.signal)).rejects.toMatchObject({ kind: "aborted" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("posts the selected video and episode and parses the source-quality contract", async () => {
     const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse({ code: 1, msg: "检测完成", data: qualityData }));
     const api = createSourceQualityApi({ endpoint: "/index.php/pingfangdevice/sourceQuality", fetchImpl });

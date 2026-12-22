@@ -49,7 +49,7 @@ export type SourceQualitySource = z.infer<typeof sourceQualitySourceSchema>;
 export type SourceQualityData = z.infer<typeof sourceQualityDataSchema>;
 
 export type SourceQualityApi = {
-  inspect(vodId: string | number, episodeNo: string | number): Promise<SourceQualityData>;
+  inspect(vodId: string | number, episodeNo: string | number, signal?: AbortSignal): Promise<SourceQualityData>;
 };
 
 type SourceQualityApiOptions = {
@@ -61,7 +61,7 @@ export function createSourceQualityApi({ endpoint = "/index.php/pingfangdevice/s
   const target = requireApiEndpoint(endpoint);
 
   return Object.freeze({
-    async inspect(vodId, episodeNo) {
+    async inspect(vodId, episodeNo, signal) {
       const request = parseApiInput({ vodId, episodeNo }, sourceQualityRequestSchema);
       const body = new FormData();
       body.set("vod_id", String(request.vodId));
@@ -70,6 +70,7 @@ export function createSourceQualityApi({ endpoint = "/index.php/pingfangdevice/s
         method: "POST",
         body,
         fetchImpl,
+        signal,
         timeoutMs: 30_000
       });
       const data = parseEnvelopeData(payload, sourceQualityDataSchema, "线路检测失败").data;

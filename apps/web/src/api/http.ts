@@ -58,13 +58,8 @@ export async function requestJson<T>(url: RequestInfo | URL, options: RequestJso
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const abortFromCaller = () => controller.abort();
 
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      controller.abort();
-    } else {
-      externalSignal.addEventListener("abort", abortFromCaller, { once: true });
-    }
-  }
+  if (externalSignal?.aborted) throw new ApiError("请求已取消", { kind: "aborted" });
+  externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
 
   if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
     timeoutId = setTimeout(() => {

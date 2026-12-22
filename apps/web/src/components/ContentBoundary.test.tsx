@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { AccountProvider } from "../app/AccountContext";
+import { contentKey } from "../api/catalogQuery";
 import type { ContentApi, ContentData } from "../api/content";
 import { ContentBoundary } from "./ContentBoundary";
 
@@ -36,11 +38,14 @@ describe("ContentBoundary", () => {
       getContent: vi.fn(() => response.promise)
     } as unknown as ContentApi;
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["account", "session"], { authenticated: false, user: null });
     const { container } = render(
       <QueryClientProvider client={queryClient}>
-        <ContentBoundary api={api} request={{ includeFacets: true }}>
-          {(data) => <div>已展示 {data.siteName}</div>}
-        </ContentBoundary>
+        <AccountProvider>
+          <ContentBoundary api={api} request={{ includeFacets: true }}>
+            {(data) => <div>已展示 {data.siteName}</div>}
+          </ContentBoundary>
+        </AccountProvider>
       </QueryClientProvider>
     );
 
@@ -55,6 +60,35 @@ describe("ContentBoundary", () => {
     expect(await screen.findByText("已展示 平方影视")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("内容加载完成");
     expect(container.querySelector(".loading-status-shell")).not.toBeInTheDocument();
+  });
+
+  it("keeps the last result only until the session changes", async () => {
+    const pending = deferred<ContentData>();
+    const api = { getContent: vi.fn(() => pending.promise) } as unknown as ContentApi;
+    const client = new QueryClient();
+    client.setQueryData(["account", "session"], { authenticated: true, user: { id: "1" } });
+    client.setQueryData(contentKey({ page: 1 }, "1"), content);
+    const view = (page: number) => (
+      <QueryClientProvider client={client}>
+        <AccountProvider>
+          <ContentBoundary request={{ page }} api={api}>
+            {(data) => <div>{data.siteName}</div>}
+          </ContentBoundary>
+        </AccountProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view(1));
+    rerender(view(2));
+    expect(screen.getByText(content.siteName)).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("正在更新影片列表");
+    act(() => {
+      client.setQueryData(["account", "session"], { authenticated: false, user: null });
+      void client.resetQueries({ queryKey: ["content"] });
+    });
+    await screen.findByText("正在加载内容");
+    expect(screen.queryByText(content.siteName)).toBeNull();
+    pending.resolve({ ...content, siteName: "新会话" });
+    await screen.findByText("新会话");
   });
 
   it("does not insert a second ready state after content resolves", async () => {
@@ -77,9 +111,12 @@ describe("ContentBoundary", () => {
 
     const api = { getContent: vi.fn(async () => content) } as unknown as ContentApi;
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["account", "session"], { authenticated: false, user: null });
     const { container } = render(
       <QueryClientProvider client={queryClient}>
-        <ContentBoundary api={api}>{(data) => <div>已展示 {data.siteName}</div>}</ContentBoundary>
+        <AccountProvider>
+          <ContentBoundary api={api}>{(data) => <div>已展示 {data.siteName}</div>}</ContentBoundary>
+        </AccountProvider>
       </QueryClientProvider>
     );
 

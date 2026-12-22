@@ -3,7 +3,7 @@
 import NextLink from "next/link";
 import { useParams as useNextParams, usePathname, useRouter, useSearchParams as useNextSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { AnchorHTMLAttributes, PropsWithChildren } from "react";
+import type { AnchorHTMLAttributes, FormHTMLAttributes, PropsWithChildren } from "react";
 
 type RouteParams = Record<string, string | undefined>;
 type NavigationState = { from?: string };
@@ -16,6 +16,7 @@ type RoutingContextValue = {
   searchParams: URLSearchParams;
   state: NavigationState | null;
   navigate: NavigateFunction;
+  prepare?: (to: string) => void;
   test: boolean;
 };
 
@@ -48,21 +49,22 @@ function normalizedParams(params: ReturnType<typeof useNextParams>): RouteParams
   return Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) => [name, Array.isArray(value) ? value[0] : value]));
 }
 
-export function RoutingProvider({ children }: PropsWithChildren) {
+export function RoutingProvider({ children, prepare }: PropsWithChildren<{ prepare?: (to: string) => void }>) {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const params = useNextParams();
   const navigate = useCallback<NavigateFunction>(
     (to, options) => {
       const target = navigationTarget(to, options?.state);
+      prepare?.(target);
       if (options?.replace) router.replace(target);
       else router.push(target);
     },
-    [router]
+    [router, prepare]
   );
   const value = useMemo<RoutingContextValue>(
-    () => ({ pathname, params: normalizedParams(params), searchParams: new URLSearchParams(), state: null, navigate, test: false }),
-    [navigate, params, pathname]
+    () => ({ pathname, params: normalizedParams(params), searchParams: new URLSearchParams(), state: null, navigate, prepare, test: false }),
+    [navigate, params, pathname, prepare]
   );
 
   return <RoutingContext.Provider value={value}>{children}</RoutingContext.Provider>;
@@ -110,7 +112,42 @@ function useRoutingContext() {
 export function Link({ to, ...props }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { to: string }) {
   const context = useRoutingContext();
   if (context.test) return <a {...props} href={to} />;
-  return <NextLink {...props} href={to} prefetch={false} />;
+  return <NextLink {...props} href={to} prefetch={false} onNavigate={() => context.prepare?.(to)} />;
+}
+
+export function SearchForm({ onSubmit, ...props }: FormHTMLAttributes<HTMLFormElement>) {
+  const navigate = useNavigate();
+  return (
+    <form
+      {...props}
+      action={(process.env.NEXT_PUBLIC_BASE_PATH || "") + "/search"}
+      method="get"
+      role="search"
+      onInput={(event) => {
+        if (event.target instanceof HTMLInputElement) {
+          event.target.setCustomValidity("");
+          event.target.removeAttribute("aria-invalid");
+        }
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const params = new URLSearchParams();
+        new FormData(event.currentTarget).forEach((value, key) => {
+          if (typeof value === "string") params.set(key, value.trim());
+        });
+        if (!params.get("wd")) {
+          const input = event.currentTarget.querySelector<HTMLInputElement>('input[name="wd"]')!;
+          input.setCustomValidity("请输入搜索内容");
+          input.setAttribute("aria-invalid", "true");
+          input.focus();
+          input.reportValidity();
+          return;
+        }
+        onSubmit?.(event);
+        navigate(`/search?${params}`);
+      }}
+    />
+  );
 }
 
 export function useNavigate() {

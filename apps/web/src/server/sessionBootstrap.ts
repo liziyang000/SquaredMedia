@@ -1,10 +1,10 @@
 import { createAccountApi } from "../api/account";
-import type { AccountSession } from "../api/account";
+import type { AccountHistoryEntry, AccountSession } from "../api/account";
 import { createHomeApi } from "../api/home";
 import type { HomeData, HomeNavigation } from "../api/home";
 import { createContentApi } from "../api/content";
 import type { ContentData, ContentDetailData, ContentQuery, TopicsData } from "../api/content";
-import { catalogQuery } from "../api/catalogQuery";
+import { listQuery } from "../api/catalogQuery";
 
 export const SESSION_BOOTSTRAP_HEADER = "x-pf-session-bootstrap";
 export const PAGE_PATH_HEADER = "x-pf-page-path";
@@ -12,6 +12,7 @@ export const PAGE_PATH_HEADER = "x-pf-page-path";
 export type PageBootstrap = {
   session: AccountSession;
   home?: HomeData;
+  history?: AccountHistoryEntry[];
   navigation?: HomeNavigation;
   content?: { request: ContentQuery; data: ContentData };
   detail?: { vodId: string; data: ContentDetailData };
@@ -88,6 +89,14 @@ export async function loadPageBootstrap(requestHeaders: Headers): Promise<PageBo
         result.home = data;
       })
     );
+    if (session.authenticated) {
+      const account = createAccountApi({ endpoint: process.env.NEXT_PUBLIC_API_BASE_URL || "/react-api.php", fetchImpl: serverFetch(requestHeaders) });
+      loads.push(
+        account.getHistory(12).then((history) => {
+          result.history = history;
+        })
+      );
+    }
   } else {
     loads.push(
       api.getNavigation().then((data) => {
@@ -98,8 +107,8 @@ export async function loadPageBootstrap(requestHeaders: Headers): Promise<PageBo
       endpoint: process.env.NEXT_PUBLIC_API_BASE_URL || "/react-api.php",
       fetchImpl: serverFetch(requestHeaders)
     });
-    if (url.pathname === "/videos") {
-      const request = catalogQuery(undefined, url.searchParams);
+    const request = listQuery(url);
+    if (request) {
       loads.push(
         contentApi.getContent(request).then((data) => {
           result.content = { request, data };

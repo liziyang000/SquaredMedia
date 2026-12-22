@@ -152,7 +152,7 @@ function normalizeEpisodeName(value: string) {
   return value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("zh-CN");
 }
 
-function matchingEpisode(group: PlaybackEpisodeGroup, activeEpisode: ContentEpisode) {
+export function matchingEpisode(group: PlaybackEpisodeGroup, activeEpisode: ContentEpisode) {
   const byNumber = group.episodes.filter((episode) => episode.no === activeEpisode.no);
   if (byNumber.length === 1) return byNumber[0];
   const activeName = normalizeEpisodeName(activeEpisode.name);

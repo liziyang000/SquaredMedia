@@ -39,4 +39,13 @@ export const themeBootstrapScript = `(function () {
       document.documentElement.removeAttribute("data-theme");
     }
   } catch (error) {}
+  try {
+    if (location.pathname === "${process.env.NEXT_PUBLIC_BASE_PATH || ""}/" && ["pingfang_history", "mac_history"].some(function (key) {
+      var data = JSON.parse(window.localStorage.getItem(key) || "[]");
+      var records = Array.isArray(data) ? data : data && data.list;
+      return Array.isArray(records) && records.some(function (item) {
+        return item && (!item.durationSeconds || !(item.positionSeconds >= item.durationSeconds * 0.95));
+      });
+    })) document.documentElement.setAttribute("data-local-history", "");
+  } catch (error) {}
 })();`;

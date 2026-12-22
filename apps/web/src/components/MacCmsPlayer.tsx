@@ -382,7 +382,8 @@ export function MacCmsPlayer({ playback, resumePositionSeconds, transientResumeP
           return;
         }
       }
-      const [{ default: Artplayer }, { default: Hls }] = await Promise.all([import("artplayer"), import("hls.js")]);
+      const [{ default: Artplayer }, hlsModule] = await Promise.all([import("artplayer"), playback.kind === "hls" ? import("hls.js") : undefined]);
+      const Hls = hlsModule?.default;
       if (disposed || !containerRef.current) return;
 
       const playM3u8 = (video: HTMLVideoElement, url: string, art: import("artplayer").default) => {
@@ -392,7 +393,7 @@ export function MacCmsPlayer({ playback, resumePositionSeconds, transientResumeP
           video.src = url;
           return;
         }
-        if (!Hls.isSupported()) {
+        if (!Hls?.isSupported()) {
           if (video.canPlayType("application/vnd.apple.mpegurl")) {
             video.src = url;
             return;

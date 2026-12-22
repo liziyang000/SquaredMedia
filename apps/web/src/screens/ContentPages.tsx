@@ -10,8 +10,8 @@ import type { ContentAccessData, ContentApi, ContentEpisode, DownloadsData, Play
 import { ApiError } from "../api/http";
 import { useAccount } from "../app/AccountContext";
 import { EmptyState, PageHeader, PageStatus, useMobileLayout } from "../components/PagePrimitives";
-import { upsertLocalHistory } from "../localHistory";
-import { consumeAlternatePlaybackResume, selectAutomaticFallback, storeAlternatePlaybackResume } from "../sourceQualityPreference";
+import { readLocalHistory, upsertLocalHistory } from "../localHistory";
+import { matchingEpisode, consumeAlternatePlaybackResume, selectAutomaticFallback, storeAlternatePlaybackResume } from "../sourceQualityPreference";
 import { EpisodeSections, MissingContentPage, useDocumentTitle, watchHref } from "./ContentSections";
 import type { EpisodeGroup } from "./ContentSections";
 
@@ -25,11 +25,6 @@ export type ContentChallengeKind = "confirm" | "detail" | "download" | "playback
 
 function nativePlayerHref(vodId: string, sourceId = "1", episodeId = "1") {
   return `/index.php/pingfangapi/player/id/${encodeURIComponent(vodId)}/sid/${encodeURIComponent(sourceId)}/nid/${encodeURIComponent(episodeId)}.html`;
-}
-
-function playbackHref(vodId: string, episode: ContentEpisode, trial: boolean) {
-  const href = watchHref(vodId, episode);
-  return trial ? href.replace(/^\/watch\//, "/trial/") : href;
 }
 
 function DownloadsContent({ content }: { content: DownloadsData }) {
@@ -212,14 +207,40 @@ function AuthorizedPlayer({
   const navigate = useNavigate();
   const mobile = useMobileLayout();
   const drawer = useRef<HTMLDialogElement>(null);
-  const episodes = <EpisodeSections vodId={video.id} groups={groups} activeSourceId={activeEpisode.sourceId} activeEpisodeId={activeEpisode.id} />;
-  const [autoAdvance, setAutoAdvance] = useState(true);
+  const playerShell = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+  const [autoAdvance, setAutoAdvance] = useState(() => {
+    try {
+      return window.sessionStorage.getItem("pingfang_auto_next") !== "off";
+    } catch {
+      return true;
+    }
+  });
   const savedCheckpointRef = useRef("");
   const checkpointAtRef = useRef(0);
   const isTrial = trial || Boolean(playback.maxPlaybackSeconds);
   const previousEpisode = activeGroup.episodes[activeIndex - 1];
   const nextEpisode = activeGroup.episodes[activeIndex + 1];
-  const currentPath = playbackHref(video.id, activeEpisode, isTrial);
+  const currentPath = watchHref(video.id, activeEpisode, isTrial);
+  const [resumePosition] = useState(() => {
+    if (isTrial) return;
+    if (account.session.authenticated) return playback.resumePositionSeconds;
+    return readLocalHistory(window.localStorage).find((item) => item.url === currentPath)?.positionSeconds;
+  });
+  const episodes = (
+    <EpisodeSections
+      vodId={video.id}
+      groups={groups}
+      activeSourceId={activeEpisode.sourceId}
+      activeEpisodeId={activeEpisode.id}
+      trial={isTrial}
+      onSelect={(group, episode) => {
+        if (isTrial || group.sourceId === activeGroup.sourceId || matchingEpisode(group, activeEpisode) !== episode) return;
+        const position = playerShell.current?.querySelector("video")?.currentTime ?? 0;
+        storeAlternatePlaybackResume(window.sessionStorage, watchHref(video.id, episode), position);
+      }}
+    />
+  );
   const [fallbackResumeSeconds] = useState(() => (typeof window === "undefined" ? 0 : consumeAlternatePlaybackResume(window.sessionStorage, currentPath)));
 
   useDocumentTitle(`${isTrial ? "试看" : "播放"}：${video.title} - ${activeEpisode.name}`, playback.siteName);
@@ -228,11 +249,11 @@ function AuthorizedPlayer({
     upsertLocalHistory(window.localStorage, {
       id: video.id,
       name: video.title,
-      url: watchHref(video.id, activeEpisode),
+      url: currentPath,
       poster: video.poster,
       progress: activeEpisode.name
     });
-  }, [activeEpisode, video.id, video.poster, video.title]);
+  }, [activeEpisode, currentPath, video.id, video.poster, video.title]);
 
   const checkpoint = (element: HTMLVideoElement) => {
     if (!Number.isFinite(element.currentTime)) return;
@@ -243,7 +264,7 @@ function AuthorizedPlayer({
     upsertLocalHistory(window.localStorage, {
       id: video.id,
       name: video.title,
-      url: watchHref(video.id, activeEpisode),
+      url: currentPath,
       poster: video.poster,
       progress: `${activeEpisode.name} · 已看到 ${minutes}:${String(seconds).padStart(2, "0")}`,
       positionSeconds,
@@ -264,6 +285,7 @@ function AuthorizedPlayer({
         ...(durationSeconds ? { durationSeconds } : {}),
         checkpointAtMs
       })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["account", "history"] }))
       .catch(() => {
         if (savedCheckpointRef.current === signature) savedCheckpointRef.current = "";
       });
@@ -279,7 +301,7 @@ function AuthorizedPlayer({
         activeEpisode
       });
       if (!episode) return false;
-      const target = playbackHref(video.id, episode, isTrial);
+      const target = watchHref(video.id, episode, isTrial);
       storeAlternatePlaybackResume(window.sessionStorage, target, currentTime);
       void navigate(target);
       return true;
@@ -302,14 +324,14 @@ function AuthorizedPlayer({
               返回详情
             </Link>
           </div>
-          <div className="player-shell" role="region" aria-label={`${video.title} ${activeEpisode.name} 视频播放器`}>
+          <div className="player-shell" ref={playerShell} role="region" aria-label={`${video.title} ${activeEpisode.name} 视频播放器`}>
             <PlayerMedia
               playback={playback}
-              resumePositionSeconds={isTrial ? undefined : playback.resumePositionSeconds}
+              resumePositionSeconds={resumePosition}
               transientResumePositionSeconds={fallbackResumeSeconds || undefined}
               onCheckpoint={checkpoint}
               onComplete={() => {
-                if (autoAdvance && nextEpisode) void navigate(playbackHref(video.id, nextEpisode, isTrial));
+                if (autoAdvance && nextEpisode) void navigate(watchHref(video.id, nextEpisode, isTrial));
               }}
               onFallback={fallback}
             />
@@ -320,7 +342,7 @@ function AuthorizedPlayer({
             </span>
             <div className="player-toolbar-actions">
               {previousEpisode && (
-                <Link className="ghost-btn player-step-link" rel="prev" to={playbackHref(video.id, previousEpisode, isTrial)}>
+                <Link className="ghost-btn player-step-link" rel="prev" to={watchHref(video.id, previousEpisode, isTrial)}>
                   上一集
                 </Link>
               )}
@@ -334,11 +356,23 @@ function AuthorizedPlayer({
                 </a>
               )}
               {nextEpisode && (
-                <Link className="ghost-btn player-step-link" rel="next" to={playbackHref(video.id, nextEpisode, isTrial)}>
+                <Link className="ghost-btn player-step-link" rel="next" to={watchHref(video.id, nextEpisode, isTrial)}>
                   下一集
                 </Link>
               )}
-              <button className="ghost-btn" type="button" aria-pressed={autoAdvance} onClick={() => setAutoAdvance((enabled) => !enabled)}>
+              <button
+                className="ghost-btn"
+                type="button"
+                aria-pressed={autoAdvance}
+                onClick={() => {
+                  setAutoAdvance(!autoAdvance);
+                  try {
+                    window.sessionStorage.setItem("pingfang_auto_next", autoAdvance ? "off" : "on");
+                  } catch {
+                    // The toggle still applies to this player when browser storage is unavailable.
+                  }
+                }}
+              >
                 自动连播：{autoAdvance ? "开" : "关"}
               </button>
               <Link
@@ -387,6 +421,10 @@ export function PlayerPage({ trial = false, api = contentApi }: ContentPageProps
   const normalizedVodId = vodId?.trim() ?? "";
   const normalizedSourceId = sourceId?.trim() ?? "";
   const normalizedEpisodeId = episodeId?.trim() ?? "";
+  useEffect(() => {
+    // Fetch player code alongside authorization. Media loading stays behind the permission check.
+    void Promise.all([import("../components/MacCmsPlayer"), import("artplayer")]).catch(() => undefined);
+  }, []);
   const query = useQuery({
     queryKey: ["playback", normalizedVodId, normalizedSourceId, normalizedEpisodeId],
     queryFn: () => api.getPlayback(normalizedVodId, normalizedSourceId, normalizedEpisodeId),

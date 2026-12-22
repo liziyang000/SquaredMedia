@@ -49,8 +49,8 @@ export function groupEpisodes(video: ContentVideo): EpisodeGroup[] {
   }));
 }
 
-export function watchHref(vodId: string, episode: ContentEpisode) {
-  return `/watch/${encodeURIComponent(vodId)}/${encodeURIComponent(episode.sourceId)}/${encodeURIComponent(episode.id)}`;
+export function watchHref(vodId: string, episode: ContentEpisode, trial = false) {
+  return `/${trial ? "trial" : "watch"}/${encodeURIComponent(vodId)}/${encodeURIComponent(episode.sourceId)}/${encodeURIComponent(episode.id)}`;
 }
 
 export function MissingContentPage({ siteName, kind, value }: { siteName: string; kind: "影片" | "剧集"; value?: string }) {
@@ -82,12 +82,16 @@ export function EpisodeSections({
   groups,
   activeSourceId,
   activeEpisodeId,
+  trial,
+  onSelect,
   qualityView
 }: {
   vodId: string;
   groups: EpisodeGroup[];
   activeSourceId?: string;
   activeEpisodeId?: string;
+  trial?: boolean;
+  onSelect?: (group: EpisodeGroup, episode: ContentEpisode) => void;
   qualityView?: SourceQualityView | null;
 }) {
   if (groups.length === 0) {
@@ -127,7 +131,11 @@ export function EpisodeSections({
                   className={[active ? "is-active" : "", recommended ? "is-source-recommended" : ""].filter(Boolean).join(" ") || undefined}
                   aria-current={active ? "page" : undefined}
                   key={episode.id}
-                  to={watchHref(vodId, episode)}
+                  to={watchHref(vodId, episode, trial)}
+                  onClick={(event) => {
+                    if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
+                      onSelect?.(group, episode);
+                  }}
                 >
                   {episode.name}
                 </Link>

@@ -123,7 +123,7 @@ export function SourceQualityPanel({
   const validVodId = /^[1-9][0-9]*$/.test(vodId);
   const query = useQuery({
     queryKey: ["source-quality", vodId, episodeNo],
-    queryFn: () => api.inspect(vodId, episodeNo),
+    queryFn: ({ signal }) => api.inspect(vodId, episodeNo, signal),
     enabled: visible && validVodId && episodeNo > 0,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,

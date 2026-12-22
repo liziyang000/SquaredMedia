@@ -157,6 +157,34 @@ describe("server session bootstrap", () => {
     expect(new Headers(options?.headers).get("x-real-ip")).toBe("192.0.2.10");
   });
 
+  it("seeds only the signed-in viewer's continue rail and isolates a failed history request", async () => {
+    vi.stubEnv("MACCMS_INTERNAL_ORIGIN", "http://127.0.0.1:8822");
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/react-api.php");
+    const upstream = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const params = new URL(String(input)).searchParams;
+      if (params.get("action") !== "history") return response(homeV2FixtureResponse);
+      expect(init?.cache).toBe("no-store");
+      expect(params.get("limit")).toBe("12");
+      return new Headers(init?.headers).get("cookie") === "PHPSESSID=a" ? response({ items: [] }) : new Response(null, { status: 503 });
+    });
+    vi.stubGlobal("fetch", upstream);
+    const read = (viewer: string) =>
+      loadPageBootstrap(
+        new Headers({
+          cookie: `PHPSESSID=${viewer}`,
+          [SESSION_BOOTSTRAP_HEADER]: Buffer.from(JSON.stringify({ ...session, authenticated: true, user: { id: viewer, name: viewer } })).toString(
+            "base64url"
+          ),
+          [PAGE_PATH_HEADER]: "/"
+        })
+      );
+    const [a, b] = await Promise.all([read("a"), read("b")]);
+    expect(a?.history).toEqual([]);
+    expect(b?.history).toBeUndefined();
+    expect(b?.home?.siteName).toBe(homeV2FixtureResponse.siteName);
+    expect(upstream).toHaveBeenCalledTimes(4);
+  });
+
   it("keeps independent requests and CSRF tokens isolated", async () => {
     vi.stubEnv("MACCMS_INTERNAL_ORIGIN", "http://127.0.0.1:8822");
     vi.stubGlobal(

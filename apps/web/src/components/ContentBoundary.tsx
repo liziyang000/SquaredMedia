@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
+import { useAccount } from "../app/AccountContext";
+import { contentKey } from "../api/catalogQuery";
 import { ApiError } from "../api/http";
 import { contentApi } from "../api/deferred";
 import type { ContentApi, ContentData, ContentDetailData, ContentQuery } from "../api/content";
@@ -8,18 +10,28 @@ import { PageStatus } from "./PagePrimitives";
 
 export function ContentBoundary({
   children,
+  title,
   api = contentApi,
   request = {}
 }: {
   children: (content: ContentData) => ReactNode;
+  title?: string;
   api?: ContentApi;
   request?: ContentQuery;
 }) {
+  const viewer = useAccount().session.user?.id;
   const query = useQuery({
-    queryKey: ["content", request],
+    queryKey: contentKey(request, viewer),
     queryFn: () => api.getContent(request),
-    staleTime: 60_000
+    staleTime: 60_000,
+    // Only bridge filter changes within the same viewer’s catalog.
+    placeholderData: (data, previous) => (previous?.queryKey[2] === viewer ? data : undefined)
   });
+
+  const siteName = query.data?.siteName;
+  useEffect(() => {
+    if (title && siteName) document.title = `${title} · ${siteName}`;
+  }, [title, siteName]);
 
   if (query.isError) {
     return <PageStatus title="内容加载失败" description={query.error.message} error onRetry={() => void query.refetch()} />;
@@ -29,9 +41,11 @@ export function ContentBoundary({
   return (
     <>
       <p className="sr-only" role="status">
-        内容加载完成
+        {query.isPlaceholderData ? "正在更新影片列表" : "内容加载完成"}
       </p>
-      <div className="content-boundary-result">{children(query.data)}</div>
+      <div className="content-boundary-result" aria-busy={query.isPlaceholderData}>
+        {children(query.data)}
+      </div>
     </>
   );
 }

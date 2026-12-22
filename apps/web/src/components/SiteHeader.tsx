@@ -1,6 +1,6 @@
 import Script from "next/script";
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation } from "../app/routing";
+import { Link, SearchForm, useLocation, useSearchParams } from "../app/routing";
 
 import type { HomeCategory } from "../api";
 import type {} from "../themeBootstrap";
@@ -148,6 +148,10 @@ function AccountLinks({ onSelect }: { onSelect?: () => void }) {
 
 export function SiteHeader({ siteName, categories, userName }: { siteName: string; categories: HomeCategory[]; userName?: string }) {
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const keyword = searchParams.get("wd") ?? "";
+  const header = useRef<HTMLElement>(null);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeId>("default");
@@ -246,6 +250,28 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
       });
     };
   }, [drawerOpen]);
+
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 760px)");
+    const element = header.current!;
+    const sync = () => {
+      if (!mobile.matches || window.scrollY < 48) element.classList.remove("is-compact");
+      else if (window.scrollY > 132) element.classList.add("is-compact");
+    };
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    mobile.addEventListener("change", sync);
+    return () => {
+      window.removeEventListener("scroll", sync);
+      mobile.removeEventListener("change", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    const avatar = header.current?.querySelector<HTMLElement>(".user-avatar");
+    const colors = ["#ef4444", "#f97316", "#10b981", "#06b6d4", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b"];
+    avatar?.style.setProperty("--avatar-bg", colors[Math.floor(Math.random() * colors.length)]);
+  }, [userName]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1181px)");
@@ -436,7 +462,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
           strategy="lazyOnload"
         />
       )}
-      <header className="site-header">
+      <header className="site-header" ref={header}>
         <div className="wrap header-inner">
           <Link className="brand" to="/" aria-label={siteName}>
             <span className="brand-emblem" aria-hidden="true" />
@@ -455,6 +481,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
             onClick={() => {
               drawerReturnRef.current = searchToggleRef.current;
               focusSearchRef.current = true;
+              setDrawerMounted(true);
               setDrawerOpen(true);
             }}
           >
@@ -473,6 +500,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
             onClick={() => {
               drawerReturnRef.current = drawerToggleRef.current;
               focusSearchRef.current = false;
+              setDrawerMounted(true);
               setDrawerOpen(true);
             }}
           >
@@ -497,13 +525,22 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
             )}
           </nav>
           <div className="header-search-wrap">
-            <form className="header-search" action={(process.env.NEXT_PUBLIC_BASE_PATH || "") + "/search"} method="get" role="search">
+            <SearchForm className="header-search">
               <label className="sr-only" htmlFor="reactGlobalSearch">
                 站内搜索
               </label>
-              <input id="reactGlobalSearch" type="search" name="wd" placeholder="搜索影片、演员或导演…" autoComplete="off" required />
+              <input
+                id="reactGlobalSearch"
+                key={keyword}
+                defaultValue={keyword}
+                type="search"
+                name="wd"
+                placeholder="搜索影片、演员或导演…"
+                autoComplete="off"
+                required
+              />
               <button type="submit">搜索</button>
-            </form>
+            </SearchForm>
           </div>
           <div className="theme-switcher" ref={themeSwitcherRef}>
             <button
@@ -527,7 +564,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
               to={userName ? "/account" : "/login"}
               aria-label={userName ? `用户中心：${userName}` : "登录"}
             >
-              <span>{userName ? userName.slice(0, 1) : "登录"}</span>
+              <span className={userName ? "user-avatar-letter" : undefined}>{userName ? Array.from(userName)[0] : "登录"}</span>
             </Link>
             {userName && (
               <div className="user-dropdown">
@@ -541,7 +578,8 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
       <button
         className={`mobile-drawer-backdrop${drawerOpen ? " is-visible" : ""}`}
         type="button"
-        hidden={!drawerOpen}
+        hidden={!drawerMounted}
+        inert={!drawerOpen}
         aria-label="关闭导航"
         onClick={closeDrawer}
       />
@@ -554,9 +592,9 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
         aria-labelledby="reactMobileDrawerTitle"
         aria-hidden={!drawerOpen}
         inert={!drawerOpen}
-        hidden={!drawerOpen}
+        hidden={!drawerMounted}
       >
-        {drawerOpen && (
+        {drawerMounted && (
           <>
             <div className="mobile-drawer-head">
               <strong id="reactMobileDrawerTitle">分类导航</strong>
@@ -564,13 +602,22 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
                 ×
               </button>
             </div>
-            <form className="mobile-drawer-search" action={(process.env.NEXT_PUBLIC_BASE_PATH || "") + "/search"} method="get" role="search">
+            <SearchForm className="mobile-drawer-search" onSubmit={closeDrawer}>
               <label className="sr-only" htmlFor="reactMobileSearch">
                 站内搜索
               </label>
-              <input id="reactMobileSearch" type="search" name="wd" placeholder="搜索影片、演员或导演…" autoComplete="off" required />
+              <input
+                id="reactMobileSearch"
+                key={keyword}
+                defaultValue={keyword}
+                type="search"
+                name="wd"
+                placeholder="搜索影片、演员或导演…"
+                autoComplete="off"
+                required
+              />
               <button type="submit">搜索</button>
-            </form>
+            </SearchForm>
             <nav className="mobile-drawer-links" aria-label="移动端快捷导航">
               <Link to="/" aria-current={homeIsCurrent ? "page" : undefined} onClick={closeDrawer}>
                 首页

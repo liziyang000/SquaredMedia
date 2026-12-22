@@ -6,6 +6,7 @@ import { AccountPage, FavoritesPage, HistoryPage, LoginPage } from "../screens/A
 import { CatalogPage, CategoriesPage, RankingsPage, SearchPage } from "../screens/CatalogPages";
 import { ContentChallengePage, DownloadsPage, PlayerPage, PlotPage } from "../screens/ContentPages";
 import { VodDetailPage } from "../screens/VodDetailPage";
+import { consumeAlternatePlaybackResume } from "../sourceQualityPreference";
 import { HomePage } from "../screens/HomePage";
 import { FeedbackPage, ReportPage } from "../screens/InteractionPages";
 import { LocalHistoryPage } from "../screens/LocalHistoryPage";
@@ -1130,6 +1131,59 @@ describe("React migration routes", () => {
     fireEvent.change(await screen.findByLabelText("访问密码"), { target: { value: "secret" } });
     fireEvent.click(screen.getByRole("button", { name: "提交验证" }));
     await waitFor(() => expect(submittedBody).toEqual({ vodId: "1", scope: "detail", password: "secret" }));
+  });
+
+  it.each([
+    ["/watch/1/1/101", 48],
+    ["/watch/1/2/101", 0],
+    ["/trial/1/1/101", 0]
+  ] as const)("resumes only the matching anonymous episode from %s", async (url, position) => {
+    localStorage.setItem("pingfang_history", JSON.stringify([{ id: "1", name: "云端回声", url, positionSeconds: 48, durationSeconds: 120 }]));
+    renderRoutes("/watch/1/1/101");
+    const video = await waitFor(() => {
+      const element = document.querySelector("video");
+      expect(element).toBeInstanceOf(HTMLVideoElement);
+      return element as HTMLVideoElement;
+    });
+    Object.defineProperty(video, "duration", { configurable: true, value: 120 });
+    fireEvent.loadedMetadata(video);
+    expect(video.currentTime).toBe(position);
+  });
+
+  it("carries the current time only to the same episode on a manually selected source", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const response = await apiFetch(input);
+      if (requestAction(input) !== "playback") return response;
+      const payload = await response.json();
+      payload.data.playSources = [
+        ...payload.data.playSources,
+        {
+          id: 2,
+          name: "备用线路",
+          tip: "",
+          episodes: [
+            { id: 201, no: 1, sourceId: 2, name: "备用正片" },
+            { id: 202, no: 2, sourceId: 2, name: "其他集" }
+          ]
+        }
+      ];
+      return jsonResponse(payload);
+    });
+    renderRoutes("/watch/1/1/101");
+    const video = await waitFor(() => {
+      const element = document.querySelector("video");
+      expect(element).toBeInstanceOf(HTMLVideoElement);
+      return element as HTMLVideoElement;
+    });
+    video.currentTime = 57;
+    const select = (name: string) => {
+      document.addEventListener("click", (event) => event.preventDefault(), { once: true });
+      fireEvent.click(screen.getByRole("link", { name }));
+    };
+    select("其他集");
+    expect(consumeAlternatePlaybackResume(sessionStorage, "/watch/1/2/202")).toBe(0);
+    select("备用正片");
+    expect(consumeAlternatePlaybackResume(sessionStorage, "/watch/1/2/201")).toBe(57);
   });
 
   it("does not overwrite an existing account checkpoint when an authenticated player starts", async () => {

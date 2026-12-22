@@ -7,11 +7,14 @@ use think\Db;
 
 class ContentService
 {
-    const CONTENT_CACHE_VERSION = 'v11';
+    const CONTENT_CACHE_VERSION = 'v12';
+    const CONTENT_PAGE_CACHE_SCHEMA = 'v1';
+    const CONTENT_PAGE_LOCK_WAIT_SECONDS = 1.0;
+    const CONTENT_PAGE_STALE_SECONDS = 300;
     const DEFAULT_HOME_LIMIT = 120;
     const MAX_HOME_LIMIT = 300;
     const DEFAULT_CACHE_SECONDS = 300;
-    const DEFAULT_SUMMARY_CACHE_SECONDS = 1800;
+    const DEFAULT_SUMMARY_CACHE_SECONDS = 7200;
     const MAX_SUMMARY_CACHE_SECONDS = 86400;
     const TODAY_CACHE_SECONDS = 60;
     const DEFAULT_COMMENT_LIMIT = 100;
@@ -185,63 +188,238 @@ class ContentService
     public function contentPage(array $query)
     {
         $compact = !empty($query['compact']);
-        $includeCategoryTotals = !$compact || !empty($query['includeCategoryTotals']);
-        $includeFacets = !$compact || !empty($query['includeFacets']);
-        $typeList = $this->typeList();
-        $categories = $includeCategoryTotals
-            ? $this->categories($typeList)
-            : $this->catalogCategories($typeList, isset($query['scope']) ? $query['scope'] : '');
         $pageSize = max(1, min(100, intval(isset($query['pageSize']) ? $query['pageSize'] : 24)));
-        $requestedPage = max(1, intval(isset($query['page']) ? $query['page'] : 1));
-        $total = $includeCategoryTotals ? $this->categoryTotalForQuery($query, $categories) : null;
-        if ($total === null) {
-            $total = $this->queryTotal($query, $typeList);
+        $cacheSeconds = $this->configInteger('cache_seconds', self::DEFAULT_CACHE_SECONDS, 0, 300);
+        $accessSignature = $this->accessCacheKey();
+        $fallbackSignature = substr(hash('sha256', $this->fallbackImage()), 0, 12);
+        $cacheQuery = $query;
+        ksort($cacheQuery);
+        $querySignature = hash('sha256', serialize($cacheQuery));
+        $dateBucket = date('Ymd');
+        $cacheKey = 'pingfangapi_content_page_' . self::CONTENT_PAGE_CACHE_SCHEMA . '_'
+            . self::CONTENT_CACHE_VERSION . '_' . $dateBucket . '_'
+            . $accessSignature . '_' . $fallbackSignature . '_' . $querySignature;
+        $cacheEnabled = $cacheSeconds > 0 && function_exists('cache');
+        $readCachedPage = function ($key) use ($accessSignature, $fallbackSignature, $querySignature, $dateBucket, $compact, $pageSize) {
+            return $this->contentPageCacheData(
+                $this->contentPageCacheGet($key),
+                $accessSignature,
+                $fallbackSignature,
+                $querySignature,
+                $dateBucket,
+                $compact,
+                $pageSize
+            );
+        };
+        if ($cacheEnabled) {
+            $cached = $readCachedPage($cacheKey);
+            if ($cached !== null) {
+                return $cached;
+            }
         }
-        $totalPages = $total > 0 ? intval(ceil($total / $pageSize)) : 0;
-        $page = min($requestedPage, max(1, $totalPages));
-        $isSearch = array_key_exists('keyword', $query);
-        $rows = $this->pageRows(
-            $query,
-            $typeList,
-            isset($query['sort']) ? $query['sort'] : 'latest',
-            $page,
-            $pageSize,
-            0,
-            false,
-            $compact ? $this->contentCardFields($isSearch) : null
-        );
-        $videos = $compact
-            ? $this->mapContentCardRows($rows, $typeList, $isSearch)
-            : $this->mapRows($rows, $typeList, false);
-        $typeId = intval(isset($query['typeId']) ? $query['typeId'] : 0);
 
-        $content = [
-            'siteName' => $this->siteName(),
-            'categories' => $categories,
-            'categoryContext' => $this->categoryContext($typeId, $typeList),
-            'facets' => [
-                'areas' => $includeFacets ? $this->facetOptions('area', $query, $typeList) : [],
-                'years' => $includeFacets ? $this->facetOptions('year', $query, $typeList) : [],
-                'langs' => $includeFacets ? $this->facetOptions('lang', $query, $typeList) : [],
-                'classes' => $includeFacets ? $this->classOptions($query, $typeList) : [],
-            ],
-            'videos' => $videos,
-            'total' => $total,
-            'page' => $page,
-            'totalPages' => $totalPages,
-        ];
-        if (!$compact) {
-            $content = array_slice($content, 0, 1, true)
-                + [
-                    'todayUpdated' => $this->todayUpdated($videos),
-                    'contentYear' => $this->contentYear($videos),
-                    'hotSearch' => $this->hotSearch(),
-                ]
-                + array_slice($content, 1, 5, true)
-                + ['pageSize' => $pageSize]
-                + array_slice($content, 6, null, true);
+        $cacheLock = null;
+        $cacheLockHeld = false;
+        try {
+            if ($cacheEnabled) {
+                $cacheLockDir = rtrim(RUNTIME_PATH, '/\\') . DS . 'cache_locks';
+                $cacheLockDirReady = is_dir($cacheLockDir)
+                    || @mkdir($cacheLockDir, 0755, true)
+                    || is_dir($cacheLockDir);
+                if ($cacheLockDirReady && is_writable($cacheLockDir)) {
+                    $cacheLockPath = $cacheLockDir . DS . 'content-' . substr(md5($cacheKey), 0, 3) . '.lock';
+                    $cacheLock = @fopen($cacheLockPath, 'c');
+                }
+                $deadline = microtime(true) + self::CONTENT_PAGE_LOCK_WAIT_SECONDS;
+                do {
+                    if (is_resource($cacheLock) && @flock($cacheLock, LOCK_EX | LOCK_NB)) {
+                        $cacheLockHeld = true;
+                        break;
+                    }
+                    // Keep the same query, access signature, image policy and date checks on stale data.
+                    $cached = $readCachedPage($cacheKey);
+                    if ($cached === null) {
+                        $cached = $readCachedPage($cacheKey . '_stale');
+                    }
+                    if ($cached !== null) {
+                        return $cached;
+                    }
+                    if (!is_resource($cacheLock) || microtime(true) >= $deadline) {
+                        throw new ApiException(503, '内容正在更新，请稍后重试');
+                    }
+                    usleep(20000);
+                } while (true);
+            }
+            if ($cacheEnabled && $cacheLockHeld) {
+                $cached = $readCachedPage($cacheKey);
+                if ($cached !== null) {
+                    return $cached;
+                }
+            }
+
+            $includeCategoryTotals = !$compact || !empty($query['includeCategoryTotals']);
+            $includeFacets = !$compact || !empty($query['includeFacets']);
+            $typeList = $this->typeList();
+            $categories = $includeCategoryTotals
+                ? $this->categories($typeList)
+                : $this->catalogCategories($typeList, isset($query['scope']) ? $query['scope'] : '');
+            $requestedPage = max(1, intval(isset($query['page']) ? $query['page'] : 1));
+            $total = $includeCategoryTotals ? $this->categoryTotalForQuery($query, $categories) : null;
+            if ($total === null) {
+                $total = $this->queryTotal($query, $typeList);
+            }
+            $totalPages = $total > 0 ? intval(ceil($total / $pageSize)) : 0;
+            $page = min($requestedPage, max(1, $totalPages));
+            $isSearch = array_key_exists('keyword', $query);
+            $rows = $this->pageRows(
+                $query,
+                $typeList,
+                isset($query['sort']) ? $query['sort'] : 'latest',
+                $page,
+                $pageSize,
+                0,
+                false,
+                $compact ? $this->contentCardFields($isSearch) : null
+            );
+            $videos = $compact
+                ? $this->mapContentCardRows($rows, $typeList, $isSearch)
+                : $this->mapRows($rows, $typeList, false);
+            $typeId = intval(isset($query['typeId']) ? $query['typeId'] : 0);
+
+            $content = [
+                'siteName' => $this->siteName(),
+                'categories' => $categories,
+                'categoryContext' => $this->categoryContext($typeId, $typeList),
+                'facets' => [
+                    'areas' => $includeFacets ? $this->facetOptions('area', $query, $typeList) : [],
+                    'years' => $includeFacets ? $this->facetOptions('year', $query, $typeList) : [],
+                    'langs' => $includeFacets ? $this->facetOptions('lang', $query, $typeList) : [],
+                    'classes' => $includeFacets ? $this->classOptions($query, $typeList) : [],
+                ],
+                'videos' => $videos,
+                'total' => $total,
+                'page' => $page,
+                'totalPages' => $totalPages,
+            ];
+            if (!$compact) {
+                $content = array_slice($content, 0, 1, true)
+                    + [
+                        'todayUpdated' => $this->todayUpdated($videos),
+                        'contentYear' => $this->contentYear($videos),
+                        'hotSearch' => $this->hotSearch(),
+                    ]
+                    + array_slice($content, 1, 5, true)
+                    + ['pageSize' => $pageSize]
+                    + array_slice($content, 6, null, true);
+            }
+            $cacheEnvelope = [
+                'schema' => self::CONTENT_PAGE_CACHE_SCHEMA,
+                'access' => $accessSignature,
+                'fallback' => $fallbackSignature,
+                'query' => $querySignature,
+                'date' => $dateBucket,
+                'data' => $content,
+            ];
+            if ($cacheEnabled) {
+                $this->contentPageCacheSet($cacheKey, $cacheEnvelope, $cacheSeconds);
+            }
+            return $content;
+        } finally {
+            if ($cacheLockHeld) {
+                @flock($cacheLock, LOCK_UN);
+            }
+            if (is_resource($cacheLock)) {
+                @fclose($cacheLock);
+            }
         }
-        return $content;
+    }
+
+    private function contentPageCacheData($value, $accessSignature, $fallbackSignature, $querySignature, $dateBucket, $compact, $pageSize)
+    {
+        if (!is_array($value)
+            || !isset($value['schema'], $value['access'], $value['fallback'], $value['query'], $value['date'], $value['data'])
+            || $value['schema'] !== self::CONTENT_PAGE_CACHE_SCHEMA
+            || $value['access'] !== $accessSignature
+            || $value['fallback'] !== $fallbackSignature
+            || $value['query'] !== $querySignature
+            || $value['date'] !== $dateBucket
+            || !is_array($value['data'])) {
+            return null;
+        }
+
+        $data = $value['data'];
+        if (!isset($data['siteName'], $data['categories'], $data['categoryContext'], $data['facets'], $data['videos'], $data['total'], $data['page'], $data['totalPages'])
+            || !is_string($data['siteName'])
+            || !is_array($data['categories'])
+            || !is_array($data['categoryContext'])
+            || !is_array($data['facets'])
+            || !is_array($data['videos'])
+            || !array_is_list($data['categories'])
+            || !array_is_list($data['videos'])
+            || !array_key_exists('current', $data['categoryContext'])
+            || !array_key_exists('parent', $data['categoryContext'])
+            || ($data['categoryContext']['current'] !== null && !is_array($data['categoryContext']['current']))
+            || ($data['categoryContext']['parent'] !== null && !is_array($data['categoryContext']['parent']))
+            || !isset($data['categoryContext']['children'])
+            || !is_array($data['categoryContext']['children'])
+            || !array_is_list($data['categoryContext']['children'])) {
+            return null;
+        }
+        foreach (['areas', 'years', 'langs', 'classes'] as $facet) {
+            if (!isset($data['facets'][$facet])
+                || !is_array($data['facets'][$facet])
+                || !array_is_list($data['facets'][$facet])) {
+                return null;
+            }
+        }
+        foreach (['total', 'page', 'totalPages'] as $number) {
+            if (!is_int($data[$number]) || $data[$number] < 0) {
+                return null;
+            }
+        }
+        if ($data['page'] < 1) {
+            return null;
+        }
+        $expectedTotalPages = $data['total'] > 0 ? intval(ceil($data['total'] / $pageSize)) : 0;
+        if ($data['totalPages'] !== $expectedTotalPages
+            || $data['page'] > max(1, $data['totalPages'])) {
+            return null;
+        }
+        if (!$compact) {
+            if (!isset($data['todayUpdated'], $data['contentYear'], $data['hotSearch'], $data['pageSize'])
+                || !is_int($data['todayUpdated'])
+                || $data['todayUpdated'] < 0
+                || !is_string($data['contentYear'])
+                || !is_array($data['hotSearch'])
+                || !array_is_list($data['hotSearch'])
+                || !is_int($data['pageSize'])
+                || $data['pageSize'] !== intval($pageSize)) {
+                return null;
+            }
+        }
+        return $data;
+    }
+
+    private function contentPageCacheGet($cacheKey)
+    {
+        try {
+            return cache($cacheKey);
+        } catch (\Throwable $exception) {
+            error_log('[pingfangapi] unable to read content page cache');
+            return null;
+        }
+    }
+
+    private function contentPageCacheSet($cacheKey, array $value, $cacheSeconds)
+    {
+        try {
+            if (!cache($cacheKey, $value, $cacheSeconds)) {
+                error_log('[pingfangapi] unable to persist content page cache');
+            }
+            cache($cacheKey . '_stale', $value, $cacheSeconds + self::CONTENT_PAGE_STALE_SECONDS);
+        } catch (\Throwable $exception) {
+            error_log('[pingfangapi] unable to persist content page cache');
+        }
     }
 
     public function topics($topicId = 0)
@@ -257,6 +435,12 @@ class ContentService
         return $topicId
             ? ['siteName' => $this->siteName(), 'topic' => $topics[0]]
             : ['siteName' => $this->siteName(), 'topics' => $topics];
+    }
+
+    // Older MacCMS dispatchers call topic() for the detail route.
+    public function topic($topicId)
+    {
+        return $this->topics($topicId);
     }
 
     private function mapSeries($series, $typeList)
@@ -2089,12 +2273,23 @@ class ContentService
         if (!empty($configured)) {
             $builder = $builder->where($fields[$name], 'in', $configured);
         }
-        $rows = $builder
-            ->field($fields[$name] . ' as value,count(*) as total')
-            ->group($fields[$name])
-            ->order($name === 'year' ? $fields[$name] . ' desc' : 'total desc')
-            ->limit(200)
-            ->select();
+        if ($name === 'year' || !empty($configured)) {
+            // Years are ordered by year; configured dimensions retain their configured order below.
+            // Neither needs per-value counts, which otherwise force an aggregate over every match.
+            $rows = $builder->distinct(true)
+                ->field($fields[$name] . ' as value')
+                ->order($fields[$name] . ($name === 'year' ? ' desc' : ' asc'))
+                ->limit(200)
+                ->select();
+        } else {
+            // Unconfigured area/language options still use the original popularity ordering.
+            $rows = $builder
+                ->field($fields[$name] . ' as value,count(*) as total')
+                ->group($fields[$name])
+                ->order('total desc')
+                ->limit(200)
+                ->select();
+        }
         $available = [];
         foreach ($this->rows($rows) as $row) {
             // These dimensions use equality predicates, unlike comma-separated class tags.

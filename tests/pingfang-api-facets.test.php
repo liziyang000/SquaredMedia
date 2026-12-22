@@ -58,6 +58,12 @@ final class PingfangFacetQuery
         $this->forcedIndex = $index;
         return $this;
     }
+    public function distinct($distinct)
+    {
+        if (!$distinct) { throw new RuntimeException('Expected DISTINCT for configured facets.'); }
+        $this->group = 'distinct';
+        return $this;
+    }
     public function group($field) { $this->group = $field; return $this; }
     public function order($order) { $this->order = $order; return $this; }
     public function limit($limit) { $this->limit = $limit; return $this; }
@@ -92,6 +98,9 @@ final class PingfangFacetQuery
                 });
             }
             return array_slice($rows, $this->offset, $this->limit);
+        }
+        if ($this->group === 'distinct') {
+            $this->group = explode(' ', $this->fields)[0];
         }
         $counts = [];
         foreach ($rows as $row) {

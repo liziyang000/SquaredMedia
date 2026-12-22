@@ -513,6 +513,9 @@ function ShelfCard({ video }: { video: HomeCardVideo }) {
 function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] }) {
   const [params] = useSearchParams();
   const activeTab = params.get("latest");
+  // Provide native GET controls until the tab keyboard handlers are attached.
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => setInteractive(true), []);
   const shelf = useRef<HTMLElement>(null);
   const previous = useRef<{ height: number; index: number } | null>(null);
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -520,7 +523,7 @@ function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] 
 
   useLayoutEffect(() => {
     const element = shelf.current!;
-    const panel = element.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!;
+    const panel = element.querySelector<HTMLElement>(".home-shelf-rail:not([hidden])")!;
     const last = previous.current;
     const index = tabs.indexOf(currentTab);
     const height = element.offsetHeight;
@@ -562,13 +565,18 @@ function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] 
   };
 
   return (
-    <section ref={shelf} className="wrap home-shelf home-shelf-latest" aria-label="本年最新上线">
+    <section ref={shelf} id="latest" className="wrap home-shelf home-shelf-latest" aria-label="本年最新上线">
+      {!interactive && (
+        <form id="latest-switch" action="#latest" method="get" hidden>
+          {Array.from(params).map(([name, value], index) => (name === "latest" ? null : <input key={index} type="hidden" name={name} value={value} />))}
+        </form>
+      )}
       <div className="home-shelf-head">
         <span className="shelf-title">
           <small>NEW THIS YEAR</small>
           <h2>本年最新上线</h2>
         </span>
-        <nav className="home-shelf-tabs" role="tablist" aria-label="最新分类">
+        <div className="home-shelf-tabs" role={interactive ? "tablist" : "group"} aria-label="最新分类">
           {tabs.map((tab, currentIndex) => (
             <button
               className={tab.id === currentTab.id ? "is-active" : undefined}
@@ -579,12 +587,19 @@ function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] 
                 if (node) tabRefs.current.set(tab.id, node);
                 else tabRefs.current.delete(tab.id);
               }}
-              type="button"
-              role="tab"
-              aria-selected={tab.id === currentTab.id}
+              type={interactive ? "button" : "submit"}
+              form={interactive ? undefined : "latest-switch"}
+              name="latest"
+              value={tab.id}
+              role={interactive ? "tab" : undefined}
+              aria-selected={interactive ? tab.id === currentTab.id : undefined}
+              aria-current={!interactive && tab === currentTab ? "page" : undefined}
               aria-controls={`latest-panel-${tab.id}`}
-              tabIndex={tab.id === currentTab.id ? 0 : -1}
-              onClick={() => selectTab(currentIndex)}
+              tabIndex={!interactive || tab === currentTab ? 0 : -1}
+              onClick={(event) => {
+                event.preventDefault();
+                selectTab(currentIndex);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "ArrowRight") {
                   event.preventDefault();
@@ -604,7 +619,7 @@ function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] 
               {tab.label}
             </button>
           ))}
-        </nav>
+        </div>
         <Link className="home-shelf-more" to="/videos">
           全部影片
         </Link>
@@ -614,7 +629,7 @@ function LatestShelf({ tabs }: { tabs: ReturnType<typeof buildHomeView>["tabs"] 
           className={`home-shelf-rail${tab.videos.length === 0 ? " is-empty" : ""}`}
           id={`latest-panel-${tab.id}`}
           key={tab.id}
-          role="tabpanel"
+          role={interactive ? "tabpanel" : "region"}
           aria-labelledby={`latest-tab-${tab.id}`}
           hidden={tab.id !== currentTab.id}
         >

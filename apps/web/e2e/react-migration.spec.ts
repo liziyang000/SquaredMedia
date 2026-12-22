@@ -94,6 +94,10 @@ test("home, catalog, and detail content is visible before JavaScript", async ({ 
       await expect(page.locator(selector)).toBeVisible();
       await expect(page.locator(selector)).toHaveText(title);
     }
+    await page.goto("/?from=share");
+    await page.getByRole("group", { name: "最新分类" }).getByRole("button", { name: "电影" }).click();
+    await expect(page).toHaveURL(/from=share&latest=category-1#latest$/);
+    await expect(page.locator("#latest-panel-category-1")).toBeVisible();
     await page.setViewportSize({ width: 412, height: 823 });
     await page.goto("/videos");
     await expect(page.locator(".filter-mobile-toolbar")).toBeHidden();
@@ -627,7 +631,20 @@ test("touch highlights follow the contact and respect reduced motion", async ({ 
 
 test("legacy home tab links, keyboard navigation and browser history agree", async ({ page }) => {
   await blockExternalResources(page);
-  await page.goto("/?latest=category-1&from=share");
+  let resume!: () => void;
+  const scripts = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  try {
+    await page.goto("/?latest=category-1&from=share", { waitUntil: "commit" });
+    await expect(page.getByRole("group", { name: "最新分类" }).getByRole("button", { name: "电影" })).toHaveAttribute("aria-current", "page");
+  } finally {
+    resume();
+  }
   const tabs = page.getByRole("tablist", { name: "最新分类" });
   const movie = tabs.getByRole("tab", { name: "电影" });
   await expect(movie).toHaveAttribute("aria-selected", "true");

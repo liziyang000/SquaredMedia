@@ -10,6 +10,8 @@ class ContentService
     const CONTENT_CACHE_VERSION = 'v12';
     const CONTENT_PAGE_CACHE_SCHEMA = 'v1';
     const CONTENT_PAGE_LOCK_WAIT_SECONDS = 1.0;
+    const INDEXED_PAGE_LOCK_WAIT_SECONDS = 5.0;
+    const CATALOG_MAX_AGE_SECONDS = 1800;
     const CONTENT_PAGE_STALE_SECONDS = 300;
     const DEFAULT_HOME_LIMIT = 120;
     const MAX_HOME_LIMIT = 300;
@@ -28,6 +30,8 @@ class ContentService
     private $blockedTypeIdsLoaded = false;
     private $blockedTypeIdsValue = [];
     private $catalogIndexAvailable;
+    private $catalogDb;
+    private $catalogGeneration = '';
     private $searchIndexesAvailable;
     private $searchIds = [];
     private $fallbackImageValue;
@@ -187,6 +191,33 @@ class ContentService
 
     public function contentPage(array $query)
     {
+        $path = getenv('PFV_CATALOG_INDEX');
+        if (!$path || ($query['scope'] ?? '') !== 'library' || empty($query['compact'])
+            || array_key_exists('keyword', $query) || !empty($query['playableOnly'])
+            || !is_readable($path) || filemtime($path) < time() - self::CATALOG_MAX_AGE_SECONDS) {
+            return $this->loadContentPage($query);
+        }
+
+        // Pin one published generation for the whole request. Only totals, facets
+        // and ordered IDs use the projection. MacCMS still supplies the cards.
+        $indexed = clone $this;
+        try {
+            $indexed->catalogDb = Db::connect([
+                'type' => 'sqlite',
+                'database' => $path,
+                'params' => [\PDO::SQLITE_ATTR_OPEN_FLAGS => \PDO::SQLITE_OPEN_READONLY],
+            ]);
+            $indexed->catalogDb->query('SELECT vod_id FROM vod LIMIT 1');
+            $indexed->catalogGeneration = '|catalog:' . filemtime($path);
+        } catch (\Throwable $e) {
+            error_log('[pingfangapi] catalog index unavailable, using MacCMS');
+            return $this->loadContentPage($query);
+        }
+        return $indexed->loadContentPage($query);
+    }
+
+    private function loadContentPage(array $query)
+    {
         $compact = !empty($query['compact']);
         $pageSize = max(1, min(100, intval(isset($query['pageSize']) ? $query['pageSize'] : 24)));
         $cacheSeconds = $this->configInteger('cache_seconds', self::DEFAULT_CACHE_SECONDS, 0, 300);
@@ -230,7 +261,9 @@ class ContentService
                     $cacheLockPath = $cacheLockDir . DS . 'content-' . substr(md5($cacheKey), 0, 3) . '.lock';
                     $cacheLock = @fopen($cacheLockPath, 'c');
                 }
-                $deadline = microtime(true) + self::CONTENT_PAGE_LOCK_WAIT_SECONDS;
+                // A cold indexed page can take longer than one second. Coalesce
+                // simultaneous misses within the frontend's 10-second budget.
+                $deadline = microtime(true) + ($this->catalogDb ? self::INDEXED_PAGE_LOCK_WAIT_SECONDS : self::CONTENT_PAGE_LOCK_WAIT_SECONDS);
                 do {
                     if (is_resource($cacheLock) && @flock($cacheLock, LOCK_EX | LOCK_NB)) {
                         $cacheLockHeld = true;
@@ -998,9 +1031,10 @@ class ContentService
         ];
     }
 
-    private function baseVodQuery(array $query, array $typeList)
+    private function baseVodQuery(array $query, array $typeList, $live = false)
     {
-        $builder = Db::name('Vod')->where([
+        $builder = !$live && $this->catalogDb ? $this->catalogDb->table('vod') : Db::name('Vod');
+        $builder = $builder->where([
             'vod_status' => 1,
             'vod_recycle_time' => 0,
         ]);
@@ -1013,7 +1047,8 @@ class ContentService
         $typeIds = $this->typeIdsForQuery($query, $typeList);
         if (!empty($typeIds)) {
             $builder = $builder->where('type_id', 'in', $typeIds);
-        } elseif ($typeId > 0) {
+        } elseif ($typeId > 0 || in_array($query['scope'] ?? '', ['library', 'yearly'], true)) {
+            // No permitted categories in a fixed scope must never widen it to the whole catalog.
             $builder = $builder->where('vod_id', 0);
         }
 
@@ -1110,7 +1145,7 @@ class ContentService
     private function summaryVodQuery(array $query, array $typeList)
     {
         $builder = $this->baseVodQuery($query, $typeList);
-        if (array_key_exists('keyword', $query)
+        if ($this->catalogDb || array_key_exists('keyword', $query)
             || trim((string) (isset($query['letter']) ? $query['letter'] : '')) !== ''
             || !empty($query['playableOnly'])
             || (intval(isset($query['typeId']) ? $query['typeId'] : 0) > 0 && empty($this->typeIdsForQuery($query, $typeList)))) {
@@ -1198,7 +1233,10 @@ class ContentService
         }
 
         $selectedFields = is_string($fields) && $fields !== '' ? $fields : $this->videoFields($withPlayback);
-        $rows = $this->rows(Db::name('Vod')->where('vod_id', 'in', $ids)->field($selectedFields)->select());
+        // The snapshot can lag an edit or takedown. Recheck visibility, category
+        // permissions and filters against the live rows, bounded by page size.
+        $cards = $this->catalogDb ? $this->baseVodQuery($query, $typeList, true)->force('PRIMARY') : Db::name('Vod');
+        $rows = $this->rows($cards->where('vod_id', 'in', $ids)->field($selectedFields)->select());
         $byId = [];
         foreach ($rows as $row) {
             $byId[intval(isset($row['vod_id']) ? $row['vod_id'] : 0)] = $row;
@@ -2581,7 +2619,7 @@ class ContentService
         $groupType = isset($GLOBALS['user']['group']['group_type']) ? (string) $GLOBALS['user']['group']['group_type'] : '';
         $filter = isset($GLOBALS['config']['app']['popedom_filter']) ? (string) $GLOBALS['config']['app']['popedom_filter'] : '0';
         $blockedTypeIds = implode(',', $this->blockedTypeIds());
-        return substr(hash('sha256', $groupId . '|' . $groupType . '|' . $filter . '|' . $blockedTypeIds), 0, 16);
+        return substr(hash('sha256', $groupId . '|' . $groupType . '|' . $filter . '|' . $blockedTypeIds . $this->catalogGeneration), 0, 16);
     }
 
     private function rows($value)

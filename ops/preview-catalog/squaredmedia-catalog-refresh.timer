@@ -1,0 +1,9 @@
+[Unit]
+Description=Periodically refresh the SquaredMedia test catalog
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

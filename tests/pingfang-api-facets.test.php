@@ -8,6 +8,17 @@ require_once dirname(__DIR__) . '/addons/pingfangapi/service/ContentService.php'
 
 final class PingfangFacetDatabase
 {
+    public static function connect(array $config)
+    {
+        return new class('sqlite:' . $config['database'], null, null, $config['params']) extends PDO {
+            public function table(string $name): PingfangFacetQuery
+            {
+                if ($name !== 'vod') { throw new RuntimeException('Unexpected index table'); }
+                return new PingfangFacetQuery($this->query('SELECT * FROM vod')->fetchAll(PDO::FETCH_ASSOC));
+            }
+        };
+    }
+
     public static function name($table)
     {
         if ($table !== 'Vod') {
@@ -37,6 +48,7 @@ final class PingfangFacetQuery
     private string $order = '';
     private int $limit = PHP_INT_MAX;
     private int $offset = 0;
+    public function __construct(private ?array $indexedRows = null) {}
 
     public function where($field, $operator = null, $value = null)
     {
@@ -54,7 +66,9 @@ final class PingfangFacetQuery
     public function getTable() { return $GLOBALS['pingfangFacetTable'] ?? 'mac_vod'; }
     public function force($index)
     {
-        if ($index !== 'idx_pfapi_catalog') { throw new RuntimeException('Catalog queries must not force the non-covering index ' . $index . '.'); }
+        if (!in_array($index, ['idx_pfapi_catalog', 'PRIMARY'], true) || $this->indexedRows !== null) {
+            throw new RuntimeException('Unexpected forced index ' . $index);
+        }
         $this->forcedIndex = $index;
         return $this;
     }
@@ -73,7 +87,7 @@ final class PingfangFacetQuery
     public function select()
     {
         $GLOBALS['pingfangFacetReads']++;
-        $rows = array_values(array_filter($GLOBALS['pingfangFacetRows'], function (array $row): bool {
+        $rows = array_values(array_filter($this->indexedRows ?? $GLOBALS['pingfangFacetRows'], function (array $row): bool {
             foreach ($this->where as [$field, $operator, $value]) {
                 $actual = $row[$field] ?? null;
                 if ($operator === 'in' && !in_array($actual, $value)) { return false; }
@@ -290,5 +304,71 @@ $builder = $invoke('summaryVodQuery', ['scope' => 'library'], $types);
 $assertSame('', $builder->forcedIndex, 'Unsafe table identifiers must disable optional index discovery.');
 $assertSame(0, $GLOBALS['pingfangFacetIndexReads'], 'Index discovery must never interpolate an unsafe table identifier.');
 unset($GLOBALS['pingfangFacetTable']);
+
+// Run the real atomic publisher on a small database and hydrate from a
+// separate live fixture to simulate a takedown between refreshes.
+require_once dirname(__DIR__) . '/scripts/data/refresh-pingfang-catalog.php';
+function model($name) {
+    return new class {
+        public function getCache($key) { return $GLOBALS['types']; }
+    };
+}
+$dir = sys_get_temp_dir() . '/pfv-catalog-' . bin2hex(random_bytes(6));
+mkdir($dir, 0700);
+define('RUNTIME_PATH', $dir);
+define('DS', DIRECTORY_SEPARATOR);
+$path = $dir . '/catalog.sqlite';
+$source = new PDO('sqlite::memory:');
+$source->exec('CREATE TABLE mac_vod (
+    vod_id INTEGER PRIMARY KEY, type_id, vod_status, vod_recycle_time, vod_letter, vod_area,
+    vod_year, vod_lang, vod_class, vod_time, vod_hits, vod_score
+)');
+$insert = $source->prepare('INSERT INTO mac_vod VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+foreach ($GLOBALS['pingfangFacetRows'] as &$item) {
+    $item['vod_letter'] = $item['vod_id'] === 2 ? 'A' : 'Y';
+    $item['vod_name'] = 'Live ' . $item['vod_id'];
+    $insert->execute(array_map(static fn($key) => $item[$key] ?? 0,
+        ['vod_id','type_id','vod_status','vod_recycle_time','vod_letter','vod_area','vod_year','vod_lang','vod_class','vod_time','vod_hits','vod_score']));
+}
+unset($item);
+try {
+    $assertSame(5, refreshPingfangCatalog($source, 'mac_vod', $path), 'Disabled and recycled rows must stay outside the index.');
+    $original = hash_file('sha256', $path);
+    $source->exec('DELETE FROM mac_vod');
+    try {
+        refreshPingfangCatalog($source, 'mac_vod', $path);
+        throw new LogicException('An empty refresh must fail.');
+    } catch (RuntimeException $e) {
+        $assertSame($original, hash_file('sha256', $path), 'A failed refresh must preserve the last good generation.');
+    }
+    putenv('PFV_CATALOG_INDEX=' . $path);
+    $GLOBALS['pingfangFacetCache'] = $GLOBALS['pingfangFacetQueries'] = [];
+    $query = ['scope' => 'library', 'compact' => true, 'includeFacets' => true, 'pageSize' => 1, 'letter' => 'Y'];
+    $first = $service->contentPage($query);
+    $assertSame(2, $first['total'], 'The index must enforce library scope and blocked types.');
+    $assertSame(['3'], array_column($first['videos'], 'id'), 'Y order must respect descending ID ties.');
+    $assertSame('Live 3', $first['videos'][0]['title'], 'The live card must supply display fields.');
+    $assertSame('PRIMARY', $GLOBALS['pingfangFacetQueries'][0]->forcedIndex, 'Only hydrate the selected live IDs.');
+    $assertSame(1, count($GLOBALS['pingfangFacetQueries']), 'All other reads should hit the local catalog.');
+    $assertSame($first, $service->contentPage(array_reverse($query, true)), 'The page cache must normalize key order.');
+    $assertSame(1, count($GLOBALS['pingfangFacetQueries']), 'A cache hit must avoid reloading cards.');
+    $assertSame(['1'], array_column($service->contentPage($query + ['page' => 2])['videos'], 'id'), 'Page two must stay separate.');
+    $GLOBALS['pingfangFacetRows'][2]['vod_status'] = 0;
+    $assertSame([], $service->contentPage($query + ['sort' => 'hot'])['videos'], 'Recheck a takedown before returning a newly selected page.');
+    $GLOBALS['pingfangFacetBlocked'] = '42,420,47';
+    $restricted = new ContentService(static function () { return ['code' => 1]; });
+    $assertSame([], $restricted->contentPage($query)['videos'], 'A different permission scope must not reuse visible cards.');
+    $GLOBALS['pingfangFacetBlocked'] = '47';
+    touch($path, time() - 3600);
+    clearstatcache();
+    $live = new ContentService(static function () { return ['code' => 1]; });
+    $assertSame(1, $live->contentPage($query)['total'], 'An expired index must fall back to the live catalog.');
+} finally {
+    putenv('PFV_CATALOG_INDEX');
+    foreach (glob($dir . '/cache_locks/*.lock') as $file) { unlink($file); }
+    if (is_dir($dir . '/cache_locks')) { rmdir($dir . '/cache_locks'); }
+    foreach (glob($dir . '/*') as $file) { unlink($file); }
+    rmdir($dir);
+}
 
 echo "Pingfangapi available facet tests passed.\n";

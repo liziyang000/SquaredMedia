@@ -1,0 +1,23 @@
+[Unit]
+Description=SquaredMedia test catalog PHP pool
+After=network.target
+ConditionPathExists=/www/wwwroot/squaredMediaOnline/catalog-react/index/catalog.sqlite
+
+[Service]
+Type=simple
+WorkingDirectory=/www/wwwroot/squaredMedia
+RuntimeDirectory=squaredmedia-catalog
+ExecStart=/www/server/php/82/sbin/php-fpm -F -y /www/wwwroot/squaredMediaOnline/catalog-react/pool.conf
+BindReadOnlyPaths=/www/wwwroot/squaredMediaOnline/catalog-react/ContentService.php:/www/wwwroot/squaredMedia/addons/pingfangapi/service/ContentService.php
+# Keep the same file-backed PHP sessions as the normal test pool. Only the
+# index directory is mounted inside the pool's filesystem namespace.
+BindReadOnlyPaths=/www/wwwroot/squaredMediaOnline/catalog-react/index:/tmp/pfv-catalog
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+MemoryMax=192M
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

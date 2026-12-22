@@ -1,0 +1,19 @@
+[Unit]
+Description=Refresh the private SquaredMedia test catalog index
+After=network.target
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/squaredMediaOnline/catalog-react
+ExecStart=/www/server/php/82/bin/php refresh.php /www/wwwroot/squaredMedia /www/wwwroot/squaredMediaOnline/catalog-react/index/catalog.sqlite
+Nice=15
+IOSchedulingClass=idle
+ProtectSystem=strict
+ReadWritePaths=/www/wwwroot/squaredMediaOnline/catalog-react/index
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true
+MemoryMax=160M
+TimeoutStartSec=300

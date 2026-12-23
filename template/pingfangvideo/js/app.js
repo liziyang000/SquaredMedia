@@ -1612,7 +1612,16 @@
       label = label.normalize("NFKC");
     } catch (error) {}
 
-    return label.replace(/\s+/g, " ").toLowerCase();
+    label = label.replace(/\s+/g, " ").toLowerCase();
+    if (label === "备用正片") return "正片";
+    var number = label.match(/^(?:第\s*(\d+)\s*集|(?:ep(?:isode)?\.?\s*)?(\d+))$/);
+    return number ? "ep" + Number(number[1] || number[2]) : label;
+  }
+
+  function playbackEpisodesNamed(source, label) {
+    return Array.from(source.querySelectorAll(".episode-grid a")).filter(function (link) {
+      return normalizeEpisodeLabel(link.textContent) === label;
+    });
   }
 
   function positiveIntegerString(value) {
@@ -1639,7 +1648,9 @@
 
     var record;
     try {
-      record = JSON.parse(window.sessionStorage.getItem(key) || "null");
+      var stored = window.sessionStorage.getItem(key);
+      if (stored === null) return null;
+      record = JSON.parse(stored);
     } catch (error) {
       record = null;
     }
@@ -1788,9 +1799,7 @@
     return Number((left && left.latency_ms) || Number.MAX_SAFE_INTEGER) - Number((right && right.latency_ms) || Number.MAX_SAFE_INTEGER);
   }
 
-  function comparePlaybackQoe(vodId, nid, leftSid, rightSid) {
-    var left = readPlaybackQoe(vodId, nid, leftSid);
-    var right = readPlaybackQoe(vodId, nid, rightSid);
+  function comparePlaybackQoe(left, right) {
     if (!left && !right) return 0;
 
     var leftPlayable = left && (left.status === "playing" || left.status === "buffering" || Number(left.firstFrameMs) > 0) ? 1 : 0;
@@ -1827,17 +1836,25 @@
     return 0;
   }
 
+  function sortPlaybackSources(sources, vodId, nid, compareFallback) {
+    if (sources.length < 2 || !vodId || !nid) return sources.sort(compareFallback);
+    var records = new Map();
+    sources.forEach(function (source) {
+      var sid = Number(source.sid);
+      if (!records.has(sid)) records.set(sid, readPlaybackQoe(vodId, nid, sid));
+    });
+    return sources.sort(function (left, right) {
+      return comparePlaybackQoe(records.get(Number(left.sid)), records.get(Number(right.sid))) || compareFallback(left, right);
+    });
+  }
+
   function rankPlaybackSourcesByQoe(vodId, nid, sourceList) {
     var sources = Array.isArray(sourceList)
       ? sourceList.filter(function (source) {
           return source && source.available && positiveIntegerString(source.sid);
         })
       : [];
-    sources.sort(function (left, right) {
-      var qoeDifference = comparePlaybackQoe(vodId, nid, left.sid, right.sid);
-      return qoeDifference || serverSourceQualityDifference(left, right);
-    });
-    return sources;
+    return sortPlaybackSources(sources, vodId, nid, serverSourceQualityDifference);
   }
 
   function readSourceQualityPreference(vodId, nid) {
@@ -1913,52 +1930,47 @@
     var boxes = Array.prototype.slice.call(document.querySelectorAll("#episodeList .episode-box"));
     var currentIndex = boxes.indexOf(currentBox);
     if (!currentBox || !episodeLabel || currentIndex === -1 || boxes.length < 2) return [];
+    if (playbackEpisodesNamed(currentBox, episodeLabel).length !== 1) return [];
 
+    var context = playbackQualityContext();
+    var preference = context ? readSourceQualityPreference(context.vodId, context.nid) : null;
+    var ranks = new Map();
+    if (preference) {
+      preference.rankedSids.forEach(function (sid, index) {
+        ranks.set(String(sid), index);
+      });
+    }
     var links = [];
     for (var offset = 1; offset < boxes.length; offset += 1) {
       var box = boxes[(currentIndex + offset) % boxes.length];
-      var matches = Array.prototype.slice.call(box.querySelectorAll(".episode-grid a")).filter(function (link) {
-        var candidateNid = positiveIntegerString(link.getAttribute("data-source-quality-nid"));
-        return episodeNid && candidateNid ? candidateNid === episodeNid : normalizeEpisodeLabel(link.textContent) === episodeLabel;
-      });
+      var matches = playbackEpisodesNamed(box, episodeLabel);
       if (matches.length !== 1) continue;
-
+      var candidateNid = positiveIntegerString(matches[0].getAttribute("data-source-quality-nid"));
       var target = normalizePlaybackUrl(matches[0].href);
       try {
         if (!target || new URL(target).origin !== window.location.origin || target === currentPlaybackUrl()) continue;
       } catch (error) {
         continue;
       }
+      var sid = positiveIntegerString(box.getAttribute("data-source-quality-sid"));
+      // A probe at the old index may describe a trailer on this source.
+      if (!sid || !candidateNid) continue;
+      var sameIndex = candidateNid === episodeNid;
+      var rank = sameIndex ? ranks.get(sid) : undefined;
+      if (healthyOnly && sameIndex && preference && rank === undefined) continue;
+      var observation = context && readPlaybackQoe(context.vodId, candidateNid, sid);
+      if (healthyOnly && observation && observation.status === "failed") continue;
       links.push({
-        link: matches[0],
-        sid: positiveIntegerString(box.getAttribute("data-source-quality-sid")),
-        order: links.length
+        target: target,
+        sid: sid,
+        nid: candidateNid,
+        episodeLabel: episodeLabel,
+        observation: observation,
+        rank: rank === undefined ? Number.MAX_SAFE_INTEGER : rank
       });
     }
-
-    var context = playbackQualityContext();
-    var preference = context ? readSourceQualityPreference(context.vodId, context.nid) : null;
-    var rank = {};
-    if (preference) {
-      preference.rankedSids.forEach(function (sid, index) {
-        rank[String(sid)] = index;
-      });
-      if (healthyOnly) {
-        links = links.filter(function (item) {
-          return Object.prototype.hasOwnProperty.call(rank, item.sid);
-        });
-      }
-    }
-    links.sort(function (left, right) {
-      var qoeDifference = context ? comparePlaybackQoe(context.vodId, context.nid, left.sid, right.sid) : 0;
-      if (qoeDifference) return qoeDifference;
-      var leftRank = Object.prototype.hasOwnProperty.call(rank, left.sid) ? rank[left.sid] : Number.MAX_SAFE_INTEGER;
-      var rightRank = Object.prototype.hasOwnProperty.call(rank, right.sid) ? rank[right.sid] : Number.MAX_SAFE_INTEGER;
-      return leftRank === rightRank ? left.order - right.order : leftRank - rightRank;
-    });
-
-    return links.map(function (item) {
-      return item.link;
+    return links.sort(function (left, right) {
+      return comparePlaybackQoe(left.observation, right.observation) || left.rank - right.rank;
     });
   }
 
@@ -2030,15 +2042,13 @@
 
   function markPlaybackLineSwitch(candidate, mode) {
     var context = playbackQualityContext();
-    var sourceBox = candidate && candidate.closest ? candidate.closest(".episode-box") : null;
-    var targetSid = positiveIntegerString(sourceBox && sourceBox.getAttribute("data-source-quality-sid"));
-    if (!context || !targetSid || targetSid === context.sid) return;
+    if (!context || candidate.sid === context.sid) return;
 
-    var record = readPlaybackQoe(context.vodId, context.nid, targetSid) || {
+    var record = candidate.observation || {
       version: 1,
       vodId: context.vodId,
-      nid: context.nid,
-      sid: targetSid,
+      nid: candidate.nid,
+      sid: candidate.sid,
       switchAttempts: 0,
       switchSuccesses: 0
     };
@@ -2052,8 +2062,8 @@
         JSON.stringify({
           version: 1,
           vodId: context.vodId,
-          nid: context.nid,
-          targetSid: targetSid,
+          nid: candidate.nid,
+          targetSid: candidate.sid,
           mode: mode === "automatic" ? "automatic" : "manual",
           expiresAt: Date.now() + playbackQoeMaxAge
         })
@@ -2062,17 +2072,14 @@
   }
 
   function navigateToPlaybackLine(candidate, currentTime, mode) {
-    var target = normalizePlaybackUrl(candidate.href);
-    if (!target) return false;
-
     var time = Number(currentTime);
     var previous = readAlternatePlaybackResume();
     if (previous && previous.target === currentPlaybackUrl() && previous.time > time) {
       time = previous.time;
     }
-    storeAlternatePlaybackResume(target, time);
+    storeAlternatePlaybackResume(candidate.target, time);
     markPlaybackLineSwitch(candidate, mode);
-    window.location.href = target;
+    window.location.href = candidate.target;
     return true;
   }
 
@@ -2081,7 +2088,7 @@
     return candidate ? navigateToPlaybackLine(candidate, currentTime, "manual") : false;
   }
 
-  function readAutomaticLineSwitchState(context) {
+  function readAutomaticLineSwitchState(context, episodeLabel) {
     var record;
     try {
       record = JSON.parse(window.sessionStorage.getItem(automaticLineSwitchKey) || "null");
@@ -2092,14 +2099,14 @@
       !record ||
       record.version !== 1 ||
       record.vodId !== context.vodId ||
-      record.nid !== context.nid ||
+      record.episodeLabel !== episodeLabel ||
       Number(record.expiresAt) <= Date.now() ||
       !Array.isArray(record.visitedSids)
     ) {
       return {
         version: 1,
         vodId: context.vodId,
-        nid: context.nid,
+        episodeLabel: episodeLabel,
         visitedSids: [],
         expiresAt: Date.now() + automaticLineSwitchMaxAge
       };
@@ -2112,18 +2119,14 @@
     var candidates = alternatePlaybackLinks(true);
     if (!context || !candidates.length) return false;
 
-    var state = readAutomaticLineSwitchState(context);
-    if (state.visitedSids.indexOf(context.sid) === -1) state.visitedSids.push(context.sid);
-    var candidate = candidates.find(function (link) {
-      var box = link.closest(".episode-box");
-      var sid = positiveIntegerString(box && box.getAttribute("data-source-quality-sid"));
-      return sid && state.visitedSids.indexOf(sid) === -1;
+    var state = readAutomaticLineSwitchState(context, candidates[0].episodeLabel);
+    var visited = new Set(state.visitedSids).add(context.sid);
+    var candidate = candidates.find(function (item) {
+      return !visited.has(item.sid);
     });
     if (!candidate) return false;
 
-    var candidateBox = candidate.closest(".episode-box");
-    var candidateSid = positiveIntegerString(candidateBox && candidateBox.getAttribute("data-source-quality-sid"));
-    state.visitedSids.push(candidateSid);
+    state.visitedSids = Array.from(visited.add(candidate.sid));
     state.expiresAt = Date.now() + automaticLineSwitchMaxAge;
     try {
       window.sessionStorage.setItem(automaticLineSwitchKey, JSON.stringify(state));

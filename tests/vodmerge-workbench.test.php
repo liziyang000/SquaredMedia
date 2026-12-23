@@ -108,6 +108,10 @@ for ($i = 400; $i < 440; $i++) {
 }
 $w->importIssues();
 workbenchCheck(count($w->cases()['items']) === 30 && $w->cases()['has_more'], 'Whole-queue search has bounded server pagination');
+$lastPage = $w->cases('', 'pending', '', 2);
+workbenchCheck($lastPage['page'] === 2 && !$lastPage['has_more'] && count($lastPage['items']) === 12, 'A valid last page retains its remaining pairs');
+workbenchCheck($w->cases('', 'pending', '', 3) === $lastPage, 'Returning to a vanished queue page should show the last available page');
+workbenchCheck($w->cases('无此影片', 'pending', '', 2) === ['items' => [], 'total' => 0, 'page' => 1, 'has_more' => false], 'An empty search returns to the first page');
 workbenchCheck($w->cases('跨页别名')['total'] === 1 && $w->cases('400')['items'][0]['right_id'] == 400, 'Search finds an alias and exact ID outside the currently loaded page');
 workbenchCheck($w->cases('%')['total'] === 0 && $w->cases("' OR 1=1 --")['total'] === 0, 'Wildcard and SQL-like search text is literal and parameterized');
 $db->exec('DELETE FROM mac_vod WHERE vod_id=400');

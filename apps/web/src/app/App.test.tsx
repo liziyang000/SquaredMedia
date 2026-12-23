@@ -1162,7 +1162,8 @@ describe("React migration routes", () => {
           name: "备用线路",
           tip: "",
           episodes: [
-            { id: 201, no: 1, sourceId: 2, name: "备用正片" },
+            { id: 203, no: 1, sourceId: 2, name: "预告片" },
+            { id: 201, no: 3, sourceId: 2, name: "备用正片" },
             { id: 202, no: 2, sourceId: 2, name: "其他集" }
           ]
         }
@@ -1182,6 +1183,8 @@ describe("React migration routes", () => {
     };
     select("其他集");
     expect(consumeAlternatePlaybackResume(sessionStorage, "/watch/1/2/202")).toBe(0);
+    select("预告片");
+    expect(consumeAlternatePlaybackResume(sessionStorage, "/watch/1/2/203")).toBe(0);
     select("备用正片");
     expect(consumeAlternatePlaybackResume(sessionStorage, "/watch/1/2/201")).toBe(57);
   });

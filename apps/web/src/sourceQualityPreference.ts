@@ -1,6 +1,7 @@
 import type { ContentEpisode } from "./api/content";
 import type { SourceQualityData } from "./api/sourceQuality";
-import { comparePlaybackQoe, markPlaybackLineSwitch } from "./playbackQoe";
+import { comparePlaybackQoe, markPlaybackLineSwitch, readPlaybackQoe } from "./playbackQoe";
+import type { PlaybackQoeRecord } from "./playbackQoe";
 
 const preferencePrefix = "pingfang_source_quality_preference_v1_";
 const preferenceMaxAgeMs = 60_000;
@@ -118,10 +119,14 @@ export function storeSourceQualityPreference(
 ): SourceQualityPreference | null {
   const key = preferenceKey(vodId, episodeNo);
   if (!key) return null;
-  const sources = quality.sources
-    .filter((source) => source.available && positiveIntegerString(source.sid))
-    .sort((left, right) => {
-      const qoeDifference = comparePlaybackQoe(storage, vodId, episodeNo, left.sid, right.sid, now);
+  const sources = quality.sources.filter((source) => source.available && positiveIntegerString(source.sid));
+  if (sources.length > 1) {
+    const records = new Map<number, PlaybackQoeRecord | null>();
+    for (const { sid } of sources) {
+      if (!records.has(sid)) records.set(sid, readPlaybackQoe(storage, { vodId, episodeNo, sourceId: sid }, now));
+    }
+    sources.sort((left, right) => {
+      const qoeDifference = comparePlaybackQoe(records.get(left.sid) ?? null, records.get(right.sid) ?? null);
       if (qoeDifference) return qoeDifference;
       const leftRank = left.quality_rank ?? Number.MAX_SAFE_INTEGER;
       const rightRank = right.quality_rank ?? Number.MAX_SAFE_INTEGER;
@@ -129,6 +134,7 @@ export function storeSourceQualityPreference(
       if ((left.speed_kbps ?? 0) !== (right.speed_kbps ?? 0)) return (right.speed_kbps ?? 0) - (left.speed_kbps ?? 0);
       return (left.latency_ms ?? Number.MAX_SAFE_INTEGER) - (right.latency_ms ?? Number.MAX_SAFE_INTEGER);
     });
+  }
   const rankedSourceIds = sources.map((source) => String(source.sid));
   if (rankedSourceIds.length === 0) {
     remove(storage, key);
@@ -149,13 +155,15 @@ export function storeSourceQualityPreference(
 }
 
 function normalizeEpisodeName(value: string) {
-  return value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("zh-CN");
+  const label = value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  if (label === "备用正片") return "正片";
+  const number = label.match(/^(?:第\s*(\d+)\s*集|(?:ep(?:isode)?\.?\s*)?(\d+))$/);
+  return number ? "ep" + Number(number[1] || number[2]) : label;
 }
 
 export function matchingEpisode(group: PlaybackEpisodeGroup, activeEpisode: ContentEpisode) {
-  const byNumber = group.episodes.filter((episode) => episode.no === activeEpisode.no);
-  if (byNumber.length === 1) return byNumber[0];
   const activeName = normalizeEpisodeName(activeEpisode.name);
+  if (!activeName) return undefined;
   const byName = group.episodes.filter((episode) => normalizeEpisodeName(episode.name) === activeName);
   return byName.length === 1 ? byName[0] : undefined;
 }
@@ -163,31 +171,31 @@ export function matchingEpisode(group: PlaybackEpisodeGroup, activeEpisode: Cont
 type AutomaticSwitchState = {
   version: 1;
   vodId: string;
-  episodeNo: number;
+  episodeLabel: string;
   visitedSourceIds: string[];
   expiresAt: number;
 };
 
-function readAutomaticSwitchState(storage: Storage, vodId: string, episodeNo: number, now: number): AutomaticSwitchState {
+function readAutomaticSwitchState(storage: Storage, vodId: string, episodeLabel: string, now: number): AutomaticSwitchState {
   const value = readJson(storage, automaticSwitchKey);
   if (
     typeof value === "object" &&
     value !== null &&
     (value as { version?: unknown }).version === 1 &&
     (value as { vodId?: unknown }).vodId === vodId &&
-    Number((value as { episodeNo?: unknown }).episodeNo) === episodeNo &&
+    (value as { episodeLabel?: unknown }).episodeLabel === episodeLabel &&
     Number((value as { expiresAt?: unknown }).expiresAt) > now &&
     Array.isArray((value as { visitedSourceIds?: unknown }).visitedSourceIds)
   ) {
     return {
       version: 1,
       vodId,
-      episodeNo,
+      episodeLabel,
       visitedSourceIds: (value as AutomaticSwitchState).visitedSourceIds.map(positiveIntegerString).filter(Boolean),
       expiresAt: Number((value as AutomaticSwitchState).expiresAt)
     };
   }
-  return { version: 1, vodId, episodeNo, visitedSourceIds: [], expiresAt: now + automaticSwitchMaxAgeMs };
+  return { version: 1, vodId, episodeLabel, visitedSourceIds: [], expiresAt: now + automaticSwitchMaxAgeMs };
 }
 
 export function selectAutomaticFallback({
@@ -207,41 +215,34 @@ export function selectAutomaticFallback({
 }): ContentEpisode | null {
   if (groups.length < 2) return null;
   const currentIndex = groups.findIndex((group) => group.sourceId === activeSourceId);
-  if (currentIndex < 0) return null;
-  const candidates = groups
-    .slice(currentIndex + 1)
-    .concat(groups.slice(0, currentIndex))
-    .map((group, order) => ({ group, episode: matchingEpisode(group, activeEpisode), order }))
-    .filter((candidate): candidate is { group: PlaybackEpisodeGroup; episode: ContentEpisode; order: number } => Boolean(candidate.episode));
+  const current = groups[currentIndex];
+  if (!current || !matchingEpisode(current, activeEpisode)) return null;
+  const state = readAutomaticSwitchState(storage, vodId, normalizeEpisodeName(activeEpisode.name), now);
+  const visited = new Set(state.visitedSourceIds).add(activeSourceId);
   const preference = readSourceQualityPreference(storage, vodId, activeEpisode.no, now);
-  if (preference) {
-    const rank = new Map(preference.rankedSourceIds.map((sourceId, index) => [sourceId, index]));
-    candidates.splice(
-      0,
-      candidates.length,
-      ...candidates
-        .filter((candidate) => rank.has(candidate.group.sourceId))
-        .sort(
-          (left, right) =>
-            comparePlaybackQoe(storage, vodId, activeEpisode.no, left.group.sourceId, right.group.sourceId, now) ||
-            (rank.get(left.group.sourceId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.group.sourceId) ?? Number.MAX_SAFE_INTEGER) ||
-            left.order - right.order
-        )
-    );
-  } else {
-    candidates.sort(
-      (left, right) => comparePlaybackQoe(storage, vodId, activeEpisode.no, left.group.sourceId, right.group.sourceId, now) || left.order - right.order
-    );
+  const ranks = preference && new Map(preference.rankedSourceIds.map((id, index) => [id, index]));
+  const candidates = [];
+  for (const group of groups.slice(currentIndex + 1).concat(groups.slice(0, currentIndex))) {
+    if (visited.has(group.sourceId)) continue;
+    const episode = matchingEpisode(group, activeEpisode);
+    if (!episode) continue;
+    // A probe at the old index may describe a trailer on this source.
+    const sameIndex = episode.no === activeEpisode.no;
+    const rank = sameIndex ? ranks?.get(group.sourceId) : undefined;
+    if (sameIndex && ranks && rank === undefined) continue;
+    const target = { vodId, episodeNo: episode.no, sourceId: group.sourceId };
+    const record = readPlaybackQoe(storage, target, now);
+    if (record?.status === "failed") continue;
+    candidates.push({ episode, target, record, rank: rank ?? Number.MAX_SAFE_INTEGER });
   }
 
-  const state = readAutomaticSwitchState(storage, vodId, activeEpisode.no, now);
-  if (!state.visitedSourceIds.includes(activeSourceId)) state.visitedSourceIds.push(activeSourceId);
-  const candidate = candidates.find(({ group }) => !state.visitedSourceIds.includes(group.sourceId));
+  candidates.sort((left, right) => comparePlaybackQoe(left.record, right.record) || left.rank - right.rank);
+  const candidate = candidates[0];
   if (!candidate) return null;
-  state.visitedSourceIds.push(candidate.group.sourceId);
+  state.visitedSourceIds = [...visited, candidate.target.sourceId];
   state.expiresAt = now + automaticSwitchMaxAgeMs;
   write(storage, automaticSwitchKey, state);
-  markPlaybackLineSwitch(storage, { vodId, episodeNo: activeEpisode.no, sourceId: candidate.group.sourceId }, now);
+  markPlaybackLineSwitch(storage, candidate.target, now, candidate.record);
   return candidate.episode;
 }
 

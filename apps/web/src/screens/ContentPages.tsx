@@ -235,7 +235,13 @@ function AuthorizedPlayer({
       activeEpisodeId={activeEpisode.id}
       trial={isTrial}
       onSelect={(group, episode) => {
-        if (isTrial || group.sourceId === activeGroup.sourceId || matchingEpisode(group, activeEpisode) !== episode) return;
+        if (
+          isTrial ||
+          group.sourceId === activeGroup.sourceId ||
+          !matchingEpisode(activeGroup, activeEpisode) ||
+          matchingEpisode(group, activeEpisode) !== episode
+        )
+          return;
         const position = playerShell.current?.querySelector("video")?.currentTime ?? 0;
         storeAlternatePlaybackResume(window.sessionStorage, watchHref(video.id, episode), position);
       }}

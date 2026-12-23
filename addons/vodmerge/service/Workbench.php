@@ -192,7 +192,7 @@ class Workbench
                 throw new \InvalidArgumentException('名称匹配超过 5000 对，请输入更完整的片名、别名或影片 ID。');
             }
             if (!$matches) {
-                return ['items' => [], 'total' => 0, 'page' => $page, 'has_more' => false];
+                return ['items' => [], 'total' => 0, 'page' => 1, 'has_more' => false];
             }
             $filter = ' WHERE c.issue_id IN (' . implode(',', array_fill(0, count($matches), '?')) . ')';
             $sourceValues = $matches;
@@ -205,6 +205,7 @@ class Workbench
         $reviewedFrom = ' FROM (' . $this->viewSql($filter . $and . $reviewed) . ') v' . $where;
         $total = (int) $this->query('SELECT COUNT(*)' . $plainFrom, $values)->fetchColumn()
             + (int) $this->query('SELECT COUNT(*)' . $reviewedFrom, $values)->fetchColumn();
+        $page = min($page, max(1, (int) ceil($total / 30)));
         $limit = $page * 30;
         $order = " ORDER BY CASE WHEN queue='attention' THEN 1 ELSE 0 END DESC,priority DESC,issue_id DESC";
         $plainPage = 'SELECT *' . $plainFrom . ' ORDER BY priority DESC,issue_id DESC LIMIT ' . $limit;

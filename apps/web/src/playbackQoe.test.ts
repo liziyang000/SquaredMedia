@@ -43,12 +43,17 @@ describe("playback QoE", () => {
   });
 
   it("ranks a playable low-buffer source ahead of failed or rebuffering sources", () => {
-    reportPlaybackQoe(window.sessionStorage, { vodId: 7, episodeNo: 1, sourceId: 1 }, payload({ status: "failed", firstFrameMs: 0 }), 1000);
-    reportPlaybackQoe(window.sessionStorage, { vodId: 7, episodeNo: 1, sourceId: 2 }, payload({ bufferingMs: 10_000, playedMs: 10_000 }), 1000);
-    reportPlaybackQoe(window.sessionStorage, { vodId: 7, episodeNo: 1, sourceId: 3 }, payload({ bufferingMs: 1000, playedMs: 20_000 }), 1000);
+    const failed = reportPlaybackQoe(window.sessionStorage, { vodId: 7, episodeNo: 1, sourceId: 1 }, payload({ status: "failed", firstFrameMs: 0 }), 1000);
+    const buffering = reportPlaybackQoe(
+      window.sessionStorage,
+      { vodId: 7, episodeNo: 1, sourceId: 2 },
+      payload({ bufferingMs: 10_000, playedMs: 10_000 }),
+      1000
+    );
+    const playing = reportPlaybackQoe(window.sessionStorage, { vodId: 7, episodeNo: 1, sourceId: 3 }, payload({ bufferingMs: 1000, playedMs: 20_000 }), 1000);
 
-    expect(comparePlaybackQoe(window.sessionStorage, 7, 1, 3, 1, 2000)).toBeLessThan(0);
-    expect(comparePlaybackQoe(window.sessionStorage, 7, 1, 3, 2, 2000)).toBeLessThan(0);
+    expect(comparePlaybackQoe(playing, failed)).toBeLessThan(0);
+    expect(comparePlaybackQoe(playing, buffering)).toBeLessThan(0);
   });
 
   it("records a successful automatic line switch after the target starts playing", () => {

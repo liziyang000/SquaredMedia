@@ -375,6 +375,7 @@
     var ticket=++seq; save(); show("list"); el("wb-table").hidden=true; el("wb-list-state").hidden=false; el("wb-list-state").textContent="正在搜索全部候选影片…"; el("wb-count").textContent="";
     request(url(urls.read,Object.assign({view:"list"},state))).then(function(data){
       if(ticket!==seq)return; el("wb-rows").textContent="";
+      if(state.page!==data.page){state.page=data.page;save();}
       data.items.forEach(function(item){
         var tr=node("tr"), film=node("td"), concern=node("td"), status=node("td"), action=node("td");
         film.appendChild(node("strong",(item.left_name||"记录不存在")+" / "+(item.right_name||"记录不存在")));

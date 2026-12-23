@@ -55,7 +55,8 @@ function playbackQoeKey(context: PlaybackQoeContext) {
 
 function readJson(storage: Storage, key: string) {
   try {
-    return JSON.parse(storage.getItem(key) || "null") as unknown;
+    const stored = storage.getItem(key);
+    return stored === null ? undefined : (JSON.parse(stored) as unknown);
   } catch {
     return null;
   }
@@ -100,6 +101,7 @@ export function readPlaybackQoe(storage: Storage, context: PlaybackQoeContext, n
   const normalized = normalizeContext(context);
   if (!key || !normalized) return null;
   const value = readJson(storage, key);
+  if (value === undefined) return null;
   if (
     typeof value !== "object" ||
     value === null ||
@@ -171,10 +173,9 @@ export function reportPlaybackQoe(storage: Storage, context: PlaybackQoeContext,
   return record;
 }
 
-export function markPlaybackLineSwitch(storage: Storage, target: PlaybackQoeContext, now = Date.now()) {
+export function markPlaybackLineSwitch(storage: Storage, target: PlaybackQoeContext, now = Date.now(), previous = readPlaybackQoe(storage, target, now)) {
   const normalized = normalizeContext(target);
   if (!normalized) return;
-  const previous = readPlaybackQoe(storage, target, now);
   const record: PlaybackQoeRecord = previous ?? {
     version: 1,
     ...normalized,
@@ -207,16 +208,7 @@ export function markPlaybackLineSwitch(storage: Storage, target: PlaybackQoeCont
   });
 }
 
-export function comparePlaybackQoe(
-  storage: Storage,
-  vodId: string | number,
-  episodeNo: string | number,
-  leftSourceId: string | number,
-  rightSourceId: string | number,
-  now = Date.now()
-) {
-  const left = readPlaybackQoe(storage, { vodId, episodeNo, sourceId: leftSourceId }, now);
-  const right = readPlaybackQoe(storage, { vodId, episodeNo, sourceId: rightSourceId }, now);
+export function comparePlaybackQoe(left: PlaybackQoeRecord | null, right: PlaybackQoeRecord | null) {
   if (!left && !right) return 0;
 
   const leftPlayable = left && (left.status === "playing" || left.status === "buffering" || left.firstFrameMs > 0) ? 1 : 0;

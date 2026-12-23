@@ -1104,7 +1104,10 @@ assert.match(detail, /data-source-quality-panel/);
 assert.match(detail, /data-source-quality-endpoint="\{:url\('pingfangdevice\/sourceQuality'\)\}"/);
 assert.match(detail, /data-source-quality-vod-id="\{\$obj\.vod_id\}"/);
 assert.match(detail, /data-source-quality-episode/);
-assert.match(detail, /<option value="\{\$vo2\.nid\}">\{\$vo2\.name\}<\/option>/);
+assert.match(detail, /array_filter\(array_column\([^\n]*'vod_play_list'[^\n]*'urls', 'sid'\)\)/);
+assert.match(detail, /mac_url_vod_play\(\$obj,\['sid'=>\$first_sid,'nid'=>\$first_episode\.nid\]\)/);
+assert.match(detail, /\{maccms:foreach name="first_episodes" id="vo2"\}\s*<option value="\{\$vo2\.nid\}">\{\$vo2\.name\|htmlspecialchars\}<\/option>/);
+assert.match(detail, /\{else\/\}\s*<p role="status">暂无可播放的内容<\/p>\s*\{\/notempty\}/);
 assert.match(detail, /data-source-quality-sid="\{\$vo\.sid\}"/);
 assert.match(detail, /data-source-quality-primary/);
 assert.match(detail, /data-source-quality-nid="\{\$vo2\.nid\}"/);
@@ -1121,6 +1124,9 @@ const searchImagePage = readThemeFile("html/vod/search.html");
 assert.equal((searchImagePage.match(/sizes="96px"/g) || []).length, 2);
 
 const play = readThemeFile("html/vod/play.html");
+for (const page of [detail, play]) {
+  assert.match(page, /\{notempty name="vo\.urls"\}\s*<div class="episode-box" data-source-quality-sid=/);
+}
 assertRuntimeSeo(play, ["$obj.vod_name", "$obj.vod_tag|default=''", "$obj.vod_blurb|default=''"]);
 assert.match(play, /\{\$player_data\}/);
 assert.match(play, /\{\$player_js\}/);

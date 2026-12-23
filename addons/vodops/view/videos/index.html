@@ -307,8 +307,8 @@
   }
 
   function renderPager(library) {
-    var previous = root.querySelector('[data-library-page="' + (Number(library.page) - 1) + '"]') || root.querySelectorAll("[data-library-page]")[0];
-    var next = root.querySelectorAll("[data-library-page]")[1];
+    var links = root.querySelectorAll("[data-library-page]");
+    var previous = links[0], next = links[1];
     previous.dataset.libraryPage = String(Math.max(1, Number(library.page) - 1));
     previous.href = library.prev_url || "javascript:;";
     previous.hidden = !library.has_prev;

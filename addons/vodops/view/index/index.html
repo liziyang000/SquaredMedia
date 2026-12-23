@@ -22,9 +22,14 @@
     .douban-workspace .operation-status[data-state="error"] { border-color: #efb2ab; background: var(--danger-soft); }
     .douban-workspace .operation-status[data-state="error"] .operation-dot { background: var(--danger); }
     @keyframes douban-status-pulse { 50% { transform: scale(.72); box-shadow: 0 0 0 8px rgba(47,125,86,.14); } }
-    .douban-workspace .sync-result { scroll-margin-top: 88px; margin-bottom: 14px; padding: 18px; border: 1px solid #9bc8ad; border-radius: 14px; background: #f8fcf9; box-shadow: 0 12px 32px rgba(24, 53, 37, .08); }
-    .douban-workspace .sync-result[hidden] { display: none; }
+    .douban-workspace .sync-result { box-sizing: border-box; width: min(800px, calc(100% - 24px)); max-height: calc(100% - 24px); margin: auto; padding: 18px; border: 1px solid #9bc8ad; border-radius: 14px; background: #f8fcf9; color: var(--ink); }
+    .douban-workspace #doubanShowSyncResult[hidden] { display: none; }
+    .douban-workspace .sync-result[open] { display: flex; flex-direction: column; }
+    .douban-workspace .sync-result::backdrop { background: rgba(18,33,25,.45); }
+    .douban-workspace .sync-result .sync-changes { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-inline: 0; padding: 0; border: 0; }
+    .douban-workspace .sync-result .sync-result-heading, .douban-workspace .manual-sync-actions { flex-shrink: 0; }
     .douban-workspace .sync-result-heading { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; }
+    .douban-workspace .sync-result-heading > div { min-width: 0; overflow-wrap: anywhere; }
     .douban-workspace .sync-result-kicker { color: var(--douban); font-size: 12px; font-weight: 700; letter-spacing: .08em; }
     .douban-workspace .sync-result h2 { margin: 2px 0 0; font-size: 19px; }
     .douban-workspace .sync-result-heading p { margin: 4px 0 0; color: var(--muted); }
@@ -159,6 +164,11 @@
     @media (max-width: 900px) { .douban-workspace .search-form { grid-template-columns: 1fr 1fr; } .douban-workspace .search-submit { width: 100%; } .douban-workspace .favorite-list { grid-template-columns: 1fr; } .douban-workspace .audit-filter { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 640px) { .douban-workspace .search-form { grid-template-columns: 1fr; } .douban-workspace .search-more { grid-column: auto; } .douban-workspace .operation-status { top: 6px; } .douban-workspace .operation-copy span { white-space: normal; } .douban-workspace .sync-result-heading { display: grid; } .douban-workspace .sync-result-heading button { width: 100%; } .douban-workspace .sync-change { grid-template-columns: 1fr; } .douban-workspace .sync-value-after { padding: 8px 0 0; border-top: 2px solid #b9ddc8; border-left: 0; } .douban-workspace .results-heading { display: block; } .douban-workspace .results-heading span { display: block; margin-top: 4px; } .douban-workspace table.user-records { display: block; overflow-x: auto; white-space: nowrap; } .douban-workspace .row-tools-body { min-width: 220px; white-space: normal; } }
     @media (prefers-reduced-motion: reduce) { .douban-workspace .operation-status[data-state="running"] .operation-dot { animation: none; } }
+    @media (max-width: 640px) {
+      .douban-workspace .sync-result .sync-result-heading { display: flex; gap: 8px; }
+      .douban-workspace .sync-result-heading button { width: auto; flex-shrink: 0; }
+      .douban-workspace .manual-sync-actions { flex-wrap: wrap; }
+    }
   </style>
 <section class="douban-workspace" aria-labelledby="doubanWorkspaceTitle">
   <header class="workbench-header">
@@ -171,27 +181,29 @@
     <span class="operation-dot" aria-hidden="true"></span>
     <div class="operation-copy">
       <strong data-feedback-title>准备就绪</strong>
-      <span data-feedback-detail>搜索本地视频后，点击一行即可开始匹配。</span>
+      <span data-feedback-detail>找到影片后，可在该行搜索豆瓣 ID 或同步资料。</span>
     </div>
-    <span class="operation-time" data-feedback-time></span>
+    <div>
+      <span class="operation-time" data-feedback-time></span>
+      <button class="ghost-btn" type="button" id="doubanShowSyncResult" aria-haspopup="dialog" hidden>查看同步明细</button>
+    </div>
   </div>
 
-  <section id="doubanSyncResult" class="sync-result" hidden aria-labelledby="doubanSyncResultTitle" aria-live="polite">
+  <dialog id="doubanSyncResult" class="sync-result" aria-labelledby="doubanSyncResultTitle">
     <div class="sync-result-heading">
       <div>
-        <span class="sync-result-kicker">本次同步数据</span>
-        <h2 id="doubanSyncResultTitle" data-sync-title>同步结果</h2>
+        <span class="sync-result-kicker" data-sync-state role="status"></span>
+        <h2 id="doubanSyncResultTitle" data-sync-title tabindex="-1">同步结果</h2>
         <p data-sync-summary></p>
       </div>
-      <span class="sync-result-kicker" data-sync-state>当前行已实时更新</span>
+      <button class="ghost-btn" type="button" data-sync-close>关闭</button>
     </div>
-    <div class="sync-changes" data-sync-changes></div>
+    <fieldset class="sync-changes" data-sync-changes aria-label="字段对照"></fieldset>
     <div class="manual-sync-actions" data-manual-sync-actions hidden>
-      <span>字段默认均未选择，只有勾选项会写入。</span>
-      <button class="ghost-btn" type="button" data-douban-action="cancel-manual-sync">取消</button>
+      <span data-manual-sync-count aria-live="polite">已选 0 项</span>
       <button class="primary-btn" type="button" data-douban-action="apply-manual-sync" disabled>确认更新所选字段</button>
     </div>
-  </section>
+  </dialog>
 
   <section class="search-panel" aria-labelledby="quick-search-title">
     <div class="section-heading">
@@ -239,7 +251,7 @@
 
   <section class="results-section" aria-labelledby="results-title">
     <div class="results-heading">
-      <h2 id="results-title"><span class="step-mark">02</span>选择并匹配</h2>
+      <h2 id="results-title" tabindex="-1"><span class="step-mark">02</span>选择并匹配</h2>
       <span>找到 <b data-douban-result-total>{:intval($pagination['total'] ?? 0)}</b> 条，本页最多显示 {:intval($pagination['limit'] ?? 20)} 条</span>
     </div>
     {if condition="empty($videos)"}
@@ -581,7 +593,12 @@
     var syncResultSummary = syncResult.querySelector("[data-sync-summary]");
     var syncChanges = syncResult.querySelector("[data-sync-changes]");
     var syncState = syncResult.querySelector("[data-sync-state]");
+    var syncClose = syncResult.querySelector("[data-sync-close]");
+    var showSyncResult = document.getElementById("doubanShowSyncResult");
+    var lastSyncResult = null;
+    var syncReturnTarget = null;
     var manualSyncActions = syncResult.querySelector("[data-manual-sync-actions]");
+    var manualSyncCount = syncResult.querySelector("[data-manual-sync-count]");
     var manualSyncApply = syncResult.querySelector('[data-douban-action="apply-manual-sync"]');
     var manualSyncState = null;
     var feedbackTimer = null;
@@ -620,6 +637,7 @@
       feedbackTitle.textContent = title;
       feedbackDetail.textContent = detail || "";
       if (state !== "running") feedbackTime.textContent = "";
+      if (syncResult.open && state === "error") syncState.textContent = title + " " + (detail || "");
     }
 
     function setRowFeedback(button, state, message) {
@@ -639,6 +657,12 @@
     function beginRequest(button, title, detail) {
       requestActive = true;
       activeButton = button || null;
+      showSyncResult.disabled = true;
+      if (button === manualSyncApply) {
+        syncChanges.disabled = true;
+        syncClose.disabled = true;
+        syncState.textContent = "正在更新所选字段…";
+      }
       if (activeButton) {
         activeButton.setAttribute("data-original-label", activeButton.textContent);
         activeButton.disabled = true;
@@ -651,6 +675,11 @@
 
     function endRequest() {
       requestActive = false;
+      showSyncResult.disabled = false;
+      if (activeButton === manualSyncApply) {
+        syncChanges.disabled = false;
+        syncClose.disabled = false;
+      }
       if (feedbackTimer) window.clearInterval(feedbackTimer);
       feedbackTimer = null;
       if (activeButton) {
@@ -920,15 +949,45 @@
       renderCollectionState(result);
     }
 
+    function openSyncDialog(trigger) {
+      syncReturnTarget = trigger;
+      syncResult.showModal();
+      syncChanges.scrollTop = 0;
+      syncResultTitle.focus({ preventScroll: true });
+    }
+
+    showSyncResult.addEventListener("click", function () {
+      renderSyncResult(lastSyncResult);
+      openSyncDialog(showSyncResult);
+    });
+    syncClose.addEventListener("click", function () { syncResult.close(); });
+    syncResult.addEventListener("cancel", function (event) {
+      if (syncClose.disabled) event.preventDefault();
+    });
+    syncResult.addEventListener("close", function () {
+      manualSyncState = null;
+      var target = syncReturnTarget.isConnected && !syncReturnTarget.disabled ? syncReturnTarget : document.getElementById("results-title");
+      target.focus();
+    });
+
+    function finishSync(result) {
+      lastSyncResult = result;
+      renderWorkspaceResult(result);
+      showSyncResult.hidden = false;
+      if (syncResult.open) {
+        renderSyncResult(result);
+        syncChanges.scrollTop = 0;
+        syncResultTitle.focus({ preventScroll: true });
+      }
+    }
+
     function renderSyncResult(result) {
       var data = result && result.data ? result.data : {};
       var videoState = data.video_state || {};
       manualSyncState = null;
       manualSyncActions.hidden = true;
       manualSyncApply.disabled = true;
-      syncState.textContent = "当前行已实时更新";
-      renderVideoState(videoState);
-      renderCollectionState(result);
+      syncState.textContent = "同步结果";
       var changes = Array.isArray(data.changes) ? data.changes : [];
       var warnings = Array.isArray(data.warnings) ? data.warnings : [];
       var titleParts = [];
@@ -942,7 +1001,7 @@
         ? "已更新 " + changes.length + " 个字段" + (doubanId ? "，豆瓣 ID " + doubanId : "")
         : "资料内容与本地一致，没有字段发生变化" + (doubanId ? "；豆瓣 ID " + doubanId : ""))
         + (warnings.length ? "；另有 " + warnings.length + " 个字段因不兼容而保留本地值。" : "。")
-        + " 当前列表已实时更新，无需刷新页面。";
+        + (data.state_warning ? " " + data.state_warning : "");
       syncChanges.textContent = "";
       if (changes.length === 0) {
         var empty = document.createElement("p");
@@ -966,7 +1025,6 @@
         });
       }
       renderSyncWarnings(warnings);
-      syncResult.hidden = false;
     }
 
     function renderManualSyncPreview(result) {
@@ -1007,9 +1065,8 @@
       });
       renderSyncWarnings(warnings);
       manualSyncActions.hidden = changes.length === 0;
+      manualSyncCount.textContent = "已选 0 项";
       manualSyncApply.disabled = true;
-      syncResult.hidden = false;
-      syncResult.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function post(url, data, button, options) {
@@ -1276,7 +1333,9 @@
 
     document.addEventListener("change", function (event) {
       if (!event.target.matches("[data-manual-sync-field]")) return;
-      manualSyncApply.disabled = !syncChanges.querySelector("[data-manual-sync-field]:checked");
+      var count = syncChanges.querySelectorAll("[data-manual-sync-field]:checked").length;
+      manualSyncCount.textContent = "已选 " + count + " 项";
+      manualSyncApply.disabled = count === 0;
     });
 
     document.addEventListener("submit", function (event) {
@@ -1304,20 +1363,17 @@
       var url = "";
       var pending = "正在处理";
       var updatesVideoRow = false;
-      if (action === "cancel-manual-sync") {
-        manualSyncState = null;
-        manualSyncActions.hidden = true;
-        syncResult.hidden = true;
-        syncChanges.textContent = "";
-        return;
-      } else if (action === "manual-sync") {
+      if (action === "manual-sync") {
         formData.append("vod_id", button.getAttribute("data-vod-id"));
         post("{:url('douban/previewManualSync')}", formData, button, {
           pending: "正在读取最新豆瓣资料并生成字段预览",
           pendingDetail: "此步骤只读取数据，不会修改本地视频。",
           reload: false,
           detail: "预览已生成，字段默认均未选择。",
-          onSuccess: renderManualSyncPreview
+          onSuccess: function (result) {
+            renderManualSyncPreview(result);
+            openSyncDialog(button);
+          }
         });
         return;
       } else if (action === "apply-manual-sync") {
@@ -1342,7 +1398,7 @@
           reload: false,
           detail: "只有勾选字段已更新，未选择字段保持不变。",
           onSuccess: function (result) {
-            renderSyncResult(result);
+            finishSync(result);
             var rowButton = document.querySelector('[data-douban-vod-id="' + manualVodId + '"] [data-manual-sync-button]');
             setRowFeedback(rowButton, "success", result.msg || "所选字段已更新");
           }
@@ -1405,14 +1461,14 @@
           pending: "正在为视频 #" + button.getAttribute("data-vod-id") + " 搜索豆瓣候选，歧义时将使用 AI 复核",
           state: function (result) { return result.data && result.data.skipped ? "warning" : "success"; },
           detail: function (result) {
-            if (result.data && Array.isArray(result.data.changes)) return "豆瓣资料与当前行已更新；字段明细保留在页面上方。";
+            if (result.data && Array.isArray(result.data.changes)) return "可在「查看同步明细」中核对字段变化。";
             if (result.data && result.data.skipped) return "匹配结果与候选已实时更新，请直接查看当前行。";
             return "豆瓣资料与当前行已实时更新。";
           },
           reload: false,
           onSuccess: function (result) {
             if (result.data && Array.isArray(result.data.changes)) {
-              renderSyncResult(result);
+              finishSync(result);
             } else {
               renderWorkspaceResult(result);
             }
@@ -1426,8 +1482,8 @@
         post(url, formData, button, {
           pending: pending,
           reload: false,
-          detail: "豆瓣资料与当前行已更新；字段明细保留在页面上方。",
-          onSuccess: renderSyncResult
+          detail: "可在「查看同步明细」中核对字段变化。",
+          onSuccess: finishSync
         });
         return;
       } else if (action === "rollback-pic") {

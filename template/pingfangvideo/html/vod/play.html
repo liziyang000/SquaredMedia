@@ -38,6 +38,7 @@
     <button type="button" data-episode-drawer-close aria-label="关闭选集">×</button>
   </div>
   {maccms:foreach name="obj.vod_play_list" id="vo"}
+  {notempty name="vo.urls"}
   <div class="episode-box" data-source-quality-sid="{$vo.sid}">
     <div class="section-head compact">
       <h2>{$vo.from}</h2>
@@ -49,6 +50,7 @@
       {/maccms:foreach}
     </div>
   </div>
+  {/notempty}
   {/maccms:foreach}
 </section>
 <span style="display:none" class="mac_ulog_set" alt="设置视频播放记录" data-type="4" data-mid="{$maccms.mid}" data-id="{$obj.vod_id}" data-sid="{$param.sid}" data-nid="{$param.nid}"></span>

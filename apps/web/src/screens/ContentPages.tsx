@@ -12,7 +12,7 @@ import { useAccount } from "../app/AccountContext";
 import { EmptyState, PageHeader, PageStatus, useMobileLayout } from "../components/PagePrimitives";
 import { readLocalHistory, upsertLocalHistory } from "../localHistory";
 import { matchingEpisode, consumeAlternatePlaybackResume, selectAutomaticFallback, storeAlternatePlaybackResume } from "../sourceQualityPreference";
-import { EpisodeSections, MissingContentPage, useDocumentTitle, watchHref } from "./ContentSections";
+import { EpisodeSections, MissingContentPage, groupPlaySources, useDocumentTitle, watchHref } from "./ContentSections";
 import type { EpisodeGroup } from "./ContentSections";
 
 const MacCmsPlayer = dynamic(() => import("../components/MacCmsPlayer").then((module) => module.MacCmsPlayer));
@@ -463,12 +463,7 @@ export function PlayerPage({ trial = false, api = contentApi }: ContentPageProps
   if (playback.vodId !== normalizedVodId || playback.sourceId !== normalizedSourceId || playback.episodeId !== normalizedEpisodeId) {
     return <PageStatus title="播放信息不匹配" description="MacCMS 返回了其他内容的播放信息，已停止加载媒体。" error />;
   }
-  const groups = playback.playSources.map((source) => ({
-    sourceId: source.id,
-    name: source.name,
-    tip: source.tip,
-    episodes: [...source.episodes].sort((left, right) => left.no - right.no)
-  }));
+  const groups = groupPlaySources(playback.playSources);
   const activeGroup = groups.find((group) => group.sourceId === normalizedSourceId);
   const activeIndex = activeGroup?.episodes.findIndex((episode) => episode.id === normalizedEpisodeId) ?? -1;
   const activeEpisode = activeIndex >= 0 ? activeGroup?.episodes[activeIndex] : undefined;

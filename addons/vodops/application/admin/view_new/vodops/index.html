@@ -33,14 +33,16 @@
   .vodops-link { color: #2563eb; text-decoration: none; }
   .vodops-pager { justify-content: flex-end; margin-top: 12px; }
   .vodops-error { margin-top: 8px; color: #b42318; }
-  .vodops-quality-feedback { min-height: 22px; margin-top: 10px; color: #667085; font-size: 13px; }
+  .vodops-quality-feedback, .vodops-issue-meta { color: #667085; font-size: 12px; overflow-wrap: anywhere; }
+  .vodops-quality-feedback:not(:empty), .vodops-issue-meta { margin-top: 4px; }
   .vodops-quality-feedback[data-state="success"] { color: #027a48; }
   .vodops-quality-feedback[data-state="warning"] { color: #b54708; }
   .vodops-status { display: inline-block; padding: 3px 8px; border-radius: 999px; background: #f2f4f7; color: #475467; white-space: nowrap; }
   .vodops-status.is-fixed { background: #ecfdf3; color: #027a48; }
   .vodops-repair-layer { position: fixed; inset: 0; z-index: 9999; display: none; justify-content: flex-end; background: rgba(15, 23, 42, .42); }
   .vodops-repair-layer.is-open { display: flex; }
-  .vodops-repair-drawer { width: min(520px, 100%); height: 100%; overflow-y: auto; padding: 22px; background: #fff; box-shadow: -12px 0 28px rgba(15, 23, 42, .16); }
+  .vodops-repair-drawer { box-sizing: border-box; width: min(520px, 100%); height: 100%; overflow-y: auto; padding: 22px; background: #fff; box-shadow: -12px 0 28px rgba(15, 23, 42, .16); }
+  .vodops-repair-drawer input, .vodops-repair-drawer select { box-sizing: border-box; }
   .vodops-repair-block { margin-top: 16px; }
   .vodops-repair-label { display: block; margin-bottom: 6px; font-weight: 600; }
   .vodops-repair-current, .vodops-repair-diff { margin: 0; padding: 10px; border-radius: 6px; background: #f8fafc; white-space: pre-wrap; word-break: break-word; }
@@ -199,18 +201,17 @@
   <section class="vodops-panel">
     <form class="vodops-filters" method="get" action="{:url('vodops/quality')}">
       <input type="hidden" name="run_id" value="{$scan.run_id}">
-      <select class="vodops-select" name="issue_type">
+      <select class="vodops-select" name="issue_type" aria-label="异常类型">
         <option value="">全部异常</option>
         {foreach name="issue_types" item="label" key="key"}
         <option value="{$key}" {if condition="$issue_type eq $key"}selected{/if}>{$label}</option>
         {/foreach}
       </select>
-      <input class="vodops-input" type="search" name="q" value="{$q|htmlspecialchars}" maxlength="80" placeholder="视频名称或完整视频 ID">
+      <input class="vodops-input" type="search" name="q" value="{$q|htmlspecialchars}" maxlength="80" aria-label="视频名称或完整视频 ID" placeholder="视频名称或完整视频 ID">
       <button class="vodops-button" type="submit">筛选</button>
       <a class="vodops-button" href="{:url('vodops/quality')}?run_id={$scan.run_id}">重置</a>
       <span class="vodops-muted">当前命中 {:intval($pagination['total'] ?? 0)} 条</span>
     </form>
-    <div class="vodops-quality-feedback" data-vodops-quality-feedback data-state="idle" role="status" aria-live="polite"></div>
 
     {if condition="empty($issues)"}
     <p class="vodops-muted" style="margin:16px 0 0">当前筛选条件下没有异常记录。</p>
@@ -219,44 +220,41 @@
       <table class="vodops-table">
         <thead>
           <tr>
-            <th>异常 ID</th>
-            <th>视频</th>
-            <th>分类 ID</th>
-            <th>异常类型</th>
-            <th>字段 / 当前值</th>
-            <th>判定依据</th>
-            <th>处理状态</th>
-            <th>操作</th>
-            <th>记录时间</th>
+            <th scope="col">视频</th>
+            <th scope="col">异常与当前值</th>
+            <th scope="col">判定依据</th>
+            <th scope="col">处理状态</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
           {volist name="issues" id="issue"}
           <tr data-vodops-issue-id="{$issue.issue_id}">
-            <td>#{$issue.issue_id}</td>
             <td>
-              #{$issue.vod_id}<br>
-              {$issue.vod_name|htmlspecialchars}<br>
-              <a class="vodops-link" href="{:url('vod/info',['id'=>$issue['vod_id']])}" target="_blank" rel="noopener">编辑视频</a>
+              <strong>{$issue.vod_name|htmlspecialchars}</strong>
+              <div class="vodops-issue-meta">视频 #{$issue.vod_id} · 分类 #{$issue.type_id}</div>
             </td>
-            <td>{$issue.type_id}</td>
-            <td>{$issue.issue_label}</td>
-            <td class="vodops-value"><strong>{$issue.field_name|htmlspecialchars}</strong><br><span data-vodops-current-value>{$issue.current_value|default='-'|htmlspecialchars}</span></td>
+            <td class="vodops-value">
+              <strong>{$issue.issue_label}</strong>
+              <div>{$issue.field_name|htmlspecialchars} · <span data-vodops-current-value>{$issue.current_value|default='-'|htmlspecialchars}</span></div>
+            </td>
             <td class="vodops-value">
               {$issue.message|htmlspecialchars}
               {if condition="!empty($issue['detail_label'])"}<br><span class="vodops-muted">{$issue.detail_label|htmlspecialchars}</span>{/if}
+              <div class="vodops-issue-meta">异常 #{$issue.issue_id} · {$issue.created_at_label}</div>
             </td>
-            <td><span class="vodops-status {if condition="$issue['repair_status'] eq 'fixed'"}is-fixed{/if}" data-vodops-repair-status>{$issue.repair_status_label|htmlspecialchars}</span></td>
             <td>
+              <span class="vodops-status {if condition="$issue['repair_status'] eq 'fixed'"}is-fixed{/if}" data-vodops-repair-status>{$issue.repair_status_label|htmlspecialchars}</span>
+              <div class="vodops-quality-feedback" data-vodops-quality-feedback role="status" aria-live="polite"></div>
+            </td>
+            <td><div class="vodops-actions">
               {if condition="!empty($issue['repair_allowed'])"}
               <button class="vodops-button" type="button" data-vodops-action="repair" data-vodops-repair-button data-issue-id="{$issue.issue_id}">{if condition="$issue['repair_status'] eq 'fixed'"}查看修复{else/}修复{/if}</button>
               {elseif condition="!empty($issue['repair_supported']) and $scan['status'] eq 'running'"/}
               <span class="vodops-muted">扫描结束后可修复</span>
-              {else/}
-              <span class="vodops-muted">原生编辑页处理</span>
               {/if}
-            </td>
-            <td>{$issue.created_at_label}</td>
+              <a class="vodops-link" href="{:url('vod/info',['id'=>$issue['vod_id']])}" target="_blank" rel="noopener">编辑视频</a>
+            </div></td>
           </tr>
           {/volist}
         </tbody>
@@ -289,7 +287,8 @@
       </div>
       <button id="vodopsRepairClose" class="vodops-button" type="button" aria-label="关闭">关闭</button>
     </div>
-    <div id="vodopsRepairLoading" class="vodops-muted">正在读取最新数据…</div>
+    <div id="vodopsRepairLoading" class="vodops-muted" role="status">正在读取最新数据…</div>
+    <button id="vodopsRepairRetry" class="vodops-button" type="button" hidden>重新读取</button>
     <div id="vodopsRepairForm" hidden>
       <div class="vodops-repair-block">
         <span class="vodops-repair-label">当前值</span>
@@ -347,6 +346,7 @@
     var repairDrawer = repairLayer ? repairLayer.querySelector(".vodops-repair-drawer") : null;
     var repairClose = document.getElementById("vodopsRepairClose");
     var repairLoading = document.getElementById("vodopsRepairLoading");
+    var repairRetry = document.getElementById("vodopsRepairRetry");
     var repairForm = document.getElementById("vodopsRepairForm");
     var repairSubtitle = document.getElementById("vodopsRepairSubtitle");
     var repairCurrent = document.getElementById("vodopsRepairCurrent");
@@ -366,7 +366,6 @@
     var candidateProviderOptions = document.getElementById("vodopsCandidateProviderOptions");
     var candidateStatus = document.getElementById("vodopsCandidateStatus");
     var candidateList = document.getElementById("vodopsCandidateList");
-    var qualityFeedback = document.querySelector("[data-vodops-quality-feedback]");
     var activeRepair = null;
     var selectedCandidate = null;
     var manualRepairValue = "";
@@ -442,13 +441,7 @@
       }
     }
 
-    function setQualityFeedback(state, message) {
-      if (!qualityFeedback) return;
-      qualityFeedback.dataset.state = state || "idle";
-      qualityFeedback.textContent = message || "";
-    }
-
-    function renderIssueResult(result) {
+    function renderIssueResult(result, actionLabel) {
       var issueId = Number(result && result.issue_id);
       if (!issueId) return;
       var row = document.querySelector('[data-vodops-issue-id="' + issueId + '"]');
@@ -463,17 +456,18 @@
         repairStatus.classList.toggle("is-fixed", fixed);
       }
       if (repairButton) repairButton.textContent = fixed ? "查看修复" : "修复";
+      var feedback = row.querySelector("[data-vodops-quality-feedback]");
+      feedback.dataset.state = fixed ? "success" : "warning";
+      feedback.textContent = actionLabel + " · " + (result.status_label || (fixed ? "已复检通过" : "异常仍存在"));
     }
 
     function finishRepairAction(result, actionLabel) {
       if (!activeRepair || Number(result && result.issue_id) !== Number(activeRepair.issue_id)) {
         throw new Error("修复结果与当前异常不一致，请重新打开后核对");
       }
-      renderIssueResult(result);
       setRepairBusy(false);
       closeRepair();
-      var fixed = result.result_status === "fixed";
-      setQualityFeedback(fixed ? "success" : "warning", actionLabel + "：" + (result.status_label || (fixed ? "已复检通过" : "异常仍存在")));
+      renderIssueResult(result, actionLabel);
     }
 
     function updateRepairDiff() {
@@ -771,16 +765,17 @@
       else if (repairClose) repairClose.focus();
     }
 
-    function openRepair(issueId) {
+    function openRepair(button) {
       if (!repairLayer || repairBusy) return;
-      var requestedIssueId = Number(issueId);
+      var requestedIssueId = Number(button.getAttribute("data-issue-id"));
       var requestId = ++repairRequestSequence;
       abortRequest(repairRequestController);
       repairRequestController = createRequestController();
       var requestController = repairRequestController;
       resetCandidates();
       activeRepair = null;
-      repairReturnFocus = document.activeElement;
+      repairReturnFocus = button;
+      repairRetry.hidden = true;
       if (vodopsPage) vodopsPage.setAttribute("inert", "");
       document.body.classList.add("vodops-repair-open");
       repairLayer.classList.add("is-open");
@@ -803,6 +798,7 @@
         if (requestId !== repairRequestSequence || !repairLayer.classList.contains("is-open")) return;
         if (repairRequestController === requestController) repairRequestController = null;
         if (repairLoading) repairLoading.textContent = error.message || "加载修复信息失败";
+        repairRetry.hidden = false;
       });
     }
 
@@ -882,7 +878,7 @@
       var action = button.getAttribute("data-vodops-action");
       var runId = button.getAttribute("data-run-id");
       if (action === "repair") {
-        openRepair(button.getAttribute("data-issue-id"));
+        openRepair(button);
         return;
       }
       if (action === "continue") {
@@ -933,6 +929,7 @@
     });
     if (candidateReload) candidateReload.addEventListener("click", loadCandidates);
     if (repairClose) repairClose.addEventListener("click", closeRepair);
+    repairRetry.addEventListener("click", function () { if (repairReturnFocus) openRepair(repairReturnFocus); });
     if (repairLayer) repairLayer.addEventListener("click", function (event) {
       if (event.target === repairLayer) closeRepair();
     });

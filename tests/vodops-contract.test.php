@@ -130,7 +130,7 @@ vodops_contract_match('/候选不会自动选中或写入/', $view, 'Remote post
 vodops_contract_match('/runner_state_label/', $view, 'The admin page should expose worker heartbeat and recovery state.');
 vodops_contract_match('/\{volist name="issues" id="issue"\}\s*<tr data-vodops-issue-id="\{\$issue\.issue_id\}"/', $view, 'Each quality issue must expose a stable row target for in-place repair updates.');
 vodops_contract_match('/data-vodops-quality-feedback[\s\S]*?aria-live="polite"/', $view, 'Quality repairs must report their result without navigating away from the current list.');
-vodops_contract_match('/function renderIssueResult\(result\)[\s\S]*?data-vodops-current-value[\s\S]*?data-vodops-repair-status/', $view, 'A repair response must update the current value and status in the active issue row.');
+vodops_contract_match('/function renderIssueResult\(result, actionLabel\)[\s\S]*?data-vodops-current-value[\s\S]*?data-vodops-repair-status/', $view, 'A repair response must update the current value and status in the active issue row.');
 foreach (['applyRepair', 'recheckIssue', 'rollbackRepair'] as $repairAction) {
     vodops_contract_match('/url\(\'vodops\/' . $repairAction . '\'\)[\s\S]*?finishRepairAction/', $view, 'Single-issue actions must finish in place without a full reload: ' . $repairAction);
 }
@@ -471,7 +471,7 @@ vodops_contract_match('/context_token[\s\S]*?\{64\}[\s\S]*?候选上下文无效
 vodops_contract_match('/function abortRequest[\s\S]*?controller\.abort[\s\S]*?abortRequest\(candidateRequestController\)/', $vodopsView, 'Closing or replacing a candidate search should cancel the obsolete browser request when supported.');
 vodops_contract_match('/function closeRepair\(\)[\s\S]*?repairBusy[\s\S]*?return/', $vodopsView, 'A repair drawer must not close while a confirmed mutation is still running.');
 vodops_contract_match('/function closeRepair\(\)[\s\S]*?removeAttribute\("inert"[\s\S]*?repairReturnFocus\.focus/', $vodopsView, 'Closing the modal repair drawer must restore the background and prior focus.');
-vodops_contract_match('/function openRepair\(issueId\)[\s\S]*?setAttribute\("inert"/', $vodopsView, 'Opening the modal repair drawer must isolate background controls.');
+vodops_contract_match('/function openRepair\(button\)[\s\S]*?setAttribute\("inert"/', $vodopsView, 'Opening the modal repair drawer must isolate background controls.');
 vodops_contract_match('/event\.key !== "Tab"[\s\S]*?repairFocusableElements[\s\S]*?last\.focus\(\)[\s\S]*?first\.focus\(\)/', $vodopsView, 'Keyboard focus must remain inside the open repair drawer.');
 if (preg_match('/radio\.checked\s*=\s*true/', $vodopsView)) {
     vodops_contract_fail('External repair candidates must never be selected by default.');

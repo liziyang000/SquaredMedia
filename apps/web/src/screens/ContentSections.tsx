@@ -24,15 +24,19 @@ export function useDocumentTitle(title: string, siteName: string) {
   }, [siteName, title]);
 }
 
-export function groupEpisodes(video: ContentVideo): EpisodeGroup[] {
-  if (video.playSources.length > 0) {
-    return video.playSources.map((source) => ({
+export function groupPlaySources(sources: ContentVideo["playSources"]): EpisodeGroup[] {
+  return sources
+    .filter((source) => source.episodes.length > 0)
+    .map((source) => ({
       sourceId: source.id,
       name: source.name,
       tip: source.tip,
       episodes: [...source.episodes].sort((left, right) => left.no - right.no)
     }));
-  }
+}
+
+export function groupEpisodes(video: ContentVideo): EpisodeGroup[] {
+  if (video.playSources.length > 0) return groupPlaySources(video.playSources);
   const groups = new Map<string, ContentEpisode[]>();
 
   video.episodes.forEach((episode) => {

@@ -795,6 +795,31 @@ describe("React migration routes", () => {
     expect(await screen.findByRole("button", { name: "点赞 10" })).toBeInTheDocument();
   });
 
+  it.each([true, false])("skips empty lines on the detail page (has playable line: %s)", async (playable) => {
+    const episodes = playable ? [{ id: 9, no: 9, name: "第九集", sourceId: 7 }] : [];
+    const playSources = [
+      { id: 3, name: "空线路", tip: "", episodes: [] },
+      { id: 7, name: "备用线路", tip: "", episodes }
+    ];
+    const video = { ...detailFixtureResponse.video, episodes, playSources };
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      requestAction(input) === "detail" ? jsonResponse({ code: 1, msg: "ok", data: { ...detailFixtureResponse, video } }) : apiFetch(input)
+    );
+    renderRoutes("/vod/1");
+    await screen.findByRole("heading", { level: 1, name: "云端回声" });
+    expect(screen.queryByText("空线路")).not.toBeInTheDocument();
+    if (playable) {
+      expect(screen.getByRole("link", { name: "立即播放" })).toHaveAttribute("href", "/watch/1/7/9");
+      expect(screen.getByRole("link", { name: "第九集" })).toHaveAttribute("href", "/watch/1/7/9");
+      await waitFor(() => expect(screen.getByLabelText("测速集数")).toHaveValue("9"));
+    } else {
+      expect(screen.getByText("暂无可用剧集")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "立即播放" })).not.toBeInTheDocument();
+      expect(screen.queryByText("播放线路测速")).not.toBeInTheDocument();
+      expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes("/sourceQuality"))).toBe(false);
+    }
+  });
+
   it("keeps detail and episode links ready while the speed test waits until nearby", async () => {
     let approach!: (visible: boolean) => void;
     vi.stubGlobal(
@@ -1053,10 +1078,19 @@ describe("React migration routes", () => {
   });
 
   it("loads an authorized player for the clean watch route", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const response = await apiFetch(input);
+      if (requestAction(input) !== "playback") return response;
+      const payload = await response.json();
+      payload.data.playSources = [{ id: 3, name: "空线路", tip: "", episodes: [] }, ...payload.data.playSources];
+      return jsonResponse(payload);
+    });
     const { container } = renderRoutes("/watch/1/1/101");
 
     expect(await screen.findByRole("heading", { level: 1, name: "云端回声 正片" })).toBeInTheDocument();
     expect(container.querySelector(".player-episode-name")).toHaveTextContent("正片");
+    expect(screen.queryByText("空线路")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "正片" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("region", { name: "云端回声 正片 视频播放器" })).toBeInTheDocument();
     await waitFor(() => expect(container.querySelector("[data-maccms-player]")).toBeInTheDocument());
     expect(container.querySelector("iframe")).toBeNull();

@@ -108,7 +108,13 @@ foreach (['type', 'show', 'detail', 'play', 'player', 'down', 'plot', 'search'] 
             : ($isCategory ? ($data['obj']['type_name'] ?: '影片库') : $data['obj']['vod_name']);
         $keywords = $page === 'search' ? ($data['param']['wd'] ?? '') : ($data['obj'][$isCategory ? 'type_key' : 'vod_tag'] ?? '');
         $description = $page === 'search' ? ($data['param']['wd'] ?? '') : ($data['obj'][$isCategory ? 'type_des' : 'vod_blurb'] ?? '');
-        $headingText = $title . (in_array($page, ['play', 'player'], true) ? ' - 第' . $data['param']['nid'] . '集' : '');
+        $headingText = $title;
+        if ($page === 'play' || $page === 'player') {
+            $episode = $data['obj']['vod_play_list'][$data['param']['sid']]['urls'][$data['param']['nid']]['name'];
+            $headingText = $page === 'play'
+                ? htmlspecialchars($title) . ' <span class="player-episode-name">' . htmlspecialchars($episode) . '</span>'
+                : $title . ' - ' . $episode;
+        }
 
         // A fresh request/engine instance must read the same compiled file.
         $engine = new \think\Template(['view_path' => $outputDirectory . '/views/', 'compile_type' => '\\TitleCacheTestStorage']);
@@ -142,6 +148,39 @@ foreach (['type', 'show', 'detail', 'play', 'player', 'down', 'plot', 'search'] 
     }
 }
 
+// Render the actual detail controls without the database-backed includes.
+function mac_url_vod_play($video, $params) { return '/play/' . $params['sid'] . '/' . $params['nid']; }
+function url($path) { return '/' . $path; }
+$detail = file_get_contents($themeDirectory . 'vod/detail.html');
+if (!preg_match('/\{assign name="episode_lists".*?\{\/notempty\}/s', $detail, $setup)
+    || !preg_match('/\{notempty name="episode_lists"\}\s*<a class="primary-btn".*?\{\/notempty\}/s', $detail, $primary)
+    || !preg_match('/\{notempty name="episode_lists"\}\s*<div class="source-quality-panel".*?<\/section>/s', $detail, $panel)) {
+    throw new RuntimeException('Missing detail episode controls');
+}
+// MacCMS delegates maccms:foreach to ThinkPHP foreach.
+$controls = str_replace('maccms:foreach', 'foreach', $setup[0] . $primary[0] . $panel[0]);
+file_put_contents($outputDirectory . '/views/episodes.html', $controls);
+$emptyLine = ['sid' => 3, 'urls' => []];
+$validLine = ['sid' => 7, 'from' => '备用', 'player_info' => ['tip' => ''], 'urls' => [
+    9 => ['nid' => 9, 'name' => '第九集'], 12 => ['nid' => 12, 'name' => '第十二集'],
+]];
+foreach ([[$emptyLine, $validLine], [$emptyLine], [], [$validLine]] as $index => $lines) {
+    $engine = new \think\Template(['view_path' => $outputDirectory . '/views/']);
+    ob_start();
+    $engine->fetch('episodes', ['obj' => ['vod_id' => 1, 'vod_play_list' => $lines]]);
+    $html = ob_get_clean();
+    if (in_array($validLine, $lines, true)) {
+        if (!str_contains($html, 'href="/play/7/9" data-source-quality-primary')
+            || !str_contains($html, '<option value="9">第九集</option>')
+            || !str_contains($html, '<option value="12">第十二集</option>')
+            || str_contains($html, 'data-source-quality-sid="3"')) {
+            $failures[] = "episodes/$index lost the first nonempty source or its original episode numbers";
+        }
+    } elseif (!str_contains($html, '暂无可播放的内容') || str_contains($html, 'data-source-quality-')) {
+        $failures[] = "episodes/$index exposed playback or probing without any episodes";
+    }
+}
+
 // The optional runtime variables must not alter existing static page titles.
 $staticSource = file_get_contents($themeDirectory . 'label/categories.html');
 preg_match('/\A\{include file="public\/head"[^{}]*\/\}/', $staticSource, $staticPrefix);
@@ -160,4 +199,4 @@ if ($failures !== []) {
     fwrite(STDERR, implode("\n", $failures) . "\n");
     exit(1);
 }
-echo 'Template cache regression passed: ' . count($results) . " dynamic renders, 8 reused caches, static title preserved.\n";
+echo 'Template cache regression passed: ' . count($results) . " dynamic renders, 8 reused caches, 4 episode lists, static title preserved.\n";

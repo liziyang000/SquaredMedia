@@ -8,14 +8,20 @@ const { window } = new JSDOM(html, { url: "https://example.test/admin/vodmerge#h
 const { document, history, location } = window;
 const calls = [];
 const item = { issue_id: 42, left_id: 1, right_id: 2, identity_fresh: true, queue: "done" };
+let items = [item];
+let resolveJobs;
 window.fetch = async (href) => {
-  const params = new URL(href).searchParams;
+  const params = new URL(href, location.href).searchParams;
   const view = params.get("view");
   calls.push(Object.fromEntries(params));
+  if (params.has("before")) {
+    await new Promise((resolve) => { resolveJobs = resolve; });
+    return { json: async () => ({ code: 1, data: [] }) };
+  }
   const data =
     view === "detail"
-      ? { ...item, left: { vod_name: "A" }, right: { vod_name: "B" }, left_lines: [], right_lines: [], events: [] }
-      : { items: [item], jobs: [], total: 62, page: Number(params.get("page")), has_more: true };
+      ? { ...item, issue_id: Number(params.get("issue_id")), left: { vod_name: "A" }, right: { vod_name: "B" }, left_lines: [], right_lines: [], events: [] }
+      : { items, jobs: [], total: items.length ? 62 : 0, page: Number(params.get("page")), has_more: items.length > 0 };
   return { json: async () => ({ code: 1, data }) };
 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -30,9 +36,9 @@ async function navigate(action) {
   await settle();
 }
 try {
-  const script = [...document.scripts].find((s) => s.textContent.includes("function loadHistory()"));
-  window.eval(script.textContent);
+  for (const script of document.scripts) window.eval(script.textContent);
   await settle();
+  assert.deepEqual(calls.map((call) => call.view), ["history"], "The hidden collection must not load or block the workbench");
   await click("#wb-history-next");
   await click("#wb-history-body li button");
   assert.equal(location.hash, "#case-42");
@@ -57,6 +63,25 @@ try {
   assert.equal(calls.at(-1).view, "list");
   assert.equal(calls.at(-1).page, "2");
   assert.equal(calls.at(-1).q, "示例");
+  assert.equal(document.activeElement.id, "wb-open-42");
+  await click("#wb-open-42");
+  items = [{ ...item, issue_id: 43 }];
+  await navigate(() => document.querySelector("#wb-back").click());
+  assert.equal(document.activeElement.id, "wb-open-43", "Keep keyboard focus in the list after a review removes the previous row");
+  await click("#wb-open-43");
+  items = [];
+  await navigate(() => document.querySelector("#wb-back").click());
+  assert.equal(document.activeElement.id, "wb-query");
+  await navigate(() => { location.hash = "collection"; });
+  assert.equal(calls.at(-1).before, "0");
+  await navigate(() => { location.hash = "pending"; });
+  assert.equal(document.querySelector("#wb-query").disabled, false);
+  assert.equal(document.querySelector("#wb-next").disabled, true);
+  resolveJobs();
+  await settle();
+  assert.equal(document.querySelector("#wb-next").disabled, true, "A delayed collection response must not enable pagination");
+  await navigate(() => { location.hash = "collection"; });
+  assert.equal(calls.filter((call) => call.before !== undefined).length, 1);
   console.log("VodMerge history, browser navigation and filtered list return passed.");
 } finally {
   window.close();

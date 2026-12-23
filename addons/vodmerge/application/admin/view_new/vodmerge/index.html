@@ -172,6 +172,7 @@
   var nativeToken = "{$native_token|htmlspecialchars}";
   var urls = { jobs: "{:url('vodmerge/jobs')}", detail: "{:url('vodmerge/detail')}", action: "{:url('vodmerge/action')}", settings: "{:url('vodmerge/settings')}" };
   var jevSource = "{$jev_source|htmlspecialchars}";
+  var collectionRequested = false;
   var current = null, cursor = 0, busy = false, hasOlder = false, rows = [], listBefore = 0, emptyAction = "help";
   var labels = { pending: "等待处理", review: "待审核", ready: "待确认", applying: "写入待恢复", creating: "新建待核验", applied: "已完成", rolling_back: "撤销待恢复", rolled_back: "已撤销", rejected: "已忽略" };
   var groups = { pending: "waiting", review: "waiting", ready: "waiting", applying: "attention", creating: "attention", rolling_back: "attention", applied: "done", rolled_back: "done", rejected: "ignored" };
@@ -184,7 +185,9 @@
   function permissions() { return current && current.actions ? current.actions : {}; }
   function setBusy(value) {
     busy = value;
-    Array.prototype.forEach.call(document.querySelectorAll(".vm-page button, .vm-page input, .vm-page select"), function (control) { if (!control.closest("#vm-audit")) control.disabled = busy; });
+    el("vm-collection-work").querySelectorAll("button, input, select").forEach(function (control) { control.disabled = busy; });
+    el("vm-settings-dialog").querySelectorAll("button, input").forEach(function (control) { control.disabled = busy; });
+    el("vm-open-settings").disabled = busy;
     var allowed = permissions();
     Array.prototype.forEach.call(document.querySelectorAll("[data-operation]"), function (button) { button.disabled = busy || !allowed[button.getAttribute("data-operation")] || (button.getAttribute("data-force") === "1" && jevSource === "none"); });
     var target = Number(el("vm-target").value);
@@ -253,6 +256,11 @@
     });
   }
   function loadList(before) { if (busy) return; setBusy(true); list(before).catch(function () {}).finally(function () { setBusy(false); }); }
+  function loadCollectionOnEntry() {
+    if (collectionRequested || busy || location.hash !== "#collection") return;
+    collectionRequested = true;
+    loadList(0);
+  }
   function openTask(id) {
     if (busy) return; setBusy(true); message("正在打开任务…");
     fetchJson(query(urls.detail, "job_id", id)).then(function (data) {
@@ -327,7 +335,7 @@
     var body = new URLSearchParams({ csrf:csrf, __token__:nativeToken, operation:operation, api_token:operation === "clear" ? "" : el("vm-api-token").value });
     fetchJson(urls.settings, { method:"POST", credentials:"same-origin", headers:{ "X-Requested-With":"XMLHttpRequest" }, body:body }).then(function (data) {
       settingsStatus(data); if (operation !== "test") el("vm-api-token").value = ""; notice("vm-settings-feedback", data.message, "success");
-    }).catch(function (error) { notice("vm-settings-feedback", error.message, "error"); }).finally(function () { setBusy(false); });
+    }).catch(function (error) { notice("vm-settings-feedback", error.message, "error"); }).finally(function () { setBusy(false); loadCollectionOnEntry(); });
   }
   el("vm-open-settings").onclick = openSettings; el("vm-connect").onclick = openSettings; el("vm-close-settings").onclick = function () { el("vm-settings-dialog").close(); };
   el("vm-api-token").oninput = function () { setBusy(busy); }; el("vm-save-token").onclick = function () { configure("save"); }; el("vm-test-token").onclick = function () { configure("test"); }; el("vm-clear-token").onclick = function () { configure("clear"); };
@@ -345,7 +353,8 @@
     if (operation === "reject" && !window.confirm("忽略后，这次采集不再处理，站内影片不会改变。是否继续？")) return;
     act(operation, button.getAttribute("data-force") === "1" ? { force:1 } : {});
   }; });
-  settingsStatus({ configured:jevSource !== "none", source:jevSource }); setBusy(false); loadList(0);
+  window.addEventListener("hashchange", loadCollectionOnEntry);
+  settingsStatus({ configured:jevSource !== "none", source:jevSource }); setBusy(false); loadCollectionOnEntry();
 })();
 </script>
 
@@ -381,7 +390,9 @@
     if (history.state && history.state.reviewOrigin) history.back();
     else location.hash = "pending";
   }
-  function loadList() {
+  function loadList(restoreFocus) {
+    var previous = restoreFocus === true ? el("wb-open-" + state.focus) : null;
+    var rowIndex = previous ? previous.closest("tr").sectionRowIndex : 0;
     var ticket=++seq; save(); show("list"); el("wb-table").hidden=true; el("wb-list-state").hidden=false; el("wb-list-state").textContent="正在搜索全部候选影片…"; el("wb-count").textContent="";
     request(url(urls.read,Object.assign({view:"list"},state))).then(function(data){
       if(ticket!==seq)return; el("wb-rows").textContent="";
@@ -405,7 +416,11 @@
       el("wb-list-state").textContent=data.total?"本页没有结果，请返回上一页。":"当前筛选没有待处理事项。可调整搜索条件或查看全部候选；这不代表影片库不存在重复。";
       el("wb-count").textContent="共 "+data.total+" 对 · 第 "+state.page+" 页 · 每页最多 30 对";
       el("wb-prev").disabled=state.page<=1;el("wb-next").disabled=!data.has_more;
-      if(state.focus){var focus=el("wb-open-"+state.focus);if(focus)focus.focus({preventScroll:true});}
+      if (restoreFocus === true) {
+        var row = el("wb-rows").rows[Math.min(rowIndex, data.items.length - 1)];
+        var focus = el("wb-open-" + state.focus) || (row ? row.querySelector("button") : el("wb-query"));
+        focus.focus();
+      }
     }).catch(function(e){if(ticket!==seq)return;el("wb-list-state").textContent=e.message+" 点击刷新重试。";notice(e.message,true);});
   }
   function display(value) { return value===undefined||value===null||value===""||value===0 ? "未填写" : String(value); }
@@ -527,7 +542,7 @@
     }).catch(function(e){el("wb-scan").textContent=e.message;notice(e.message,true);});
   }
   function auditAction(op, extra) {if(busy)return;controls(true);request(urls.audit,{method:"POST",headers:{"X-Requested-With":"XMLHttpRequest"},body:new URLSearchParams(Object.assign({csrf:csrf,__token__:nativeToken,operation:op},extra))}).then(function(){scanStatus();notice("排查设置已更新。");}).catch(function(e){notice(e.message,true);}).finally(function(){controls(false);});}
-  function route() {if(busy)return;if(el("wb-confirm").open){confirmRun=null;el("wb-confirm").close();}invalidate();notice("");var hash=location.hash.slice(1),match=/^case-([1-9][0-9]*)$/.exec(hash);if(match){loadDetail(Number(match[1]));return;}detail=null;++seq;if(hash==="history"){historyPage=caseHistoryPage() || historyPage;loadHistory();}else if(hash==="settings"){show("settings");scanStatus();}else if(hash==="collection")show("collection");else loadList();}
+  function route() {if(busy)return;if(el("wb-confirm").open){confirmRun=null;el("wb-confirm").close();}invalidate();notice("");var hash=location.hash.slice(1),match=/^case-([1-9][0-9]*)$/.exec(hash);if(match){loadDetail(Number(match[1]));return;}detail=null;++seq;if(hash==="history"){historyPage=caseHistoryPage() || historyPage;loadHistory();}else if(hash==="settings"){show("settings");scanStatus();}else if(hash==="collection")show("collection");else loadList(!el("wb-detail").hidden);}
   try {var stored=JSON.parse(sessionStorage.getItem("vodmerge-workbench-list"));if(stored&&typeof stored==="object")["q","queue","assessment","page","focus"].forEach(function(k){if(stored[k]!==undefined)state[k]=stored[k];});}catch(_){}
   el("wb-query").value=state.q;el("wb-queue").value=state.queue;el("wb-assessment").value=state.assessment;
   el("wb-search-form").onsubmit=function(e){e.preventDefault();state.q=el("wb-query").value.trim();state.queue=el("wb-queue").value;state.assessment=el("wb-assessment").value;state.page=1;state.focus=0;loadList();};

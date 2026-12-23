@@ -19,10 +19,12 @@ type ContentPageProps = { api?: ContentApi };
 function VodDetailContent({ content, qualityApi }: { content: ContentDetailData; qualityApi: SourceQualityApi }) {
   const video = content.video;
   const groups = useMemo(() => groupEpisodes(video), [video]);
+  const reference = groups[0];
   const qualitySection = useRef<HTMLElement>(null);
   const [qualityVisible, setQualityVisible] = useState(false);
   useEffect(() => {
     setQualityVisible(false);
+    if (!reference) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -34,9 +36,8 @@ function VodDetailContent({ content, qualityApi }: { content: ContentDetailData;
     );
     observer.observe(qualitySection.current!);
     return () => observer.disconnect();
-  }, [video.id]);
+  }, [video.id, reference]);
   const [qualityView, setQualityView] = useState<SourceQualityView | null>(null);
-  const reference = groups.find((group) => group.episodes.length > 0);
   const selectedNo = qualityView?.episodeNo;
   const recommended = qualityView?.data?.recommended_sid;
   const source = recommended ? groups.find((group) => group.sourceId === String(recommended)) : reference;
@@ -44,28 +45,24 @@ function VodDetailContent({ content, qualityApi }: { content: ContentDetailData;
   const related = content.related;
 
   const previewEpisode = reference?.episodes[0];
-  const qualityPlaceholder = (
+  const qualityPlaceholder = previewEpisode && (
     <div className="source-quality-panel" aria-busy="true">
       <div className="source-quality-copy">
         <strong>播放线路测速</strong>
-        <span>{previewEpisode ? "进入此区域后会自动检测所选集数，并推荐当前可用且测速更优的播放线路。" : "当前视频没有可检测的集数。"}</span>
+        <span>进入此区域后会自动检测所选集数，并推荐当前可用且测速更优的播放线路。</span>
       </div>
-      {previewEpisode && (
-        <>
-          <div className="source-quality-controls">
-            <label htmlFor="reactSourceQualityEpisode">测速集数</label>
-            <select id="reactSourceQualityEpisode" disabled>
-              <option>{previewEpisode.name}</option>
-            </select>
-            <button className="ghost-btn" type="button" disabled>
-              重新检测
-            </button>
-          </div>
-          <p className="source-quality-summary" role="status" aria-live="polite">
-            即将自动检测；结果代表站点服务器到播放源的当前连接状况。
-          </p>
-        </>
-      )}
+      <div className="source-quality-controls">
+        <label htmlFor="reactSourceQualityEpisode">测速集数</label>
+        <select id="reactSourceQualityEpisode" disabled>
+          <option>{previewEpisode.name}</option>
+        </select>
+        <button className="ghost-btn" type="button" disabled>
+          重新检测
+        </button>
+      </div>
+      <p className="source-quality-summary" role="status" aria-live="polite">
+        即将自动检测；结果代表站点服务器到播放源的当前连接状况。
+      </p>
     </div>
   );
 
@@ -151,7 +148,7 @@ function VodDetailContent({ content, qualityApi }: { content: ContentDetailData;
       </section>
 
       <section className="wrap content-section" aria-label="播放选集" ref={qualitySection}>
-        {qualityVisible ? (
+        {reference && qualityVisible ? (
           <Suspense fallback={qualityPlaceholder}>
             <SourceQualityPanel vodId={video.id} groups={groups} api={qualityApi} onViewChange={setQualityView} />
           </Suspense>

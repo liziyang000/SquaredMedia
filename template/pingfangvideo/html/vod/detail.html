@@ -2,6 +2,12 @@
 {assign name="pingfang_seo_keywords" value="$obj.vod_tag|default=''" /}
 {assign name="pingfang_seo_description" value="$obj.vod_blurb|default=''" /}
 {include file="public/head" seo_title="" seo_keywords="" seo_description="" /}
+{assign name="episode_lists" value=":array_filter(array_column((array)($obj['vod_play_list'] ?? []), 'urls', 'sid'))" /}
+{notempty name="episode_lists"}
+{assign name="first_sid" value=":key($episode_lists)" /}
+{assign name="first_episodes" value=":current($episode_lists)" /}
+{assign name="first_episode" value=":current($first_episodes)" /}
+{/notempty}
 <section class="detail-hero">
   <span class="detail-backdrop" aria-hidden="true"><img src="{$obj.vod_pic|mac_url_img}" alt="" width="380" height="570" decoding="async"></span>
   <div class="wrap detail-grid">
@@ -20,13 +26,9 @@
           <span>{$obj.vod_lang|mac_default='语言未知'}</span>
         </p>
         <div class="detail-actions">
-          {maccms:foreach name="obj.vod_play_list" id="vo" key="key"}
-          {if condition="$key eq 1"}
-          {maccms:foreach name="vo.urls" id="vo2" key="key2"}
-          {if condition="$key2 eq 1"}<a class="primary-btn" href="{:mac_url_vod_play($obj,['sid'=>$vo.sid,'nid'=>$vo2.nid])}" data-source-quality-primary data-source-quality-nid="{$vo2.nid}">立即播放</a>{/if}
-          {/maccms:foreach}
-          {/if}
-          {/maccms:foreach}
+          {notempty name="episode_lists"}
+          <a class="primary-btn" href="{:mac_url_vod_play($obj,['sid'=>$first_sid,'nid'=>$first_episode.nid])}" data-source-quality-primary data-source-quality-nid="{$first_episode.nid}">立即播放</a>
+          {/notempty}
           <a class="ghost-btn favorite-btn mac_ulog" href="javascript:;" data-type="2" data-mid="{$maccms.mid}" data-id="{$obj.vod_id}" data-favorite-action data-favorite-label="收藏" data-favorite-saved-label="已收藏" aria-pressed="false"><span data-favorite-label>收藏</span></a>
         </div>
       </div>
@@ -56,6 +58,7 @@
 </section>
 
 <section class="wrap content-section">
+  {notempty name="episode_lists"}
   <div class="source-quality-panel" data-source-quality-panel data-source-quality-endpoint="{:url('pingfangdevice/sourceQuality')}" data-source-quality-vod-id="{$obj.vod_id}">
     <div class="source-quality-copy">
       <strong>播放线路测速</strong>
@@ -64,12 +67,8 @@
     <div class="source-quality-controls">
       <label for="sourceQualityEpisode">测速集数</label>
       <select id="sourceQualityEpisode" data-source-quality-episode>
-        {maccms:foreach name="obj.vod_play_list" id="vo" key="key"}
-        {if condition="$key eq 1"}
-        {maccms:foreach name="vo.urls" id="vo2"}
-        <option value="{$vo2.nid}">{$vo2.name}</option>
-        {/maccms:foreach}
-        {/if}
+        {maccms:foreach name="first_episodes" id="vo2"}
+        <option value="{$vo2.nid}">{$vo2.name|htmlspecialchars}</option>
         {/maccms:foreach}
       </select>
       <button class="ghost-btn" type="button" data-source-quality-run>重新检测</button>
@@ -77,6 +76,7 @@
     <p class="source-quality-summary" data-source-quality-summary aria-live="polite">即将自动检测；结果代表站点服务器到播放源的当前连接状况。</p>
   </div>
   {maccms:foreach name="obj.vod_play_list" id="vo"}
+  {notempty name="vo.urls"}
   <div class="episode-box" data-source-quality-sid="{$vo.sid}">
     <div class="section-head compact">
       <h2>{$vo.from}-在线播放</h2>
@@ -91,7 +91,11 @@
       {/maccms:foreach}
     </div>
   </div>
+  {/notempty}
   {/maccms:foreach}
+  {else/}
+  <p role="status">暂无可播放的内容</p>
+  {/notempty}
 </section>
 
 {notempty name="series_topics"}

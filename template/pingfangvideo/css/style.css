@@ -2998,6 +2998,16 @@ html:not([data-theme]) .hero-slide[data-banner-layout="poster"] .banner-content 
   display: none;
 }
 
+.login-error {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid currentcolor;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .login-heading {
   text-align: center;
 }

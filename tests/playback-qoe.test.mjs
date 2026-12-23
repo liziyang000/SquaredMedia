@@ -350,6 +350,25 @@ lineRuntime.sessionStorage.getItem = (key) => {
 assert.equal(lineApi.hasAlternatePlaybackLine(), true);
 assert.deepEqual(alternateReads.sort(), [2, 3, 4, 5, 6].map(sortKey), "alternate line sorting must also read each candidate once");
 
+lineRuntime.context.MacPlayer = { PlayLinkNext: "stale" };
+lineRuntime.context.player_data = { link_next: "stale" };
+lineApi.initAutoNextPlayback();
+assert.equal(lineRuntime.context.MacPlayer.PlayLinkNext, "stale", "Pages without episode controls own their player configuration");
+lineDocument.querySelector = (selector) => selector === "[data-next-play-url]" ? { getAttribute: () => "" } : getPage(selector);
+lineApi.initAutoNextPlayback();
+assert.equal(lineRuntime.context.MacPlayer.PlayLinkNext, "");
+assert.equal(lineRuntime.context.player_data.link_next, "", "The last item on a line must also stop the embedded player's auto-next");
+const manualLineNext = "https://ping2video.xyz/vodplay/42-2-10.html";
+lineDocument.querySelector = selector => selector === "[data-next-play-url]" ? { getAttribute: () => manualLineNext } : getPage(selector);
+lineDocument.querySelectorAll = () => [];
+let onEnded;
+lineDocument.addEventListener = (name, callback) => { if (name === "ended") onEnded = callback; };
+lineApi.initAutoNextPlayback();
+assert.equal(lineRuntime.context.MacPlayer.PlayLinkNext, manualLineNext);
+assert.equal(lineRuntime.context.player_data.link_next, manualLineNext);
+onEnded({ target: { matches: () => true } });
+assert.equal(lineRuntime.context.location.href, manualLineNext, "Native auto-next must use the next URL of the viewer's current line");
+
 const packageJson = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 assert.match(packageJson.scripts.test, /tests\/playback-qoe\.test\.mjs/);
 

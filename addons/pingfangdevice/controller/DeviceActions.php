@@ -20,21 +20,31 @@ trait DeviceActions
 
         $param = input();
         $param += ['verify' => '', 'openid' => '', 'col' => ''];
-        $res = model('User')->login($param, ['return_meta' => true]);
-        if (($res['code'] ?? 0) == 1 && !empty($res['meta'])) {
-            try {
+        $message = '登录服务暂时不可用，请稍后重试';
+        try {
+            $res = model('User')->login($param, ['return_meta' => true]);
+            if (($res['code'] ?? 0) == 1) {
+                $message = '设备会话创建失败，请重试';
+                if (empty($res['meta']['user_id'])) {
+                    throw new \RuntimeException('Missing login metadata.');
+                }
                 DeviceSession::registerLogin($res['meta']);
-            } catch (\Throwable $e) {
-                if (function_exists('trace')) {
-                    trace('[pingfangdevice] Failed to register login: ' . $e->getMessage(), 'error');
-                }
-                try {
-                    DeviceSession::logoutCurrentDevice(intval($res['meta']['user_id'] ?? 0));
-                } catch (\Throwable $ignored) {
-                }
-                model('User')->logout();
-                return json(['code' => 1004, 'msg' => '设备会话创建失败，请重试'], 500);
             }
+        } catch (\Throwable $e) {
+            if (!empty($res['meta']['user_id'])) {
+                try {
+                    DeviceSession::logoutCurrentDevice(intval($res['meta']['user_id']));
+                } catch (\Throwable $cleanupError) {
+                    if (function_exists('trace')) {
+                        trace('[pingfangdevice] Failed login rollback: ' . get_class($cleanupError), 'error');
+                    }
+                }
+            }
+            DeviceSession::invalidateCurrentLogin();
+            if (function_exists('trace')) {
+                trace('[pingfangdevice] Failed to complete login: ' . get_class($e), 'error');
+            }
+            return json(['code' => 1004, 'msg' => $message], 500);
         }
         unset($res['meta']);
 
@@ -140,7 +150,7 @@ trait DeviceActions
             }
         }
 
-        model('User')->logout();
+        DeviceSession::invalidateCurrentLogin();
         return json(['code' => 1, 'msg' => '已退出登录']);
     }
 }

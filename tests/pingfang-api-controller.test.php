@@ -35,6 +35,16 @@ namespace think {
 namespace addons\pingfangdevice\service {
     final class DeviceSession
     {
+        public static function invalidateCurrentLogin()
+        {
+            model('User')->logout();
+        }
+
+        public static function registerLogin(array $meta)
+        {
+            throw new \RuntimeException('fixture registration failed');
+        }
+
         public static function logoutCurrentDevice($userId)
         {
             if (!empty($GLOBALS['pingfang_test_device_logout_throws'])) {
@@ -146,6 +156,14 @@ namespace {
 
     final class PingfangApiControllerUserModel
     {
+        public function login($params, $options)
+        {
+            if ($params['user_name'] === 'exception') {
+                throw new \RuntimeException('private error');
+            }
+            return $params['user_name'] === 'reject' ? ['code' => 1002, 'msg' => '验证码错误'] : ['code' => 1, 'meta' => ['user_id' => 42]];
+        }
+
         public function logout()
         {
             $GLOBALS['pingfang_test_user_logout_calls'] = intval(isset($GLOBALS['pingfang_test_user_logout_calls']) ? $GLOBALS['pingfang_test_user_logout_calls'] : 0) + 1;
@@ -609,6 +627,15 @@ namespace {
     }
 
     $GLOBALS['pingfang_test_detail_throws'] = false;
+    foreach (['exception' => [500, '登录服务暂时不可用，请稍后重试', 1], 'reject' => [401, '验证码错误', 0], 'register' => [500, '设备会话创建失败，请重试', 1]] as $name => $expected) {
+        $GLOBALS['pingfang_test_user_logout_calls'] = 0;
+        try {
+            (new \addons\pingfangapi\service\AccountService())->login($name, 'pass', 'code');
+            $fail('Failed login should not create a session');
+        } catch (\addons\pingfangapi\service\ApiException $e) {
+            $assertSame($expected, [$e->status(), $e->getMessage(), $GLOBALS['pingfang_test_user_logout_calls']], 'Login cleanup and public error for ' . $name);
+        }
+    }
     $GLOBALS['pingfang_test_device_logout_throws'] = true;
     $GLOBALS['pingfang_test_sessions'] = [
         \addons\pingfangapi\service\AccountService::CSRF_SESSION_KEY => str_repeat('b', 64),

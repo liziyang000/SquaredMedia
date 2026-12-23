@@ -72,16 +72,15 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function renderPanel(api: SourceQualityApi) {
+function renderPanel(api: SourceQualityApi, lines = groups) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onViewChange = vi.fn();
-  const onRecommendation = vi.fn();
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <SourceQualityPanel vodId="42" groups={groups} api={api} onViewChange={onViewChange} onRecommendation={onRecommendation} />
+      <SourceQualityPanel vodId="42" groups={lines} api={api} onViewChange={onViewChange} />
     </QueryClientProvider>
   );
-  return { ...view, onViewChange, onRecommendation };
+  return { ...view, onViewChange };
 }
 
 afterEach(() => {
@@ -126,7 +125,7 @@ describe("SourceQualityPanel", () => {
       .fn()
       .mockImplementationOnce(() => initial.promise)
       .mockImplementationOnce(() => recheck.promise);
-    const { onRecommendation, onViewChange } = renderPanel({ inspect });
+    const { onViewChange } = renderPanel({ inspect });
 
     await waitFor(() => expect(inspect).toHaveBeenCalledWith("42", 1, expect.any(AbortSignal)));
     expect(screen.getByRole("status")).toHaveTextContent("正在检测 测试文本 1 的各条线路");
@@ -137,15 +136,12 @@ describe("SourceQualityPanel", () => {
 
     expect(await screen.findByText("检测完成：2/2 条已检测线路可用；推荐 线路 B（1 分钟内缓存结果）。")).toBeInTheDocument();
     expect(onViewChange).toHaveBeenCalledWith({ episodeNo: 1, status: "ready", data: qualityData });
-    expect(onRecommendation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        vodId: "42",
-        episodeNo: 1,
-        recommendedSourceId: "22",
-        rankedSourceIds: ["22", "11"]
-      }),
-      1
-    );
+    expect(JSON.parse(sessionStorage.getItem("pingfang_source_quality_preference_v1_42_1")!)).toMatchObject({
+      vodId: "42",
+      episodeNo: 1,
+      recommendedSourceId: "22",
+      rankedSourceIds: ["22", "11"]
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "重新检测" }));
     await waitFor(() => expect(inspect).toHaveBeenCalledTimes(2));
@@ -160,16 +156,41 @@ describe("SourceQualityPanel", () => {
   });
 
   it("reports a failed automatic check and clears the recommendation", async () => {
+    sessionStorage.setItem("pingfang_source_quality_preference_v1_42_1", JSON.stringify(qualityData));
     const response = deferred<SourceQualityData>();
     const inspect = vi.fn(() => response.promise);
-    const { onRecommendation, onViewChange } = renderPanel({ inspect });
+    const { onViewChange } = renderPanel({ inspect });
 
     await waitFor(() => expect(inspect).toHaveBeenCalledWith("42", 1, expect.any(AbortSignal)));
     await act(async () => response.reject(new Error("线路检测失败")));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("线路检测失败");
     expect(onViewChange).toHaveBeenCalledWith({ episodeNo: 1, status: "error" });
-    expect(onRecommendation).toHaveBeenCalledWith(null, 1);
+    expect(sessionStorage.getItem("pingfang_source_quality_preference_v1_42_1")).toBeNull();
     expect(screen.getByRole("button", { name: "重新检测" })).toBeEnabled();
+  });
+
+  it("ignores a faster trailer, clears stale recommendations and never ranks an ambiguous episode", async () => {
+    const inspect = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ...qualityData,
+        sources: [qualityData.sources[0], qualitySource(22, { episode_name: "预告片", quality_rank: 1, recommended: true })]
+      })
+      .mockResolvedValueOnce({ ...qualityData, sources: [qualitySource(22, { episode_name: "测试文本 2", nid: 2, recommended: true })] });
+    const { onViewChange } = renderPanel({ inspect }, [
+      groups[0]!,
+      {
+        ...groups[1]!,
+        episodes: [{ id: "220", sourceId: "22", no: 1, name: "预告片" }, groups[1]!.episodes[1]!, { id: "223", sourceId: "22", no: 3, name: "测试文本 2" }]
+      }
+    ]);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("推荐 线路 A"));
+    expect(onViewChange.mock.lastCall?.[0].data.recommended_sid).toBe(11);
+    expect(JSON.parse(sessionStorage.getItem("pingfang_source_quality_preference_v1_42_1")!).rankedSourceIds).toEqual(["11"]);
+    fireEvent.change(screen.getByLabelText("测速集数"), { target: { value: "2" } });
+    await waitFor(() => expect(onViewChange.mock.lastCall?.[0]).toMatchObject({ episodeNo: 2, status: "ready", data: { recommended_sid: null } }));
+    expect(screen.getByRole("status")).not.toHaveTextContent("推荐 线路 B");
+    expect(sessionStorage.getItem("pingfang_source_quality_preference_v1_42_2")).toBeNull();
   });
 });

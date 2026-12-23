@@ -361,7 +361,7 @@ class DeviceSession
         }
     }
 
-    private static function invalidateCurrentLogin()
+    public static function invalidateCurrentLogin()
     {
         self::clearDeviceCookie();
         try {

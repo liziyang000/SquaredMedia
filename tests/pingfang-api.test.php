@@ -1445,7 +1445,7 @@ $methodSource = static function (string $name, string $next) use ($accountSource
     return $matches[0];
 };
 $logoutSource = $methodSource('logout', 'favorites');
-$assert(str_contains($logoutSource, "model('User')->logout();"), 'Logout must always reach the native MacCMS logout.');
+$assert(str_contains($logoutSource, "DeviceSession::invalidateCurrentLogin();"), 'Logout must always reach the native MacCMS logout.');
 $assert(!str_contains($logoutSource, "throw new ApiException(503"), 'Device revocation failure must not prevent native logout.');
 $favoritesSource = $methodSource('favorites', 'setFavorite');
 $assert(str_contains($favoritesSource, "'recordIds'"), 'Favorite DTOs must retain the native Ulog ID.');

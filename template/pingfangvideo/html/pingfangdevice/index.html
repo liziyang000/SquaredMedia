@@ -24,14 +24,20 @@
           {if condition="$vo.is_current"}<span class="device-current">当前设备</span>{/if}
         </h2>
         <div class="device-meta">
-          <span>最近登录时间：{$vo.login_at}</span>
           <span>最近活动时间：{$vo.last_seen_at}</span>
           <span>登录 IP：{$vo.ip_address_display|mac_default='-'}</span>
-          <span>UA：{$vo.user_agent_display|mac_default='-'}</span>
         </div>
+        <details class="device-details">
+          <summary>设备详情</summary>
+          <div class="device-meta">
+            <span>最近登录时间：{$vo.login_at}</span>
+            <span>浏览器标识（UA）：{$vo.user_agent_display|mac_default='-'}</span>
+          </div>
+        </details>
+        <span class="device-feedback" role="status"></span>
       </div>
       <div class="detail-actions">
-        <span class="device-status">{$vo.status_label}</span>
+        <span class="device-status{if condition='$vo.revoked_time gt 0'} device-status-offline{/if}" tabindex="-1">{$vo.status_label}</span>
         {if condition="$vo.revoked_time eq 0 && $vo.is_current neq 1"}
         <button class="danger-btn" type="button" data-device-revoke data-session-id="{$vo.session_id}">踢下线</button>
         {/if}
@@ -46,10 +52,11 @@
     var button = event.target.closest("[data-device-revoke]");
     if (!button || button.disabled) return;
     var card = button.closest(".device-card");
-    var title = card ? card.querySelector(".record-title") : null;
-    var deviceLabel = title ? title.textContent.replace(/\s+/g, " ").trim() : "这台设备";
+    var deviceLabel = card.querySelector(".record-title").textContent.trim();
     if (!window.confirm("确定要将“" + deviceLabel + "”踢下线吗？")) return;
     button.disabled = true;
+    var feedback = card.querySelector(".device-feedback");
+    feedback.textContent = "正在下线…";
 
     var form = new FormData();
     form.append("session_id", button.getAttribute("data-session-id"));
@@ -66,13 +73,18 @@
       return response.json();
     }).then(function (data) {
       if (data && data.code === 1) {
-        window.location.reload();
+        var status = card.querySelector(".device-status");
+        status.textContent = "已下线";
+        status.classList.add("device-status-offline");
+        feedback.textContent = data.msg;
+        if (document.activeElement === document.body || document.activeElement === button) status.focus({ preventScroll: true });
+        button.remove();
         return;
       }
-      alert((data && data.msg) || "操作失败");
+      feedback.textContent = (data && data.msg) || "操作失败，请重试";
       button.disabled = false;
     }).catch(function () {
-      alert("网络异常，请稍后再试");
+      feedback.textContent = "网络异常，请稍后再试";
       button.disabled = false;
     });
   });

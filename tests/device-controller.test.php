@@ -27,6 +27,11 @@ namespace addons\pingfangdevice\service {
             self::$logoutCurrentCalls++;
         }
 
+        public static function invalidateCurrentLogin()
+        {
+            model('common/User')->logout();
+        }
+
         public static function listSessions($userId)
         {
             return [];
@@ -129,11 +134,16 @@ namespace {
     $controllerUserModel = new class {
         public $loginParam;
         public $logoutCalls = 0;
+        public $loginException = false;
+        public $loginResult;
 
         public function login($param, $options = [])
         {
             $this->loginParam = $param;
-            return ['code' => 1, 'msg' => 'ok', 'meta' => ['user_id' => 42]];
+            if ($this->loginException) {
+                throw new \RuntimeException('native login unavailable');
+            }
+            return $this->loginResult;
         }
 
         public function logout()
@@ -210,6 +220,8 @@ namespace {
         $controllerRequest->ajax = true;
         $controllerUserModel->loginParam = null;
         $controllerUserModel->logoutCalls = 0;
+        $controllerUserModel->loginException = false;
+        $controllerUserModel->loginResult = ['code' => 1, 'msg' => 'ok', 'meta' => ['user_id' => 42]];
         DeviceSession::$currentUser = ['user_id' => 42];
         DeviceSession::$registerCalls = 0;
         DeviceSession::$registerException = false;
@@ -223,6 +235,7 @@ namespace {
     $reset();
     $response = $controller->login();
     $assertSame(1, $response['data']['code'], 'A valid device login should succeed.');
+    $assertSame(false, isset($response['data']['meta']), 'Native metadata stays on the server.');
     $assertSame('', $controllerUserModel->loginParam['verify'] ?? null, 'Login must normalize the verify field.');
     $assertSame('', $controllerUserModel->loginParam['openid'] ?? null, 'Login must normalize the openid field.');
     $assertSame('', $controllerUserModel->loginParam['col'] ?? null, 'Login must normalize the col field.');
@@ -242,6 +255,22 @@ namespace {
     }
     $assertSame(1004, $response['data']['code'], 'Device registration failures must fail the login response.');
     $assertSame(1, $controllerUserModel->logoutCalls, 'Device registration failures must roll back native login cookies.');
+
+    $reset();
+    $controllerUserModel->loginException = true;
+    $response = $controller->login();
+    $assertSame(500, $response['status'], 'Native login exceptions must become a JSON server error.');
+    $assertSame('登录服务暂时不可用，请稍后重试', $response['data']['msg'], 'Native exception details must stay on the server.');
+    $assertSame(0, DeviceSession::$registerCalls, 'Failed authentication must not register a device.');
+    $assertSame(1, $controllerUserModel->logoutCalls, 'A partial native login must be cleared on exceptions.');
+
+    foreach ([1002 => '验证码错误', 1003 => '账号或密码错误'] as $code => $message) {
+        $reset();
+        $controllerUserModel->loginResult = ['code' => $code, 'msg' => $message];
+        $response = $controller->login();
+        $assertSame(['code' => $code, 'msg' => $message], $response['data'], 'Authentication errors must preserve their public messages.');
+        $assertSame(0, DeviceSession::$registerCalls, 'Rejected credentials must not register a device.');
+    }
 
     $reset();
     $controllerRequest->post = false;

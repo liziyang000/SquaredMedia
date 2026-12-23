@@ -6,8 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ContentEpisode } from "../api/content";
 import { sourceQualityApi } from "../api/deferred";
 import type { SourceQualityApi, SourceQualityData, SourceQualitySource } from "../api/sourceQuality";
-import { storeSourceQualityPreference } from "../sourceQualityPreference";
-import type { SourceQualityPreference } from "../sourceQualityPreference";
+import { matchingEpisode, normalizeEpisodeName, storeSourceQualityPreference } from "../sourceQualityPreference";
 
 type SourceQualityGroup = {
   sourceId: string;
@@ -95,14 +94,12 @@ export function SourceQualityPanel({
   vodId,
   groups,
   api = sourceQualityApi,
-  onViewChange,
-  onRecommendation
+  onViewChange
 }: {
   vodId: string;
   groups: SourceQualityGroup[];
   api?: SourceQualityApi;
   onViewChange: (view: SourceQualityView) => void;
-  onRecommendation: (preference: SourceQualityPreference | null, episodeNo: number) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -120,6 +117,8 @@ export function SourceQualityPanel({
 
   const options = useMemo(() => episodeOptions(groups), [groups]);
   const [episodeNo, setEpisodeNo] = useState(options[0]?.no ?? 0);
+  const selected = options.find((episode) => episode.no === episodeNo);
+  const [checked, setChecked] = useState<SourceQualityData>();
   const validVodId = /^[1-9][0-9]*$/.test(vodId);
   const query = useQuery({
     queryKey: ["source-quality", vodId, episodeNo],
@@ -137,21 +136,38 @@ export function SourceQualityPanel({
 
   useEffect(() => {
     if (episodeNo < 1) return;
-    if (query.isFetching) {
-      onViewChange({ episodeNo, status: "loading" });
+    if (query.isFetching || query.isError) {
+      setChecked(undefined);
+      onViewChange({ episodeNo, status: query.isFetching ? "loading" : "error" });
+      if (query.isError) storeSourceQualityPreference(window.sessionStorage, vodId, episodeNo, null);
       return;
     }
-    if (query.data) {
-      const preference = storeSourceQualityPreference(window.sessionStorage, vodId, episodeNo, query.data);
-      onViewChange({ episodeNo, status: "ready", data: query.data });
-      onRecommendation(preference, episodeNo);
-      return;
-    }
-    if (query.isError) {
-      onViewChange({ episodeNo, status: "error" });
-      onRecommendation(null, episodeNo);
-    }
-  }, [episodeNo, onRecommendation, onViewChange, query.data, query.isError, query.isFetching, vodId]);
+    if (!query.data || !selected) return;
+
+    // A probe measures an ordinal on every line, which may be a different episode.
+    const byId = new Map(groups.map((group) => [group.sourceId, group]));
+    const current = byId.get(selected.sourceId);
+    const unique = current && matchingEpisode(current, selected) === selected;
+    const label = normalizeEpisodeName(selected.name);
+    const sources = query.data.sources.map((source): SourceQualitySource => {
+      const group = byId.get(String(source.sid));
+      if (source.status === "missing") return source;
+      if (
+        unique &&
+        group &&
+        source.nid === episodeNo &&
+        normalizeEpisodeName(source.episode_name) === label &&
+        matchingEpisode(group, selected)?.no === episodeNo
+      )
+        return source;
+      return { ...source, available: false, status: "unsupported", message: "未能确认同一集" };
+    });
+    const preference = storeSourceQualityPreference(window.sessionStorage, vodId, episodeNo, { ...query.data, sources });
+    const sid = preference ? Number(preference.recommendedSourceId) : null;
+    const data = { ...query.data, recommended_sid: sid, sources: sources.map((source) => ({ ...source, recommended: source.sid === sid })) };
+    setChecked(data);
+    onViewChange({ episodeNo, status: "ready", data });
+  }, [episodeNo, groups, selected, onViewChange, query.data, query.isError, query.isFetching, vodId]);
 
   if (options.length === 0 || !validVodId) {
     return (
@@ -164,16 +180,15 @@ export function SourceQualityPanel({
     );
   }
 
-  const selected = options.find((episode) => episode.no === episodeNo);
-  const availableCount = query.data?.sources.filter((source) => source.available).length ?? 0;
-  const recommended = query.data?.sources.find((source) => source.recommended);
+  const availableCount = checked?.sources.filter((source) => source.available).length ?? 0;
+  const recommended = checked?.sources.find((source) => source.recommended);
   const summary = query.isFetching
     ? `正在检测 ${selected?.name ?? "所选集数"} 的各条线路，请稍候。`
     : query.isError
       ? query.error.message
-      : query.data
-        ? `检测完成：${availableCount}/${query.data.sources.length} 条已检测线路可用${recommended ? `；推荐 ${recommended.from}` : ""}${
-            query.data.cached ? "（1 分钟内缓存结果）" : ""
+      : checked
+        ? `检测完成：${availableCount}/${checked.sources.length} 条已检测线路可用${recommended ? `；推荐 ${recommended.from}` : ""}${
+            checked.cached ? "（1 分钟内缓存结果）" : ""
           }。`
         : "即将自动检测；结果代表站点服务器到播放源的当前连接状况。";
 

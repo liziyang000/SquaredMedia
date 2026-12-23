@@ -3,7 +3,12 @@
 {assign name="pingfang_seo_keywords" value="$obj.vod_tag|default=''" /}
 {assign name="pingfang_seo_description" value="$obj.vod_blurb|default=''" /}
 {include file="public/head" seo_title="" seo_keywords="" seo_description="" /}
-<section class="player-page" data-next-play-url="{$obj.player_info.link_next}" data-source-quality-vod-id="{$obj.vod_id}" data-source-quality-sid="{$param.sid}" data-source-quality-nid="{$param.nid}">
+{assign name="episode_ids" value=":array_column($obj['vod_play_list'][$param['sid']]['urls'], 'nid')" /}
+{assign name="position" value=":array_search($param['nid'], $episode_ids)" /}
+{assign name="previous_id" value=":$position !== false ? ($episode_ids[$position - 1] ?? 0) : 0" /}
+{assign name="next_id" value=":$position !== false ? ($episode_ids[$position + 1] ?? 0) : 0" /}
+{assign name="next_url" value=":$next_id ? mac_url_vod_play($obj, ['sid'=>$param['sid'], 'nid'=>$next_id]) : ''" /}
+<section class="player-page" data-next-play-url="{$next_url}" data-source-quality-vod-id="{$obj.vod_id}" data-source-quality-sid="{$param.sid}" data-source-quality-nid="{$param.nid}">
   <div class="wrap">
     <div class="player-head">
       <div>
@@ -19,9 +24,9 @@
     <div class="player-toolbar" role="group" aria-label="播放控制">
       <span>{$obj.vod_name} / {$obj['vod_play_list'][$param['sid']]['urls'][$param['nid']]['name']}</span>
       <div class="player-toolbar-actions">
-        {if condition="$param.nid gt 1"}<a class="ghost-btn player-step-link" href="{$obj.player_info.link_pre}" rel="prev">上一集</a>{/if}
+        {if condition="$previous_id"}<a class="ghost-btn player-step-link" href="{:mac_url_vod_play($obj,['sid'=>$param.sid,'nid'=>$previous_id])}" rel="prev">上一集</a>{/if}
         <a class="ghost-btn" href="#episodeList" data-episode-drawer-toggle aria-controls="episodeList" aria-expanded="false">选集</a>
-        {if condition="$param.nid lt $obj['vod_play_list'][$param['sid']]['url_count']"}<a class="ghost-btn player-step-link" href="{$obj.player_info.link_next}" rel="next">下一集</a>{/if}
+        {if condition="$next_id"}<a class="ghost-btn player-step-link" href="{$next_url}" rel="next">下一集</a>{/if}
       </div>
     </div>
   </div>

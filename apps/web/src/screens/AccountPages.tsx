@@ -129,18 +129,23 @@ function useLoginGlassMotion(enabled: boolean) {
 
 export function LoginPage() {
   const account = useAccount();
-  const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [captcha, setCaptcha] = useState("");
+  const [captchaRefresh, setCaptchaRefresh] = useState(0);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const hasCaptcha = account.session.requirements.loginCaptcha && !!account.session.requirements.captchaUrl;
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const panelRef = useLoginGlassMotion(!account.isPending && !account.error && !account.session.authenticated);
-  const destination = ((location.state as { from?: string } | null)?.from || "/account").startsWith("/")
-    ? (location.state as { from?: string } | null)?.from || "/account"
-    : "/account";
+  const from = location.state?.from;
+  const destination = from && !/^\/login(?:[/?#]|$)/.test(from) ? from : "/account";
+
+  useEffect(() => {
+    if (error && !hasCaptcha) errorRef.current?.focus();
+  }, [error, hasCaptcha]);
 
   useEffect(() => {
     document.title = "登录 · 平方影视";
@@ -148,19 +153,23 @@ export function LoginPage() {
 
   if (account.isPending) return <PageStatus title="正在确认登录状态" description="正在读取本地会话…" />;
   if (account.error) return <PageStatus title="登录状态加载失败" description={account.error.message} error onRetry={() => void account.refreshSession()} />;
-  if (account.session.authenticated) return <Navigate to="/account" replace />;
+  if (account.session.authenticated) return <Navigate to={destination} replace />;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
     setError("");
     setSubmitting(true);
     try {
       const result = await account.api.login({ username, password, ...(captcha ? { captcha } : {}) });
       account.adoptSession(result.data);
       await account.invalidateAccountData();
-      void navigate(destination, { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "登录失败");
+      if (hasCaptcha) {
+        setCaptcha("");
+        setCaptchaRefresh((value) => value + 1);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -184,7 +193,7 @@ export function LoginPage() {
           <h1 id="reactLoginTitle">欢迎回来</h1>
           <p id="reactLoginSubtitle">登录账号以继续管理收藏、记录和登录设备</p>
           {error && (
-            <div className="site-notice is-visible is-error" role="alert">
+            <div className="site-notice is-visible is-error" role="alert" ref={errorRef} tabIndex={-1}>
               {error}
             </div>
           )}
@@ -242,7 +251,7 @@ export function LoginPage() {
             </span>
           </div>
           {account.session.requirements.loginCaptcha && account.session.requirements.captchaUrl && (
-            <CaptchaField variant="login" url={account.session.requirements.captchaUrl} value={captcha} onChange={setCaptcha} />
+            <CaptchaField variant="login" refreshKey={captchaRefresh} url={account.session.requirements.captchaUrl} value={captcha} onChange={setCaptcha} />
           )}
         </div>
         {process.env.NODE_ENV !== "production" && <SuccessMessage message="本地验收账号：demo / demo123" />}
@@ -611,7 +620,11 @@ export function DevicesPage() {
             </p>
           )}
           {query.isError && <ErrorMessage message={query.error.message} />}
-          {revoke.isError && <ErrorMessage message={revoke.error.message} />}
+          {revoke.isSuccess && (
+            <p className="react-inline-status" role="status">
+              {revoke.data.message || "设备已下线"}
+            </p>
+          )}
           <div className="account-device-list">
             {query.data?.items.map((device) => (
               <article className="device-card" key={device.sessionId}>
@@ -625,12 +638,18 @@ export function DevicesPage() {
                       {device.os} · {device.browser}
                     </span>
                     <span>IP：{device.ipAddress || "未知"}</span>
-                    <span>登录时间：{device.loginAt}</span>
                     <span>最近活跃：{device.lastActiveAt}</span>
                     <span>状态：{device.status}</span>
-                    <span>客户端：{device.userAgent || "未知"}</span>
-                    {device.revokedAt && <span>撤销时间：{device.revokedAt}</span>}
                   </div>
+                  <details className="device-details">
+                    <summary>设备详情</summary>
+                    <div className="device-meta">
+                      <span>登录时间：{device.loginAt}</span>
+                      <span>客户端：{device.userAgent || "未知"}</span>
+                      {device.revokedAt && <span>撤销时间：{device.revokedAt}</span>}
+                    </div>
+                  </details>
+                  {revoke.variables === device.sessionId && revoke.isError && <ErrorMessage message={revoke.error.message} />}
                 </div>
                 {device.current ? (
                   <span className="device-status">在线</span>
@@ -645,7 +664,7 @@ export function DevicesPage() {
                       if (window.confirm(`确定撤销“${device.name}”的登录会话吗？`)) revoke.mutate(device.sessionId);
                     }}
                   >
-                    撤销
+                    {revoke.isPending && revoke.variables === device.sessionId ? "正在撤销…" : "撤销"}
                   </button>
                 )}
               </article>

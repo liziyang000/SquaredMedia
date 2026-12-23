@@ -369,8 +369,18 @@
   function save() { try { sessionStorage.setItem("vodmerge-workbench-list",JSON.stringify(state)); } catch (_) {} }
   function controls(value) { busy=value; ["wb-detail","wb-history","wb-list","wb-confirm","wb-settings"].forEach(function(id){el(id).setAttribute("aria-busy",String(value)); el(id).querySelectorAll("button,input,select,textarea").forEach(function(n){if(value){n.dataset.wasDisabled=String(n.disabled);n.disabled=true;}else if(n.dataset.wasDisabled!==undefined){n.disabled=n.dataset.wasDisabled==="true";delete n.dataset.wasDisabled;}});}); }
   function invalidate() { var hadFresh=!!fresh; fresh=""; if(timer) clearTimeout(timer); timer=null; var n=el("wb-apply"); if(n) n.hidden=true; var plan=el("wb-detail-body").querySelector(".wb-plan"); if(hadFresh&&plan){plan.querySelector("h3").textContent="旧预览已失效";plan.lastElementChild.textContent="选项、资料或有效期已变化，请重新生成预览。";} }
-  function show(view) { ["list","detail","history","settings"].forEach(function(v){el("wb-"+v).hidden=v!==view;}); el("vm-collection-work").hidden=view!=="collection"; document.querySelectorAll("[data-wb-nav]").forEach(function(a){if(a.dataset.wbNav===(view==="detail"?"pending":view==="list"?"pending":view)) a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}); }
-  function openCase(id) { if(!busy) location.hash="case-"+Number(id); }
+  function show(view) { ["list","detail","history","settings"].forEach(function(v){el("wb-"+v).hidden=v!==view;}); el("vm-collection-work").hidden=view!=="collection"; document.querySelectorAll("[data-wb-nav]").forEach(function(a){if(a.dataset.wbNav===(view==="detail" && caseHistoryPage()?"history":view==="detail" || view==="list"?"pending":view)) a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}); }
+  function caseHistoryPage() { return (history.state || {}).reviewHistoryPage; }
+  function openCase(id) {
+    var hash = "#case-" + Number(id);
+    if (busy || location.hash === hash) return;
+    history.pushState({reviewOrigin:true,reviewHistoryPage:caseHistoryPage() || 0}, "", hash);
+    route();
+  }
+  function returnToList() {
+    if (history.state && history.state.reviewOrigin) history.back();
+    else location.hash = "pending";
+  }
   function loadList() {
     var ticket=++seq; save(); show("list"); el("wb-table").hidden=true; el("wb-list-state").hidden=false; el("wb-list-state").textContent="正在搜索全部候选影片…"; el("wb-count").textContent="";
     request(url(urls.read,Object.assign({view:"list"},state))).then(function(data){
@@ -483,14 +493,16 @@
       if(job.actions.recover)host.appendChild(button("核验执行结果",function(){confirmAction("按任务 #"+job.job_id+" 保存的快照核验并恢复未完成操作。后台会检查实际资源和依赖。","核验并恢复",function(){act("merge_recover",{job_id:job.job_id});});}));
     }
     var timeline=node("details",undefined,"wb-section");timeline.appendChild(node("summary","本影片对的审核时间线"));timeline.appendChild(events(d.events||[]));host.appendChild(timeline);
-    actions.appendChild(button("返回列表",function(){location.hash="pending";}));
+    actions.appendChild(button(caseHistoryPage() ? "返回处理记录" : "返回列表",returnToList));
   }
   function loadDetail(id) {
-    var ticket=++seq;invalidate();target=0;separate=false;show("detail");el("wb-detail-body").textContent="正在读取当前影片资料与审核记录…";el("wb-decision").textContent="";state.focus=id;save();
+    var ticket=++seq;invalidate();target=0;separate=false;show("detail");el("wb-detail-body").textContent="正在读取当前影片资料与审核记录…";el("wb-decision").textContent="";el("wb-back").textContent=caseHistoryPage()?"← 返回处理记录":"← 返回列表";
+    if(!caseHistoryPage()){state.focus=id;save();}
     request(url(urls.read,{view:"detail",issue_id:id})).then(function(d){if(ticket!==seq)return;detail=d;renderDetail();el("wb-detail-title").focus();}).catch(function(e){if(ticket===seq){el("wb-detail-body").textContent=e.message;notice(e.message,true);}});
   }
   function events(items) { var list=node("ul",undefined,"wb-timeline");if(!items.length)list.appendChild(node("li","尚无本版人工审核事件；历史资源任务单独显示。","wb-muted"));items.forEach(function(e){var li=node("li");li.appendChild(node("strong",eventLabels[e.kind]||"审核事件"));li.appendChild(node("p",time(e.created_at)+" · 管理员 #"+e.actor_id+" · 影片 #"+e.left_id+" / #"+e.right_id+(e.job_id>0?" · 任务 #"+e.job_id:""),"wb-muted"));if(e.detail&&e.detail.reason)li.appendChild(node("p",e.detail.reason,"wb-note"));if(e.issue_id)li.appendChild(button("查看影片对",function(){openCase(e.issue_id);}));list.appendChild(li);});return list; }
   function loadHistory() {
+    history.replaceState({reviewHistoryPage:historyPage}, "");
     var ticket=++seq;show("history");el("wb-history-body").textContent="正在读取处理记录…";
     request(url(urls.read,{view:"history",page:historyPage})).then(function(data){
       if(ticket!==seq)return;var host=el("wb-history-body");host.textContent="";host.appendChild(node("h3","人工审核事件"));host.appendChild(events(data.items));host.appendChild(node("h3","资源任务（包含历史记录）"));
@@ -515,14 +527,14 @@
     }).catch(function(e){el("wb-scan").textContent=e.message;notice(e.message,true);});
   }
   function auditAction(op, extra) {if(busy)return;controls(true);request(urls.audit,{method:"POST",headers:{"X-Requested-With":"XMLHttpRequest"},body:new URLSearchParams(Object.assign({csrf:csrf,__token__:nativeToken,operation:op},extra))}).then(function(){scanStatus();notice("排查设置已更新。");}).catch(function(e){notice(e.message,true);}).finally(function(){controls(false);});}
-  function route() {if(busy)return;if(el("wb-confirm").open){confirmRun=null;el("wb-confirm").close();}invalidate();notice("");var hash=location.hash.slice(1),match=/^case-([1-9][0-9]*)$/.exec(hash);if(match){loadDetail(Number(match[1]));return;}detail=null;++seq;if(hash==="history")loadHistory();else if(hash==="settings"){show("settings");scanStatus();}else if(hash==="collection")show("collection");else loadList();}
+  function route() {if(busy)return;if(el("wb-confirm").open){confirmRun=null;el("wb-confirm").close();}invalidate();notice("");var hash=location.hash.slice(1),match=/^case-([1-9][0-9]*)$/.exec(hash);if(match){loadDetail(Number(match[1]));return;}detail=null;++seq;if(hash==="history"){historyPage=caseHistoryPage() || historyPage;loadHistory();}else if(hash==="settings"){show("settings");scanStatus();}else if(hash==="collection")show("collection");else loadList();}
   try {var stored=JSON.parse(sessionStorage.getItem("vodmerge-workbench-list"));if(stored&&typeof stored==="object")["q","queue","assessment","page","focus"].forEach(function(k){if(stored[k]!==undefined)state[k]=stored[k];});}catch(_){}
   el("wb-query").value=state.q;el("wb-queue").value=state.queue;el("wb-assessment").value=state.assessment;
   el("wb-search-form").onsubmit=function(e){e.preventDefault();state.q=el("wb-query").value.trim();state.queue=el("wb-queue").value;state.assessment=el("wb-assessment").value;state.page=1;state.focus=0;loadList();};
   el("wb-queue").onchange=el("wb-assessment").onchange=function(){el("wb-search-form").requestSubmit();};
   el("wb-reset").onclick=function(){state={q:"",queue:"pending",assessment:"",page:1};el("wb-query").value="";el("wb-queue").value="pending";el("wb-assessment").value="";loadList();};
   el("wb-refresh").onclick=loadList;el("wb-prev").onclick=function(){if(state.page>1){state.page--;loadList();}};el("wb-next").onclick=function(){state.page++;loadList();};
-  el("wb-back").onclick=function(){location.hash="pending";};el("wb-detail-refresh").onclick=function(){if(detail)loadDetail(detail.issue_id);};
+  el("wb-back").onclick=returnToList;el("wb-detail-refresh").onclick=function(){if(detail)loadDetail(detail.issue_id);};
   el("wb-history-refresh").onclick=loadHistory;el("wb-history-prev").onclick=function(){if(historyPage>1){historyPage--;loadHistory();}};el("wb-history-next").onclick=function(){historyPage++;loadHistory();};
   el("wb-status-refresh").onclick=scanStatus;el("wb-ai-settings").onclick=function(){el("vm-open-settings").click();};
   el("wb-confirm-close").onclick=el("wb-confirm-cancel").onclick=function(){el("wb-confirm").close();confirmRun=null;};

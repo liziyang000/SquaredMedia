@@ -272,7 +272,7 @@ describe("React migration routes", () => {
     expect(screen.getByRole("link", { name: "电影银幕精选" })).toHaveAttribute("href", "/category/42");
     expect(screen.getByRole("link", { name: "查看更多" })).toHaveAttribute("href", "/rankings/yearly");
     expect(screen.getByRole("link", { name: "热播榜全站热度" })).toHaveAttribute("href", "/rankings/yearly");
-    expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/login?from=%2F");
     expect(screen.getByRole("navigation", { name: "主导航" }).querySelector('a[href="/categories"]')).toHaveTextContent("视频");
     expect(screen.getByRole("navigation", { name: "主导航" }).querySelector('a[href="/games"]')).toHaveTextContent("游戏");
     expect(screen.getByRole("navigation", { name: "主导航" }).querySelector('a[href="/qixi"]')).not.toBeInTheDocument();
@@ -1349,6 +1349,7 @@ describe("React migration routes", () => {
     );
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
     vi.mocked(fetch).mockImplementation(async (input) => {
+      if (requestAction(input) === "login") return jsonResponse({ code: 401, msg: "验证码错误", data: null }, { ok: false, status: 401 });
       if (requestAction(input) === "session") {
         return jsonResponse({
           code: 1,
@@ -1402,7 +1403,21 @@ describe("React migration routes", () => {
     expect(panel).toHaveAttribute("data-login-pointer", "active");
     frameCallback?.(0);
     expect(panel?.querySelector<HTMLElement>(".login-glass-highlight")?.style.transform).toContain("translate3d");
-    expect(screen.getByRole("button", { name: "登录" })).toHaveClass("login-submit");
+    const submit = screen.getByRole("button", { name: "登录" });
+    expect(submit).toHaveClass("login-submit");
+    const captcha = screen.getByPlaceholderText("输入验证码");
+    const image = screen.getByRole("img", { name: "点击刷新验证码" });
+    const oldSrc = image.getAttribute("src");
+    fireEvent.change(screen.getByPlaceholderText("用户名或邮箱"), { target: { value: "demo" } });
+    fireEvent.change(password, { target: { value: "pass" } });
+    fireEvent.change(captcha, { target: { value: "1234" } });
+    fireEvent.click(submit);
+    expect(await screen.findByRole("alert")).toHaveTextContent("验证码错误");
+    expect(captcha).toHaveValue("");
+    expect(captcha).toHaveFocus();
+    expect(image.getAttribute("src")).not.toEqual(oldSrc);
+    expect(password).toHaveValue("pass");
+    expect(submit).toBeEnabled();
   });
 
   it("renders the React 404 page for an unknown route", async () => {

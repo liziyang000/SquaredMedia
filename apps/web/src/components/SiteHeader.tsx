@@ -150,6 +150,9 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const keyword = searchParams.get("wd") ?? "";
+  const query = searchParams.toString();
+  const returnTo = location.pathname + (query ? "?" + query : "");
+  const loginHref = location.pathname === "/login" ? "/login" : "/login?from=" + encodeURIComponent(returnTo);
   const header = useRef<HTMLElement>(null);
   const [drawerMounted, setDrawerMounted] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -561,7 +564,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
           <div className="user-menu">
             <Link
               className={`user-avatar${userName ? "" : " user-avatar-guest"}`}
-              to={userName ? "/account" : "/login"}
+              to={userName ? "/account" : loginHref}
               aria-label={userName ? `用户中心：${userName}` : "登录"}
             >
               <span className={userName ? "user-avatar-letter" : undefined}>{userName ? Array.from(userName)[0] : "登录"}</span>
@@ -645,7 +648,7 @@ export function SiteHeader({ siteName, categories, userName }: { siteName: strin
                     <AccountLinks onSelect={closeDrawer} />
                   </>
                 ) : (
-                  <Link className="mobile-drawer-login" to="/login" onClick={closeDrawer}>
+                  <Link className="mobile-drawer-login" to={loginHref} onClick={closeDrawer}>
                     登录
                   </Link>
                 )}

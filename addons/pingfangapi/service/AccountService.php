@@ -94,44 +94,53 @@ class AccountService
 
     public function login($username, $password, $captcha)
     {
-        $result = model('User')->login([
-            'user_name' => (string) $username,
-            'user_pwd' => (string) $password,
-            'verify' => (string) $captcha,
-            'openid' => '',
-            'col' => '',
-        ], ['return_meta' => true]);
+        try {
+            $result = model('User')->login([
+                'user_name' => (string) $username,
+                'user_pwd' => (string) $password,
+                'verify' => (string) $captcha,
+                'openid' => '',
+                'col' => '',
+            ], ['return_meta' => true]);
+        } catch (\Throwable $e) {
+            DeviceSession::invalidateCurrentLogin();
+            $this->clearCurrentUser();
+            $this->logFailure('native login', $e);
+            throw new ApiException(500, '登录服务暂时不可用，请稍后重试');
+        }
 
-        if (!is_array($result) || intval(isset($result['code']) ? $result['code'] : 0) !== 1 || empty($result['meta'])) {
+        if (!is_array($result) || intval(isset($result['code']) ? $result['code'] : 0) !== 1) {
             $message = is_array($result) && !empty($result['msg']) ? (string) $result['msg'] : '用户名或密码错误';
             throw new ApiException(401, $message);
         }
 
+        $message = '设备会话创建失败，请重试';
         try {
+            if (empty($result['meta']['user_id'])) {
+                throw new \RuntimeException('Missing login metadata.');
+            }
             DeviceSession::registerLogin($result['meta']);
+            $message = '登录状态创建失败，请重试';
+            $this->rotateSession();
+            $this->clearCurrentUser();
+            $session = $this->sessionData();
+            if (empty($session['authenticated'])) {
+                throw new \RuntimeException('Session unavailable after login.');
+            }
+            return $session;
         } catch (\Throwable $e) {
-            try {
-                DeviceSession::logoutCurrentDevice(intval(isset($result['meta']['user_id']) ? $result['meta']['user_id'] : 0));
-            } catch (\Throwable $ignored) {
+            if (!empty($result['meta']['user_id'])) {
+                try {
+                    DeviceSession::logoutCurrentDevice(intval($result['meta']['user_id']));
+                } catch (\Throwable $cleanupError) {
+                    $this->logFailure('revoke logout device', $cleanupError);
+                }
             }
-            model('User')->logout();
+            DeviceSession::invalidateCurrentLogin();
+            $this->clearCurrentUser();
             $this->logFailure('register device login', $e);
-            throw new ApiException(500, '设备会话创建失败，请重试');
+            throw new ApiException(500, $message);
         }
-
-        $this->rotateSession();
-        $this->clearCurrentUser();
-        $session = $this->sessionData();
-        if (empty($session['authenticated'])) {
-            try {
-                DeviceSession::logoutCurrentDevice(intval($result['meta']['user_id']));
-            } catch (\Throwable $ignored) {
-            }
-            model('User')->logout();
-            throw new ApiException(500, '登录状态创建失败，请重试');
-        }
-
-        return $session;
     }
 
     public function logout()
@@ -150,7 +159,7 @@ class AccountService
             }
         }
 
-        model('User')->logout();
+        DeviceSession::invalidateCurrentLogin();
         $this->rotateSession();
         $this->clearCurrentUser();
 
@@ -1267,6 +1276,7 @@ class AccountService
     private function logFailure($action, \Throwable $e)
     {
         $actions = [
+            'native login' => 'native_login',
             'register device login' => 'register_login',
             'read logout user' => 'read_logout_user',
             'revoke logout device' => 'revoke_logout_device',

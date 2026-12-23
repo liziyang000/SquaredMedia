@@ -470,7 +470,7 @@ assert.doesNotMatch(mobileDrawerLinks, /user\/plays/);
 assert.match(head, /class="mobile-drawer-section mobile-drawer-account"/);
 assert.match(head, /<span>账号<\/span>/);
 assert.match(head, /class="mobile-drawer-user"/);
-assert.match(head, /class="mobile-drawer-login" href="\{:mac_url\('user\/login'\)\}">登录<\/a>/);
+assert.match(head, /class="mobile-drawer-login" href="\{:mac_url\('user\/login'\)\}" data-login-link>登录<\/a>/);
 assert.match(head, /<a href="\{:mac_url\('user\/index'\)\}">用户中心<\/a>/);
 assert.match(head, /<a href="\{:mac_url\('user\/favs'\)\}">我的收藏<\/a>/);
 assert.match(head, /class="mobile-drawer-cats"/);
@@ -1127,16 +1127,19 @@ assert.match(play, /\{\$player_js\}/);
 assert.doesNotMatch(play, /\{\$maccms\.path_tpl\}js\/hls\.min\.js/);
 assert.doesNotMatch(play, /\{\$maccms\.path_tpl\}js\/pingfang-player\.js/);
 assert.match(play, /mac_ulog_set/);
-assert.match(play, /data-next-play-url="\{\$obj\.player_info\.link_next\}"/);
+assert.match(play, /data-next-play-url="\{\$next_url\}"/);
 assert.match(play, /data-source-quality-vod-id="\{\$obj\.vod_id\}"/);
 assert.match(play, /data-source-quality-sid="\{\$param\.sid\}"/);
 assert.match(play, /data-source-quality-nid="\{\$param\.nid\}"/);
 assert.match(play, /data-source-quality-sid="\{\$vo\.sid\}"/);
 assert.match(play, /player-toolbar/);
 assert.match(play, /class="player-shell" role="region" aria-label="视频播放器"[\s\S]*class="player-toolbar" role="group" aria-label="播放控制"/);
-assert.match(play, /\{if condition="\$param\.nid gt 1"\}[\s\S]*\{\$obj\.player_info\.link_pre\}[\s\S]*上一集/);
+assert.match(play, /array_column\(\$obj\['vod_play_list'\]\[\$param\['sid'\]\]\['urls'\], 'nid'\)/);
+assert.match(play, /\$episode_ids\[\$position - 1\][\s\S]*\$episode_ids\[\$position \+ 1\]/);
+assert.match(play, /'sid'=>\$param\.sid,'nid'=>\$previous_id[\s\S]*上一集/);
+assert.match(play, /'sid'=>\$param\['sid'\], 'nid'=>\$next_id/);
 assert.match(play, /href="#episodeList" data-episode-drawer-toggle aria-controls="episodeList" aria-expanded="false">选集<\/a>/);
-assert.match(play, /\$obj\.player_info\.link_next[\s\S]*下一集/);
+assert.match(play, /\$next_url[\s\S]*下一集/);
 assert.match(play, /id="episodeList" aria-label="选集列表" data-episode-drawer/);
 assert.match(play, /class="episode-drawer-head"[\s\S]*id="episodeDrawerTitle"[\s\S]*data-episode-drawer-close/);
 assert.match(play, /\$vo\.sid eq \$param\.sid and \$vo2\.nid eq \$param\.nid/);
@@ -3587,7 +3590,7 @@ assert.match(
 assert.match(apiAccountService, /DeviceSession::registerLogin/);
 assert.match(
   apiAccountService,
-  /public function logout\(\)[\s\S]*?DeviceSession::logoutCurrentDevice[\s\S]*?catch \(\\Throwable \$e\)[\s\S]*?logFailure\('revoke logout device'[\s\S]*?model\('User'\)->logout\(\)[\s\S]*?rotateSession\(\)/
+  /public function logout\(\)[\s\S]*?DeviceSession::logoutCurrentDevice[\s\S]*?catch \(\\Throwable \$e\)[\s\S]*?logFailure\('revoke logout device'[\s\S]*?DeviceSession::invalidateCurrentLogin\(\)[\s\S]*?rotateSession\(\)/
 );
 assert.doesNotMatch(apiAccountService, /token_hash.*=>/);
 assert.match(apiAccountService, /public function requirements\(\)/);
@@ -4353,7 +4356,8 @@ assert.match(style, /\.mobile-drawer\.is-animating\s*\{[\s\S]*?will-change: tran
 assert.doesNotMatch(extractCssRule(style, ".mobile-drawer"), /will-change/);
 assert.doesNotMatch(style, /\.liquid-lens/);
 assert.doesNotMatch(bannerBgBeforeRule, /will-change/);
-assert.match(appJs, /window\.location\.href = redirect/);
+assert.match(appJs, /window\.location\.href = loginReturnUrl\(form\)/);
+assert.match(userLoginPage, /data-login-error role="alert"/);
 assert.match(appJs, /initFavoriteButtons/);
 assert.match(appJs, /data-favorite-action/);
 assert.match(appJs, /pingfang_favorite_/);

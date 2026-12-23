@@ -179,11 +179,15 @@ namespace {
     };
     $deviceUserModel = new class {
         public $logoutCalls = 0;
+        public $logoutException = false;
 
         public function logout()
         {
             global $deviceCookies;
             $this->logoutCalls++;
+            if ($this->logoutException) {
+                throw new \RuntimeException('native logout unavailable');
+            }
             foreach (['user_id', 'user_name', 'group_id', 'group_name', 'user_check', 'user_portrait'] as $name) {
                 unset($deviceCookies[$name]);
             }
@@ -268,6 +272,7 @@ namespace {
         $deviceConfig = [];
         $deviceModelRequests = [];
         $deviceUserModel->logoutCalls = 0;
+        $deviceUserModel->logoutException = false;
         Db::$tables = ['pingfang_device_session' => [], 'user' => []];
         Db::$throwOnSelect = false;
         Db::$failUpdate = false;
@@ -517,6 +522,12 @@ namespace {
     $assertSame(false, array_key_exists('token_hash', $rows[0]), 'Session hashes must not be exposed to templates.');
     $assertSame(false, array_key_exists('login_check_hash', $rows[0]), 'Native login hashes must not be exposed to templates.');
     $assertTrue(strpos($rows[0]['user_agent_display'], '&lt;img') === 0, 'User-agent output must be HTML escaped.');
+
+    $reset();
+    $deviceCookies = array_fill_keys(['user_id', 'user_name', 'group_id', 'group_name', 'user_check', 'user_portrait', 'pfv_device_token'], 'fixture');
+    $deviceUserModel->logoutException = true;
+    DeviceSession::invalidateCurrentLogin();
+    $assertSame([], $deviceCookies, 'A native logout exception must still clear every login cookie.');
 
     echo "DeviceSession behavior tests passed.\n";
 }

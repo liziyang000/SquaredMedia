@@ -1,18 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type CaptchaFieldProps = {
   url: string;
   value: string;
   onChange: (value: string) => void;
+  refreshKey?: number;
   variant?: "default" | "login";
 };
 
-export function CaptchaField({ url, value, onChange, variant = "default" }: CaptchaFieldProps) {
+export function CaptchaField({ url, value, onChange, refreshKey = 0, variant = "default" }: CaptchaFieldProps) {
   const [revision, setRevision] = useState(0);
   const separator = url.includes("?") ? "&" : "?";
   const imageUrl = `${url}${separator}_=${revision}`;
 
-  useEffect(() => setRevision(Date.now()), []);
+  const loginInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setRevision(Date.now());
+    if (refreshKey) loginInput.current?.focus();
+  }, [refreshKey]);
 
   if (variant === "login") {
     return (
@@ -27,6 +32,7 @@ export function CaptchaField({ url, value, onChange, variant = "default" }: Capt
             </svg>
             <input
               id="reactLoginVerify"
+              ref={loginInput}
               value={value}
               onChange={(event) => onChange(event.currentTarget.value)}
               autoComplete="off"
@@ -38,7 +44,16 @@ export function CaptchaField({ url, value, onChange, variant = "default" }: Capt
           <span className="login-captcha-image">
             <img src={imageUrl} alt="点击刷新验证码" />
           </span>
-          <button type="button" className="login-captcha-refresh" aria-label="换一张验证码" onClick={() => setRevision(Date.now())}>
+          <button
+            type="button"
+            className="login-captcha-refresh"
+            aria-label="换一张验证码"
+            onClick={() => {
+              onChange("");
+              setRevision(Date.now());
+              loginInput.current?.focus();
+            }}
+          >
             <svg className="login-icon-refresh" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 7v5h-5M4 17v-5h5m9.2-3A7 7 0 0 0 6.7 6.4L4 9m16 6-2.7 2.6A7 7 0 0 1 5.8 15" />
             </svg>

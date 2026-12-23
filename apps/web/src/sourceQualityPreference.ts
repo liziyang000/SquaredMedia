@@ -114,12 +114,12 @@ export function storeSourceQualityPreference(
   storage: Storage,
   vodId: string | number,
   episodeNo: string | number,
-  quality: SourceQualityData,
+  quality: SourceQualityData | null,
   now = Date.now()
 ): SourceQualityPreference | null {
   const key = preferenceKey(vodId, episodeNo);
   if (!key) return null;
-  const sources = quality.sources.filter((source) => source.available && positiveIntegerString(source.sid));
+  const sources = (quality?.sources ?? []).filter((source) => source.available && positiveIntegerString(source.sid));
   if (sources.length > 1) {
     const records = new Map<number, PlaybackQoeRecord | null>();
     for (const { sid } of sources) {
@@ -154,7 +154,7 @@ export function storeSourceQualityPreference(
   return record;
 }
 
-function normalizeEpisodeName(value: string) {
+export function normalizeEpisodeName(value: string) {
   const label = value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
   if (label === "备用正片") return "正片";
   const number = label.match(/^(?:第\s*(\d+)\s*集|(?:ep(?:isode)?\.?\s*)?(\d+))$/);

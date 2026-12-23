@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import { contentApi, sourceQualityApi } from "../api/deferred";
 import type { ContentApi, ContentDetailData } from "../api/content";
@@ -9,7 +9,6 @@ import { Link, useParams } from "../app/routing";
 import { DetailBoundary } from "../components/ContentBoundary";
 import { Artwork, EmptyState, PageStatus, VodCard } from "../components/PagePrimitives";
 import type { SourceQualityView } from "../components/SourceQualityPanel";
-import type { SourceQualityPreference } from "../sourceQualityPreference";
 import { EpisodeSections, MissingContentPage, groupEpisodes, useDocumentTitle, watchHref } from "./ContentSections";
 import { VodFavoriteButton, VodInteractions } from "./VodActions";
 
@@ -37,17 +36,14 @@ function VodDetailContent({ content, qualityApi }: { content: ContentDetailData;
     return () => observer.disconnect();
   }, [video.id]);
   const [qualityView, setQualityView] = useState<SourceQualityView | null>(null);
-  const [recommendation, setRecommendation] = useState<{ sourceId: string; episodeNo: number } | null>(null);
-  const onRecommendation = useCallback((preference: SourceQualityPreference | null, episodeNo: number) => {
-    setRecommendation(preference ? { sourceId: preference.recommendedSourceId, episodeNo } : null);
-  }, []);
-  const recommendedEpisode = recommendation
-    ? groups.find((group) => group.sourceId === recommendation.sourceId)?.episodes.find((episode) => episode.no === recommendation.episodeNo)
-    : undefined;
-  const firstEpisode = recommendedEpisode ?? groups[0]?.episodes[0];
+  const reference = groups.find((group) => group.episodes.length > 0);
+  const selectedNo = qualityView?.episodeNo;
+  const recommended = qualityView?.data?.recommended_sid;
+  const source = recommended ? groups.find((group) => group.sourceId === String(recommended)) : reference;
+  const firstEpisode = source?.episodes.find((episode) => episode.no === selectedNo) ?? reference?.episodes[0];
   const related = content.related;
 
-  const previewEpisode = groups.find((group) => group.episodes.length > 0)?.episodes[0];
+  const previewEpisode = reference?.episodes[0];
   const qualityPlaceholder = (
     <div className="source-quality-panel" aria-busy="true">
       <div className="source-quality-copy">
@@ -157,7 +153,7 @@ function VodDetailContent({ content, qualityApi }: { content: ContentDetailData;
       <section className="wrap content-section" aria-label="播放选集" ref={qualitySection}>
         {qualityVisible ? (
           <Suspense fallback={qualityPlaceholder}>
-            <SourceQualityPanel vodId={video.id} groups={groups} api={qualityApi} onViewChange={setQualityView} onRecommendation={onRecommendation} />
+            <SourceQualityPanel vodId={video.id} groups={groups} api={qualityApi} onViewChange={setQualityView} />
           </Suspense>
         ) : (
           qualityPlaceholder
@@ -210,7 +206,7 @@ export function VodDetailPage({ api = contentApi, qualityApi = sourceQualityApi 
         </Suspense>
       }
     >
-      {(content) => <VodDetailContent content={content} qualityApi={qualityApi} />}
+      {(content) => <VodDetailContent key={content.video.id} content={content} qualityApi={qualityApi} />}
     </DetailBoundary>
   );
 }

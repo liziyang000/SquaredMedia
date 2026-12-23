@@ -944,52 +944,128 @@
     }
   }
 
-  function initLoginForms(root) {
+  function loginReturnUrl(form) {
+    var fallback = normalizeHomeUrl(form.getAttribute("data-success-redirect"));
+    var current = new URL(window.location.href);
+    var returnUrl = current.searchParams.get("redirect") || document.referrer;
+    if (!returnUrl) return fallback;
+
+    try {
+      var target = new URL(returnUrl, current);
+      current.searchParams.delete("redirect");
+      current.hash = "";
+      var destination = new URL(target.href);
+      destination.searchParams.delete("redirect");
+      destination.hash = "";
+      if (target.origin === current.origin && destination.href !== current.href && !/\/(?:login|logout)(?:\.|\/|$)/i.test(target.pathname)) return target.href;
+    } catch (error) {}
+    return fallback;
+  }
+
+  function refreshLoginVerify(scope) {
+    var image = scope.querySelector(".mac_verify_img");
+    var preview = scope.querySelector(".login-captcha-preview");
+    var input = scope.querySelector('input[name="verify"]:not([type="hidden"])');
+    if (input) input.value = "";
+    if (image) {
+      var url = new URL(image.src, window.location.href);
+      url.searchParams.set("_", String(Date.now()));
+      image.src = url.href;
+    }
+    if (preview) {
+      var codes = ["6B8Y", "K4M9", "P7X2", "R5N8"];
+      var currentIndex = codes.indexOf(preview.textContent.trim());
+      preview.textContent = codes[(currentIndex + 1) % codes.length];
+      preview.setAttribute("aria-label", "验证码 " + preview.textContent.split("").join(" "));
+    }
+    return input;
+  }
+
+  function initLoginForms(root, signal) {
     var scope = root || document;
     scope.querySelectorAll("[data-login-form]").forEach(function (form) {
       if (form.dataset.loginReady === "true") return;
       form.dataset.loginReady = "true";
+      var error = form.querySelector("[data-login-error]");
+      var requestController;
 
-      form.addEventListener("submit", function (event) {
-        event.preventDefault();
-        if (form.dataset.loginSubmitting === "true") return;
+      function fail(message) {
+        setLoginSubmitting(form, false);
+        error.textContent = message;
+        error.hidden = false;
+        var verify = refreshLoginVerify(form);
+        error.scrollIntoView({ block: "nearest" });
+        (verify || error).focus({ preventScroll: true });
+      }
 
-        if (!window.fetch || !window.FormData) {
-          showSiteNotice("当前浏览器不支持快捷登录，请更换浏览器后重试", "error");
-          return;
-        }
+      if (signal) {
+        signal.addEventListener(
+          "abort",
+          function () {
+            if (requestController) requestController.abort();
+          },
+          { once: true }
+        );
+      }
 
-        setLoginSubmitting(form, true);
-        fetch(form.action, {
-          method: (form.method || "post").toUpperCase(),
-          body: new FormData(form),
-          credentials: "same-origin",
-          headers: {
-            "X-Requested-With": "XMLHttpRequest"
+      form.addEventListener(
+        "submit",
+        function (event) {
+          event.preventDefault();
+          if (form.dataset.loginSubmitting === "true") return;
+
+          if (!window.fetch || !window.FormData) {
+            fail("当前浏览器不支持快捷登录，请更换浏览器后重试");
+            return;
           }
-        })
-          .then(function (response) {
-            return response.json();
-          })
-          .then(function (data) {
-            var isSuccess = String(data.code) === "1";
-            var message = data.msg || (isSuccess ? "登录成功" : "登录失败");
 
-            if (isSuccess) {
-              queueSiteNotice(message, "success");
-              var redirect = normalizeHomeUrl(form.getAttribute("data-success-redirect"));
-              window.location.href = redirect;
-              return;
-            }
+          error.hidden = true;
+          error.textContent = "";
+          setLoginSubmitting(form, true);
+          var controller = new AbortController();
+          requestController = controller;
+          var timer = window.setTimeout(function () {
+            controller.abort();
+          }, 10000);
+          Promise.resolve()
+            .then(function () {
+              return window.fetch(form.action, {
+                method: (form.method || "post").toUpperCase(),
+                body: new FormData(form),
+                credentials: "same-origin",
+                signal: controller.signal,
+                headers: {
+                  "X-Requested-With": "XMLHttpRequest",
+                  Accept: "application/json"
+                }
+              });
+            })
+            .then(function (response) {
+              return response.json();
+            })
+            .then(function (data) {
+              if (controller.signal.aborted) return;
+              var isSuccess = String(data.code) === "1";
+              var message = data.msg || (isSuccess ? "登录成功" : "登录失败");
 
-            setLoginSubmitting(form, false);
-            showSiteNotice(message, "error");
-          })
-          .catch(function () {
-            setLoginSubmitting(form, false);
-            showSiteNotice("登录请求失败，请稍后重试", "error");
-          });
-      });
+              if (isSuccess) {
+                queueSiteNotice(message, "success");
+                window.location.href = loginReturnUrl(form);
+                return;
+              }
+
+              fail(message);
+            })
+            .catch(function () {
+              if (signal && signal.aborted) return;
+              fail(controller.signal.aborted ? "登录请求超时，请重试" : "登录请求失败，请稍后重试");
+            })
+            .finally(function () {
+              window.clearTimeout(timer);
+            });
+        },
+        { signal: signal }
+      );
     });
   }
 
@@ -1016,25 +1092,7 @@
       button.dataset.loginControlReady = "true";
 
       button.addEventListener("click", function () {
-        var field = button.closest(".login-field");
-        var image = field && field.querySelector(".mac_verify_img");
-        var preview = field && field.querySelector(".login-captcha-preview");
-
-        if (image) {
-          try {
-            var url = new URL(image.src, window.location.href);
-            url.searchParams.set("_", String(Date.now()));
-            image.src = url.toString();
-          } catch (error) {
-            image.setAttribute("src", image.src);
-          }
-        }
-
-        if (preview) {
-          var codes = ["6B8Y", "K4M9", "P7X2", "R5N8"];
-          var currentIndex = codes.indexOf(preview.textContent.trim());
-          preview.textContent = codes[(currentIndex + 1) % codes.length];
-        }
+        refreshLoginVerify(button.closest(".login-field"));
       });
     });
   }
@@ -1961,6 +2019,7 @@
       var observation = context && readPlaybackQoe(context.vodId, candidateNid, sid);
       if (healthyOnly && observation && observation.status === "failed") continue;
       links.push({
+        link: matches[0],
         target: target,
         sid: sid,
         nid: candidateNid,
@@ -2071,7 +2130,7 @@
     } catch (error) {}
   }
 
-  function navigateToPlaybackLine(candidate, currentTime, mode) {
+  function preparePlaybackLineSwitch(candidate, currentTime, mode) {
     var time = Number(currentTime);
     var previous = readAlternatePlaybackResume();
     if (previous && previous.target === currentPlaybackUrl() && previous.time > time) {
@@ -2079,8 +2138,33 @@
     }
     storeAlternatePlaybackResume(candidate.target, time);
     markPlaybackLineSwitch(candidate, mode);
+  }
+
+  function navigateToPlaybackLine(candidate, currentTime, mode) {
+    preparePlaybackLineSwitch(candidate, currentTime, mode);
     window.location.href = candidate.target;
     return true;
+  }
+
+  function initManualLineResume() {
+    var list = document.getElementById("episodeList");
+    if (!list || !playbackQualityContext()) return;
+    list.addEventListener("click", function (event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      var link = event.target.closest(".episode-grid a");
+      if (!link || link.target === "_blank") return;
+      var candidate = alternatePlaybackLinks().find(function (item) {
+        return item.link === link;
+      });
+      if (!candidate) return;
+      var video = document.querySelector(".player-shell video");
+      if (!video) {
+        var frame = document.querySelector(".player-shell iframe");
+        var doc = frame && frame.contentDocument;
+        video = doc && doc.querySelector("video");
+      }
+      preparePlaybackLineSwitch(candidate, video && video.currentTime, "manual");
+    });
   }
 
   function switchToAlternatePlaybackLine(currentTime) {
@@ -2144,7 +2228,7 @@
 
   function getNextPlaybackUrl() {
     var holder = document.querySelector("[data-next-play-url]");
-    if (!holder) return "";
+    if (!holder) return null;
 
     var nextUrl = normalizePlaybackUrl(holder.getAttribute("data-next-play-url"));
     if (!nextUrl || nextUrl === currentPlaybackUrl()) return "";
@@ -2152,8 +2236,6 @@
   }
 
   function syncMacPlayerNextUrl(nextUrl) {
-    if (!nextUrl) return;
-
     if (window.MacPlayer) {
       window.MacPlayer.PlayLinkNext = nextUrl;
     }
@@ -2211,9 +2293,9 @@
 
   function initAutoNextPlayback() {
     var nextUrl = getNextPlaybackUrl();
-    if (!nextUrl) return;
-
+    if (nextUrl === null) return;
     syncMacPlayerNextUrl(nextUrl);
+    if (!nextUrl) return;
     bindAutoNextDocument(document);
     bindAutoNextFrames(document);
 
@@ -2829,42 +2911,49 @@
   }
 
   function resetSourceQualityRecommendation(section, nid) {
-    var firstLink = null;
-    section.querySelectorAll("[data-source-quality-sid]").forEach(function (sourceBox) {
-      sourceBox.classList.remove("is-source-recommended");
-      var link = sourceQualityEpisodeLink(sourceBox, nid);
-      if (link) {
-        link.classList.remove("is-source-recommended");
-        if (!firstLink) firstLink = link;
-      }
+    section.querySelectorAll(".is-source-recommended").forEach(function (item) {
+      item.classList.remove("is-source-recommended");
     });
-
+    var first = section.querySelector("[data-source-quality-sid]");
+    var link = first && sourceQualityEpisodeLink(first, nid);
     var primary = document.querySelector("[data-source-quality-primary]");
-    if (primary && firstLink) primary.href = firstLink.href;
+    if (primary && link) primary.href = link.href;
   }
 
-  function applySourceQualityRecommendation(vodId, section, nid, payload) {
-    resetSourceQualityRecommendation(section, nid);
-    var preference = storeSourceQualityPreference(vodId, nid, payload);
-    if (!preference) return "";
-
-    var recommendedBox = Array.prototype.slice.call(section.querySelectorAll("[data-source-quality-sid]")).find(function (sourceBox) {
-      return positiveIntegerString(sourceBox.getAttribute("data-source-quality-sid")) === preference.recommendedSid;
+  function applySourceQualityRecommendation(vodId, section, nid, payload, label) {
+    var boxes = new Map();
+    section.querySelectorAll("[data-source-quality-sid]").forEach(function (box) {
+      boxes.set(box.getAttribute("data-source-quality-sid"), box);
     });
-    if (!recommendedBox) return "";
-
-    recommendedBox.classList.add("is-source-recommended");
-    var recommendedLink = sourceQualityEpisodeLink(recommendedBox, nid);
-    if (recommendedLink) {
-      recommendedLink.classList.add("is-source-recommended");
+    var reference = boxes.values().next().value;
+    var unique = label && reference && playbackEpisodesNamed(reference, label).length === 1;
+    var sources = payload.sources.map(function (source) {
+      if (source.status === "missing") return source;
+      var box = boxes.get(String(source.sid));
+      var matches = unique && box && playbackEpisodesNamed(box, label);
+      if (
+        matches &&
+        matches.length === 1 &&
+        matches[0].getAttribute("data-source-quality-nid") === nid &&
+        String(source.nid) === nid &&
+        normalizeEpisodeLabel(source.episode_name) === label
+      )
+        return source;
+      return Object.assign({}, source, { status: "unsupported", available: false, message: "未能确认同一集" });
+    });
+    var preference = storeSourceQualityPreference(vodId, nid, { sources: sources });
+    var sid = preference && preference.recommendedSid;
+    var recommendedBox = boxes.get(sid);
+    if (recommendedBox) {
+      recommendedBox.classList.add("is-source-recommended");
+      var link = sourceQualityEpisodeLink(recommendedBox, nid);
+      link.classList.add("is-source-recommended");
       var primary = document.querySelector("[data-source-quality-primary]");
-      if (primary) primary.href = recommendedLink.href;
+      if (primary) primary.href = link.href;
     }
-
-    var recommendedSource = payload.sources.find(function (source) {
-      return positiveIntegerString(source.sid) === preference.recommendedSid;
+    return sources.map(function (source) {
+      return Object.assign({}, source, { recommended: String(source.sid) === sid });
     });
-    return recommendedSource && recommendedSource.from ? String(recommendedSource.from) : "线路 " + preference.recommendedSid;
   }
 
   function initSourceQuality(root) {
@@ -2923,7 +3012,8 @@
 
             var availableCount = 0;
             var sourceMap = {};
-            response.data.sources.forEach(function (source) {
+            var sources = applySourceQualityRecommendation(vodId, section, requestedNid, response.data, normalizeEpisodeLabel(selected.textContent));
+            sources.forEach(function (source) {
               sourceMap[String(source.sid)] = source;
               if (source.available) availableCount++;
             });
@@ -2938,7 +3028,10 @@
               setSourceQualityResult(result, source, String(source.status || "failed"));
             });
 
-            var recommendedFrom = applySourceQualityRecommendation(vodId, section, requestedNid, response.data);
+            var recommended = sources.find(function (source) {
+              return source.recommended;
+            });
+            var recommendedFrom = recommended && (recommended.from || "线路 " + recommended.sid);
             summary.textContent =
               "检测完成：" +
               availableCount +
@@ -2953,6 +3046,7 @@
           })
           .catch(function (error) {
             if (currentRequest !== requestNumber) return;
+            storeSourceQualityPreference(vodId, requestedNid, null);
             results.forEach(function (result) {
               setSourceQualityResult(result, { status: "failed", message: "检测失败" }, "failed");
             });
@@ -3139,6 +3233,13 @@
   initSearchForms(document);
   showQueuedSiteNotice();
   initLoginForms(document);
+  document.querySelectorAll("[data-login-link]").forEach(function (link) {
+    link.addEventListener("click", function () {
+      var target = new URL(link.href, window.location.href);
+      target.searchParams.set("redirect", window.location.pathname + window.location.search + window.location.hash);
+      link.href = target.href;
+    });
+  });
   initLoginControls(document);
   initLoginGlass(document);
   initLogoutLinks(document);
@@ -3149,6 +3250,7 @@
   initHomeLatestTabs();
   initHomeContinueWatching(document);
   initAutoNextPlayback();
+  initManualLineResume();
   initFilterDrawers(document);
   initEpisodeDrawer(document);
   initDynamicVodFilters(document);

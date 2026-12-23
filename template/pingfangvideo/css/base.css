@@ -4022,7 +4022,26 @@ textarea:focus-visible,
   font-weight: 800;
 }
 
+.device-details summary {
+  width: fit-content;
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--brand-2);
+}
+
+.device-feedback:not(:empty) {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.device-status.device-status-offline {
+  color: var(--muted);
+  background: var(--surface);
+}
+
 .device-meta {
+  overflow-wrap: anywhere;
   display: grid;
   gap: 6px;
   color: var(--muted);

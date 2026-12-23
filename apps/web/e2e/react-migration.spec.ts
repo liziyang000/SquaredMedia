@@ -321,6 +321,15 @@ test("catalog filters, playback completion and system routes keep their behavior
   await page.locator(".player-shell video").dispatchEvent("ended");
   await expect(page).toHaveURL(/\/watch\/2\/1\/202$/);
 
+  await expect(page.locator('.player-toolbar a[rel="prev"]')).toHaveAttribute("href", "/watch/2/1/201");
+  await expect(page.locator('.player-toolbar a[rel="next"]')).toHaveAttribute("href", "/watch/2/1/203");
+  await page.locator(".player-shell video").dispatchEvent("ended");
+  await expect(page).toHaveURL(/\/watch\/2\/1\/203$/);
+  await expect(page.locator('.player-toolbar a[rel="prev"]')).toHaveAttribute("href", "/watch/2/1/202");
+  await expect(page.locator('.player-toolbar a[rel="next"]')).toHaveCount(0);
+  await page.locator(".player-shell video").dispatchEvent("ended");
+  await expect(page).toHaveURL(/\/watch\/2\/1\/203$/);
+
   await page.goto("/status?title=安全跳转&to=https%3A%2F%2Fevil.example&delay=2");
   await expect(page.getByRole("heading", { name: "系统提示" })).toBeVisible();
   await expect(page.getByRole("link", { name: "立即前往" })).toHaveAttribute("href", "/");
@@ -418,6 +427,22 @@ test("master themes and member games keep their React behavior", async ({ page }
   expect(browserErrors).toEqual([]);
 });
 
+test("detail keeps the selected episode when probing fails and login returns to the same page", async ({ page }) => {
+  await blockExternalResources(page);
+  await page.route("**/index.php/pingfangdevice/sourceQuality", (route) => route.fulfill({ json: { code: 1004, msg: "线路检测失败", data: null } }));
+  await page.goto("/vod/2?entry=library");
+  await page.getByRole("region", { name: "播放选集" }).scrollIntoViewIfNeeded();
+  await page.getByLabel("测速集数").selectOption("2");
+  await expect(page.locator(".source-quality-summary")).toContainText("线路检测失败");
+  await expect(page.locator(".detail-actions .primary-btn")).toHaveAttribute("href", "/watch/2/1/202");
+  await page.getByRole("link", { name: "登录", exact: true }).click();
+  await expect(page).toHaveURL(/\/login\?from=%2Fvod%2F2%3Fentry%3Dlibrary$/);
+  await page.getByLabel("账号").fill("demo");
+  await page.locator('input[name="password"]').fill("demo123");
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page).toHaveURL(/\/vod\/2\?entry=library$/);
+});
+
 test("account writes cover selection, deletion, comments, devices and logout", async ({ page }) => {
   await blockExternalResources(page);
   const browserErrors = observeBrowserErrors(page);
@@ -470,9 +495,14 @@ test("account writes cover selection, deletion, comments, devices and logout", a
   const revoke = page.getByRole("button", { name: "撤销" });
   await expect(revoke).toHaveCount(1);
   const before = await page.locator(".device-card").count();
+  const details = page.locator(".device-card details").first();
+  await expect(details).not.toHaveAttribute("open", "");
+  await details.getByText("设备详情").click();
+  await expect(details.getByText(/客户端：/)).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await revoke.click();
   await expect(page.locator(".device-card")).toHaveCount(before - 1);
+  await expect(details.getByText(/客户端：/)).toBeVisible();
 
   await page.goto("/account");
   await page.getByRole("button", { name: "退出登录" }).click();
